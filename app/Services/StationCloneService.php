@@ -12,7 +12,6 @@ use App\Models\Event;
 use App\Models\EventConfiguration;
 use App\Models\Station;
 use App\Models\User;
-use App\Notifications\Equipment\EquipmentCommitted;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -393,14 +392,9 @@ class StationCloneService
                     $user
                 );
 
+                // EquipmentEventObserver emails the owner and managers.
                 if ($newEquipmentEvent) {
                     $result['equipment_assigned']++;
-
-                    // Send notification to equipment owner
-                    $this->sendEquipmentCommittedNotification(
-                        $newEquipmentEvent,
-                        $user
-                    );
                 }
             } else {
                 // Equipment is not available
@@ -624,46 +618,6 @@ class StationCloneService
             ]);
 
             return null;
-        }
-    }
-
-    /**
-     * Send equipment committed notification to the equipment owner.
-     *
-     * @param  EquipmentEvent  $equipmentEvent  The equipment event record
-     * @param  User  $user  The user who performed the clone
-     */
-    protected function sendEquipmentCommittedNotification(
-        EquipmentEvent $equipmentEvent,
-        User $user
-    ): void {
-        // Load equipment with owner relationship
-        $equipmentEvent->load('equipment.owner');
-        $equipment = $equipmentEvent->equipment;
-
-        if (! $equipment) {
-            return;
-        }
-
-        // Only notify the equipment owner (not the user doing the clone)
-        $owner = $equipment->owner;
-
-        if ($owner && $owner->id !== $user->id) {
-            try {
-                $owner->notify(new EquipmentCommitted($equipmentEvent, 'operator'));
-
-                Log::debug('Equipment committed notification sent', [
-                    'equipment_event_id' => $equipmentEvent->id,
-                    'owner_id' => $owner->id,
-                ]);
-            } catch (\Exception $e) {
-                // Log but don't fail the clone operation
-                Log::warning('Failed to send equipment committed notification', [
-                    'equipment_event_id' => $equipmentEvent->id,
-                    'owner_id' => $owner->id,
-                    'error' => $e->getMessage(),
-                ]);
-            }
         }
     }
 
