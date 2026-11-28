@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- If you owned equipment and could manage event equipment, you received two emails when it was committed to an event or marked delivered. You now receive the owner's email, and other equipment managers still receive their alert. Cloning stations with equipment to another event could also send owners two commitment emails for each item. They now receive one.
+
 ## 26.11.4 - 2026-11-27
 
 ### Added

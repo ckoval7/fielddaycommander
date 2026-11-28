@@ -37,8 +37,7 @@ class EquipmentEventObserver
             }
 
             // Send alert to Event Managers
-            $managers = $this->equipmentManagers();
-            foreach ($managers as $manager) {
+            foreach ($this->equipmentManagers($operator) as $manager) {
                 $manager->notify(new EquipmentCommitted($equipmentEvent, 'manager'));
             }
         } catch (\Exception $e) {
@@ -124,8 +123,7 @@ class EquipmentEventObserver
         }
 
         // Notify managers
-        $managers = $this->equipmentManagers();
-        foreach ($managers as $manager) {
+        foreach ($this->equipmentManagers($operator) as $manager) {
             $manager->notify(new EquipmentDelivered($equipmentEvent, 'manager'));
         }
     }
@@ -191,12 +189,16 @@ class EquipmentEventObserver
      * Get every user who manages event equipment.
      *
      * The 'manage-event-equipment' permission is global rather than per event,
-     * so the same users are notified for every event.
+     * so the same users are notified for every event. Pass the equipment
+     * owner to leave them out when they already get the owner's version of
+     * the same notification.
      *
      * @return Collection<int, User>
      */
-    protected function equipmentManagers(): Collection
+    protected function equipmentManagers(?User $except = null): Collection
     {
-        return User::permission('manage-event-equipment')->get();
+        return User::permission('manage-event-equipment')
+            ->when($except, fn ($query) => $query->whereKeyNot($except->getKey()))
+            ->get();
     }
 }
