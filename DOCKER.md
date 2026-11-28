@@ -60,6 +60,9 @@ These variables in `.env` are used by `docker-compose.yml`:
 |----------|---------|-------------|
 | `APP_PORT` | `80` | Host port mapped to the container |
 | `APP_URL` | `http://localhost` | Address people use to reach the app. Set it for forgot password emails to work. |
+| `MAIL_FOOTER_TEXT` | `Field Day Commander` | Email footer label, linked to the app address. |
+| `MAIL_PRIVACY_URL` | *(empty)* | URL for an optional Privacy link in the email footer. |
+| `MAIL_TERMS_URL` | *(empty)* | URL for an optional Terms link in the email footer. |
 | `SYSTEM_ACCOUNT_LOCKED` | `false` | Hide SYSTEM and allow it to sign in only with a one-time link. Set this after creating a named System Administrator. |
 | `SETUP_FILE` | *(empty)* | Path inside the container to a first-time setup JSON file. |
 | `SIGN_IN_LINK_KEY` | *(empty)* | Key an outside service can use to sign one-time links. Command-line links don't need it. |
