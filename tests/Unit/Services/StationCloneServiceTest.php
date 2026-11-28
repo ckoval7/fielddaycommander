@@ -799,6 +799,9 @@ class StationCloneServiceTest extends TestCase
             'status' => 'committed',
         ]);
 
+        // Ignore the email for the source assignment created above.
+        Notification::fake();
+
         $this->service->cloneStations(
             $this->sourceConfig->id,
             $this->targetConfig->id,
@@ -806,10 +809,7 @@ class StationCloneServiceTest extends TestCase
             ['copy_equipment' => true]
         );
 
-        Notification::assertSentTo(
-            $owner,
-            EquipmentCommitted::class
-        );
+        Notification::assertSentToTimes($owner, EquipmentCommitted::class, 1);
     }
 
     public function test_notifications_are_queued(): void

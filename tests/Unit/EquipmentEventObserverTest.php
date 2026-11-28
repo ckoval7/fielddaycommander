@@ -72,6 +72,45 @@ test('observer sends notifications when equipment is delivered', function () {
     Notification::assertSentTo($manager, EquipmentDelivered::class);
 });
 
+test('owner who manages equipment gets one committed email', function () {
+    $owner = User::factory()->create();
+    $owner->givePermissionTo('manage-event-equipment');
+    $manager = User::factory()->create();
+    $manager->givePermissionTo('manage-event-equipment');
+
+    $equipment = Equipment::factory()->create(['owner_user_id' => $owner->id]);
+
+    EquipmentEvent::factory()->create([
+        'equipment_id' => $equipment->id,
+        'event_id' => Event::factory()->create()->id,
+        'status' => 'committed',
+    ]);
+
+    Notification::assertSentToTimes($owner, EquipmentCommitted::class, 1);
+    Notification::assertSentTo($owner, EquipmentCommitted::class, fn ($notification) => $notification->recipient === 'operator');
+    Notification::assertSentToTimes($manager, EquipmentCommitted::class, 1);
+});
+
+test('owner who manages equipment gets one delivered email', function () {
+    $owner = User::factory()->create();
+    $owner->givePermissionTo('manage-event-equipment');
+
+    $equipment = Equipment::factory()->create(['owner_user_id' => $owner->id]);
+
+    $equipmentEvent = EquipmentEvent::factory()->create([
+        'equipment_id' => $equipment->id,
+        'event_id' => Event::factory()->create()->id,
+        'status' => 'committed',
+    ]);
+
+    Notification::fake();
+
+    $equipmentEvent->update(['status' => 'delivered']);
+
+    Notification::assertSentToTimes($owner, EquipmentDelivered::class, 1);
+    Notification::assertSentTo($owner, EquipmentDelivered::class, fn ($notification) => $notification->recipient === 'operator');
+});
+
 test('observer sends notifications when equipment status changes to returned', function () {
     $owner = User::factory()->create();
 
