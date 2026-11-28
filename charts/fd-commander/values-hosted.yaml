@@ -22,6 +22,11 @@ app:
   # as it. Support staff open it with links signed by signInLinks.keySecret.
   systemAccountLocked: true
 
+# Email footer. The per-club file sets mail.privacyUrl and mail.termsUrl to
+# the hosting service's pages.
+mail:
+  footerText: "Hosted Field Day Commander"
+
 # The club's setup file (setup.json), written by the hosting service when the
 # club signs up. The person who signed up is its "admin" and gets the
 # invitation link. It can be deleted once the club is set up.

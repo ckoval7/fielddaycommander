@@ -101,6 +101,15 @@ data:
   {{- end }}
   MAIL_FROM_ADDRESS: {{ .Values.mail.fromAddress | quote }}
   MAIL_FROM_NAME: {{ default .Values.app.name .Values.mail.fromName | quote }}
+  {{- with .Values.mail.footerText }}
+  MAIL_FOOTER_TEXT: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.mail.privacyUrl }}
+  MAIL_PRIVACY_URL: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.mail.termsUrl }}
+  MAIL_TERMS_URL: {{ . | quote }}
+  {{- end }}
 
   # --- Authentication and security ---
   2FA_MODE: {{ .Values.app.twoFactorMode | quote }}

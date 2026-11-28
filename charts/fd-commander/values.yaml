@@ -410,6 +410,11 @@ mail:
   encryption: tls
   fromAddress: "fdcommander@example.com"
   fromName: ""
+  # Email footer: the label links to the app. A hosting service can add
+  # links to its privacy policy and terms; left empty, they're not shown.
+  footerText: ""         # default "Field Day Commander"
+  privacyUrl: ""
+  termsUrl: ""
 
 # ---------------------------------------------------------------------------
 # Resources, scheduling and probes

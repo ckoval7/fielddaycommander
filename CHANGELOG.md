@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Emails now use the Field Day Commander logo and name, blue buttons and links, and a footer linking to your club's app. They sign off with "73" instead of "Regards", and error emails no longer open with "Whoops!". Set the footer label and optional privacy and terms links with `MAIL_FOOTER_TEXT`, `MAIL_PRIVACY_URL`, and `MAIL_TERMS_URL`, or the Helm values `mail.footerText`, `mail.privacyUrl`, and `mail.termsUrl`.
+
 ### Fixed
 
 - If you owned equipment and could manage event equipment, you received two emails when it was committed to an event or marked delivered. You now receive the owner's email, and other equipment managers still receive their alert. Cloning stations with equipment to another event could also send owners two commitment emails for each item. They now receive one.

@@ -1,0 +1,315 @@
+/*
+ * SPDX-FileCopyrightText: Taylor Otwell
+ * SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
+ * SPDX-License-Identifier: GPL-3.0-or-later AND MIT
+ */
+
+/* Field Day Commander's mail theme. Laravel's default theme with the
+ * brand's light-theme colors from resources/css/app.css:
+ *   primary  #1d47ae  hsl(223, 71%, 40%)
+ *   text     #18181b  base-content
+ *   muted    #475569  secondary
+ *   success  #15803d, error #b91c1c
+ * Mail is light only: most clients ignore or rewrite dark-mode CSS. */
+
+/* Base */
+
+body,
+body *:not(html):not(style):not(br):not(tr):not(code) {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif,
+        'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';
+}
+
+body {
+    -webkit-text-size-adjust: none;
+    background-color: #ffffff;
+    color: #3f3f46;
+    line-height: 1.4;
+    margin: 0;
+    padding: 0;
+    width: 100% !important;
+}
+
+p,
+ul,
+ol,
+blockquote {
+    line-height: 1.4;
+    text-align: start;
+}
+
+a {
+    color: #1d47ae;
+}
+
+a img {
+    border: none;
+}
+
+/* Typography */
+
+h1 {
+    color: #18181b;
+    font-size: 20px;
+    font-weight: bold;
+    margin-top: 0;
+    text-align: start;
+}
+
+h2 {
+    font-size: 16px;
+    font-weight: bold;
+    margin-top: 0;
+    text-align: start;
+}
+
+h3 {
+    font-size: 14px;
+    font-weight: bold;
+    margin-top: 0;
+    text-align: left;
+}
+
+p {
+    font-size: 16px;
+    line-height: 1.5em;
+    margin-top: 0;
+    text-align: left;
+}
+
+p.sub {
+    font-size: 12px;
+}
+
+img {
+    max-width: 100%;
+}
+
+/* Layout */
+
+.wrapper {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    background-color: #f1f5f9;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+}
+
+.content {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+}
+
+/* Header */
+
+.header {
+    padding: 24px 0;
+    text-align: center;
+}
+
+.header a {
+    color: #18181b;
+    text-decoration: none;
+}
+
+.brand {
+    margin: 0 auto;
+}
+
+.brand-name {
+    color: #18181b;
+    font-size: 20px;
+    font-weight: bold;
+    line-height: 1.2;
+    padding-left: 12px;
+    text-align: left;
+}
+
+/* Logo */
+
+.logo {
+    border: 0;
+    display: block;
+    height: 48px;
+    width: 84px;
+}
+
+/* Body */
+
+.body {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    background-color: #f1f5f9;
+    border-bottom: 1px solid #f1f5f9;
+    border-top: 1px solid #f1f5f9;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+}
+
+.inner-body {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 570px;
+    background-color: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    border-top: 4px solid #1d47ae;
+    margin: 0 auto;
+    padding: 0;
+    width: 570px;
+}
+
+/* Subcopy */
+
+.subcopy {
+    border-top: 1px solid #e2e8f0;
+    margin-top: 25px;
+    padding-top: 25px;
+}
+
+.subcopy p {
+    color: #475569;
+    font-size: 14px;
+}
+
+/* Footer */
+
+.footer {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 570px;
+    margin: 0 auto;
+    padding: 0;
+    text-align: center;
+    width: 570px;
+}
+
+.footer p {
+    color: #475569;
+    font-size: 13px;
+    text-align: center;
+}
+
+.footer a {
+    color: #475569;
+    text-decoration: underline;
+}
+
+/* Tables */
+
+.table table {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    margin: 30px auto;
+    width: 100%;
+}
+
+.table th {
+    border-bottom: 1px solid #e2e8f0;
+    margin: 0;
+    padding-bottom: 8px;
+}
+
+.table td {
+    color: #3f3f46;
+    font-size: 15px;
+    line-height: 18px;
+    margin: 0;
+    padding: 10px 0;
+}
+
+.content-cell {
+    padding: 32px;
+}
+
+/* Buttons */
+
+.action {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    margin: 30px auto;
+    padding: 0;
+    text-align: center;
+    width: 100%;
+}
+
+.button {
+    -webkit-text-size-adjust: none;
+    border-radius: 6px;
+    box-sizing: border-box;
+    color: #fff;
+    display: inline-block;
+    font-size: 16px;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+}
+
+.button-blue,
+.button-primary {
+    background-color: #1d47ae;
+    border-bottom: 12px solid #1d47ae;
+    border-left: 24px solid #1d47ae;
+    border-right: 24px solid #1d47ae;
+    border-top: 12px solid #1d47ae;
+}
+
+.button-green,
+.button-success {
+    background-color: #15803d;
+    border-bottom: 12px solid #15803d;
+    border-left: 24px solid #15803d;
+    border-right: 24px solid #15803d;
+    border-top: 12px solid #15803d;
+}
+
+.button-red,
+.button-error {
+    background-color: #b91c1c;
+    border-bottom: 12px solid #b91c1c;
+    border-left: 24px solid #b91c1c;
+    border-right: 24px solid #b91c1c;
+    border-top: 12px solid #b91c1c;
+}
+
+/* Panels */
+
+.panel {
+    border-left: #1d47ae solid 4px;
+    margin: 21px 0;
+}
+
+.panel-content {
+    background-color: #f1f5f9;
+    color: #3f3f46;
+    padding: 16px;
+}
+
+.panel-content p {
+    color: #3f3f46;
+}
+
+.panel-item {
+    padding: 0;
+}
+
+.panel-item p:last-of-type {
+    margin-bottom: 0;
+    padding-bottom: 0;
+}
+
+/* Utilities */
+
+.break-all {
+    word-break: break-all;
+}
