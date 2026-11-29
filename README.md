@@ -77,6 +77,8 @@ sudo /var/www/fd-commander/backup.sh --install-schedule
 
 Run either script with `--help` for options. Docker installs: see [DOCKER.md](DOCKER.md#backups).
 
+Use [portable backups](DOCKER.md#move-data-between-docker-and-the-windows-server) to move your data between Docker and the Windows server.
+
 ### Manual Setup
 
 If you prefer to configure things yourself, or need to adapt the install to your environment, see the [documentation on the website](https://fielddaycommander.org/fd-commander-docs.html).

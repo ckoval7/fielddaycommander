@@ -6,33 +6,43 @@
 namespace App\Services;
 
 use App\Enums\BackupKind;
+use App\Enums\SiteBackupError;
 use App\Exceptions\SiteBackupException;
-use FilesystemIterator;
+use App\Support\ZipStreamWriter;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
 use SplFileInfo;
 use Throwable;
-use ZipArchive;
 
 /**
- * Whole-site backups for SQLite installs: one zip file holding the database,
- * uploaded photos and files, and the settings a new server needs to read the
- * data (APP_KEY, which two-factor secrets are encrypted with, and mail
- * settings). The same settings restore.sh carries over with --new-server.
+ * Whole-site backups: one zip file holding the database, uploaded photos and
+ * files, and the settings a new server needs to read the data (APP_KEY,
+ * which two-factor secrets are encrypted with, and mail settings). The same
+ * settings restore.sh carries over with --new-server.
+ *
+ * Two formats:
+ *
+ * - Format 1 holds a copy of the SQLite database file. It's fast and exact,
+ *   and only SQLite installs (the Windows server) make it.
+ * - Format 2, "portable", holds every table as JSON Lines (see
+ *   PortableBackupFormat), so it moves between database engines: from a
+ *   Docker MySQL install to the Windows server, or between hosting and a
+ *   club's own server. Installs on other engines always make format 2.
+ *
+ * Both restore on any engine.
  */
 class SiteBackupService
 {
     /**
-     * Bumped when the layout inside the zip changes.
+     * The newest layout this version can read. Bumped when the layout inside
+     * the zip changes.
      */
-    public const int FORMAT = 1;
+    public const int FORMAT = PortableBackupFormat::FORMAT;
+
+    public const int SQLITE_FORMAT = 1;
 
     public const string MANIFEST_ENTRY = 'backup.json';
 
@@ -40,32 +50,26 @@ class SiteBackupService
 
     public const string SETTINGS_ENTRY = 'settings.env';
 
+    public const string CHECKOUT_ENTRY = 'checkout.json';
+
     public const string FILES_PREFIX = 'files/';
 
     /**
-     * Folders under storage/app that hold uploaded files.
-     *
-     * @var list<string>
+     * Where a restored check-out file's checkout.json is kept, under the
+     * files folder. Never backed up as a file or replaced by a restore of
+     * files; restores manage it themselves.
      */
-    private const array FILE_ROOTS = ['private', 'public'];
+    public const string KEPT_CHECKOUT = 'private/checkout.json';
 
-    /**
-     * Folders under storage/app that are never backed up or replaced:
-     * album downloads, which are temporary.
-     *
-     * @var list<string>
-     */
-    private const array SKIPPED_PATHS = ['private/exports'];
+    private readonly PortableBackupWriter $writer;
 
-    /**
-     * Already-compressed files are stored as they are, which saves time on
-     * small hardware and loses nothing.
-     *
-     * @var list<string>
-     */
-    private const array STORED_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'heif', 'zip', 'gz', 'mp4', 'mov', 'pdf'];
+    private readonly SiteBackupDatabase $database;
 
-    private readonly string $filesRoot;
+    private readonly SiteBackupFiles $files;
+
+    private readonly SiteBackupArchive $archive;
+
+    private readonly SiteRestorer $restorer;
 
     /**
      * @param  string|null  $connectionName  The database connection to back up; null for the default
@@ -74,72 +78,104 @@ class SiteBackupService
     public function __construct(
         private readonly SqliteDatabaseCopier $copier,
         private readonly SiteBackupSettings $settings,
-        private readonly ?string $connectionName = null,
+        ?string $connectionName = null,
         ?string $filesRoot = null,
+        ?PortableBackupWriter $writer = null,
+        ?PortableBackupLoader $loader = null,
     ) {
-        $this->filesRoot = $filesRoot ?? storage_path('app');
+        $this->writer = $writer ?? new PortableBackupWriter;
+        $loader ??= new PortableBackupLoader(app('migrator'));
+        $this->database = new SiteBackupDatabase($copier, $connectionName);
+        $this->files = new SiteBackupFiles($filesRoot ?? storage_path('app'));
+        $this->archive = new SiteBackupArchive($loader, $this->files);
+        $this->restorer = new SiteRestorer(
+            $this->database,
+            $this->archive,
+            $this->files,
+            $copier,
+            $settings,
+            $loader,
+            $this->writer,
+            fn (): string => $this->create(BackupKind::BeforeRestore),
+        );
     }
 
     /**
-     * Whether this install can use these backups (only SQLite installs can).
+     * Whether this install's own backups are format 1 (a copy of the SQLite
+     * file). Other engines, and in-memory SQLite, always make format 2.
      */
-    public function isSupported(): bool
+    public function makesSqliteCopies(): bool
     {
-        return $this->connection()->getDriverName() === 'sqlite';
+        return $this->database->isSqliteFile($this->database->connection());
     }
 
     /**
      * Make a backup and return its full path.
      *
+     * @param  bool  $portable  Make format 2 even on SQLite
+     * @param  string|null  $path  Write to exactly this file, which must not exist, instead of the backups folder
+     * @param  bool  $withFiles  False to leave out uploaded files, whatever the kind
+     * @param  bool  $withMailSettings  False to leave MAIL_* out of settings.env
+     * @param  bool  $forCheckIn  Put the kept checkout.json back in the file (format 2 only)
+     *
      * @throws SiteBackupException
      */
-    public function create(BackupKind $kind = BackupKind::Manual): string
-    {
-        $this->ensureSupported();
+    public function create(
+        BackupKind $kind = BackupKind::Manual,
+        bool $portable = false,
+        ?string $path = null,
+        bool $withFiles = true,
+        bool $withMailSettings = true,
+        bool $forCheckIn = false,
+    ): string {
+        $checkout = $this->checkoutFor($forCheckIn);
+        $inBackupsFolder = $path === null;
 
-        $directory = $this->directory();
-        $path = $this->uniquePath($directory, $kind, now());
+        if ($path !== null) {
+            if (File::exists($path)) {
+                throw new SiteBackupException("A file already exists at {$path}.");
+            }
+
+            File::ensureDirectoryExists(dirname($path));
+            $directory = dirname($path);
+        } else {
+            $directory = $this->directory();
+            $path = $this->uniquePath($directory, $kind, now());
+        }
+
         $partial = "{$path}.part";
-        $work = $this->workDirectory();
+        $handle = null;
 
         try {
-            $databaseCopy = $work.'/'.self::DATABASE_ENTRY;
-            $this->copier->copyTo($this->connection(), $databaseCopy);
+            $handle = fopen($partial, 'wb');
 
-            $zip = new ZipArchive;
-
-            if ($zip->open($partial, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+            if ($handle === false) {
                 throw new SiteBackupException("The backup file could not be created in {$directory}.");
             }
 
-            $zip->addFile($databaseCopy, self::DATABASE_ENTRY);
-            $zip->addFromString(self::SETTINGS_ENTRY, $this->settings->current());
+            $manifest = $this->writeBackup(new ZipStreamWriter($handle), $kind, $portable || $forCheckIn, $withFiles, $withMailSettings, $checkout)['manifest'];
 
-            if ($kind->includesFiles()) {
-                $this->addFiles($zip);
-            }
-
-            $zip->addFromString(self::MANIFEST_ENTRY, (string) json_encode($this->manifest($kind), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
-
-            if (! $zip->close()) {
+            if (! fclose($handle)) {
                 throw new SiteBackupException("The backup could not be saved. Check the free disk space for {$directory}.");
             }
 
+            $handle = null;
             File::move($partial, $path);
-        } catch (SiteBackupException $e) {
-            throw $e;
         } catch (Throwable $e) {
             Log::error('Site backup failed', ['path' => $path, 'error' => $e->getMessage()]);
 
-            throw new SiteBackupException('The backup could not be saved: '.$e->getMessage(), previous: $e);
+            throw $e instanceof SiteBackupException ? $e : new SiteBackupException('The backup could not be saved: '.$e->getMessage(), previous: $e);
         } finally {
+            if (is_resource($handle)) {
+                fclose($handle);
+            }
+
             File::delete($partial);
-            File::deleteDirectory($work);
         }
 
-        Log::info('Site backup created', ['path' => $path, 'kind' => $kind->value]);
+        Log::info('Site backup created', ['path' => $path, 'kind' => $kind->value, 'format' => $manifest['format']]);
 
-        if ($kind === BackupKind::Automatic) {
+        if ($kind === BackupKind::Automatic && $inBackupsFolder) {
             $this->pruneAutomatic();
         }
 
@@ -147,41 +183,49 @@ class SiteBackupService
     }
 
     /**
-     * Read and check a backup's manifest without changing anything.
+     * Make a portable backup and write it to a stream as it's made, such as
+     * stdout, so the server needs no disk space for it. If this fails partway
+     * the stream holds an unfinished ZIP, which no tool will open.
      *
-     * @return array{format: int, version: string, created_at: string, kind: string, includes_files: bool, summary: array{event: string|null, contacts: int}}
+     * @param  resource  $stream
+     * @return array{bytes: int, manifest: array<string, mixed>}
+     *
+     * @throws SiteBackupException
+     */
+    public function createToStream(
+        $stream,
+        BackupKind $kind = BackupKind::Manual,
+        bool $withFiles = true,
+        bool $withMailSettings = true,
+        bool $forCheckIn = false,
+    ): array {
+        $checkout = $this->checkoutFor($forCheckIn);
+
+        try {
+            $result = $this->writeBackup(new ZipStreamWriter($stream), $kind, true, $withFiles, $withMailSettings, $checkout);
+        } catch (Throwable $e) {
+            Log::error('Site backup to a stream failed', ['error' => $e->getMessage()]);
+
+            throw $e instanceof SiteBackupException ? $e : new SiteBackupException('The backup could not be sent: '.$e->getMessage(), previous: $e);
+        }
+
+        Log::info('Site backup streamed', ['bytes' => $result['bytes'], 'kind' => $kind->value]);
+
+        return $result;
+    }
+
+    /**
+     * Read and check a backup's manifest without changing anything. Format 1
+     * gives the fields below; format 2 gives its whole manifest. Both add
+     * has_checkout.
+     *
+     * @return array{format: int, version: string, created_at: string, kind: string, includes_files: bool, summary: array{event: string|null, contacts: int}, has_checkout: bool}&array<string, mixed>
      *
      * @throws SiteBackupException If the file isn't a backup this version can restore
      */
     public function inspect(string $path): array
     {
-        $zip = $this->openBackup($path);
-
-        try {
-            $manifest = json_decode((string) $zip->getFromName(self::MANIFEST_ENTRY), true);
-
-            if (! is_array($manifest) || ! isset($manifest['format'], $manifest['version']) || $zip->locateName(self::DATABASE_ENTRY) === false) {
-                throw new SiteBackupException('This file is not a Field Day Commander backup.');
-            }
-        } finally {
-            $zip->close();
-        }
-
-        if ((int) $manifest['format'] > self::FORMAT || $this->isNewerVersion((string) $manifest['version'])) {
-            throw new SiteBackupException("This backup was made by Field Day Commander {$manifest['version']}. Update Field Day Commander to that version or later, then try again.");
-        }
-
-        return [
-            'format' => (int) $manifest['format'],
-            'version' => (string) $manifest['version'],
-            'created_at' => (string) ($manifest['created_at'] ?? ''),
-            'kind' => (string) ($manifest['kind'] ?? BackupKind::Manual->value),
-            'includes_files' => (bool) ($manifest['includes_files'] ?? false),
-            'summary' => [
-                'event' => $manifest['summary']['event'] ?? null,
-                'contacts' => (int) ($manifest['summary']['contacts'] ?? 0),
-            ],
-        ];
+        return $this->archive->inspect($path);
     }
 
     /**
@@ -189,63 +233,25 @@ class SiteBackupService
      * is made first, so a restore can be undone by restoring that one.
      * Run it with the web server, queue worker, scheduler and Reverb stopped.
      *
-     * @return array{manifest: array<string, mixed>, safety_backup: string}
+     * @param  bool  $sameKey  Refuse a backup whose APP_KEY isn't this server's
+     * @param  bool  $applySettings  False to leave this server's .env alone
+     * @param  bool  $safetyBackup  False when the caller made its own backup first
+     * @return array{manifest: array<string, mixed>, safety_backup: string|null}
      *
      * @throws SiteBackupException
      */
-    public function restore(string $path): array
+    public function restore(string $path, bool $sameKey = false, bool $applySettings = true, bool $safetyBackup = true): array
     {
-        $this->ensureSupported();
+        return $this->restorer->restore($path, $sameKey, $applySettings, $safetyBackup);
+    }
 
-        $manifest = $this->inspect($path);
-        $work = $this->workDirectory();
-        $safetyBackup = null;
-        $overwriteStarted = false;
-
-        try {
-            $this->copier->databasePath($this->connection());
-            $this->extract($path, $work);
-
-            $database = $work.'/'.self::DATABASE_ENTRY;
-
-            if (! $this->copier->isIntact($database)) {
-                throw new SiteBackupException('The database in this backup is damaged. Nothing was restored or changed.');
-            }
-
-            $safetyBackup = $this->create(BackupKind::BeforeRestore);
-
-            $overwriteStarted = true;
-            $this->copier->restoreFrom($this->connection(), $database);
-
-            if ($manifest['includes_files']) {
-                $this->replaceFiles($work.'/files');
-            }
-
-            $this->settings->apply((string) @file_get_contents($work.'/'.self::SETTINGS_ENTRY));
-
-            Artisan::call('migrate', ['--force' => true, '--database' => $this->connection()->getName()]);
-
-            // The cache lives in the database, so the restore brought back
-            // the backup's scheduler locks and listener heartbeats.
-            Artisan::call('cache:clear');
-        } catch (SiteBackupException $e) {
-            throw $e;
-        } catch (Throwable $e) {
-            Log::error('Site restore failed', ['path' => $path, 'safety_backup' => $safetyBackup, 'error' => $e->getMessage()]);
-
-            // What to say depends on whether this server's data had started to be replaced.
-            $message = $overwriteStarted && $safetyBackup !== null
-                ? 'The restore failed. The data may be partly restored. A safety backup was made just before the restore started. Restore "'.basename($safetyBackup).'" to put back the data from before this restore.'
-                : 'The restore failed. Nothing on this server was changed. Your current data is intact, and no recovery action is needed.';
-
-            throw new SiteBackupException($message.' Error: '.$e->getMessage(), previous: $e);
-        } finally {
-            File::deleteDirectory($work);
-        }
-
-        Log::info('Site restored from backup', ['path' => $path, 'safety_backup' => $safetyBackup]);
-
-        return ['manifest' => $manifest, 'safety_backup' => $safetyBackup];
+    /**
+     * The checkout.json kept from the hosting check-out file this server was
+     * restored from, exactly as it came, or null if there isn't one.
+     */
+    public function keptCheckout(): ?string
+    {
+        return $this->files->keptCheckout();
     }
 
     /**
@@ -281,19 +287,82 @@ class SiteBackupService
             ->each(fn (SplFileInfo $file) => File::delete($file->getPathname()));
     }
 
-    private function connection(): Connection
+    /**
+     * The kept checkout.json for a check-in file, or null when not asked for.
+     *
+     * @throws SiteBackupException With NoCheckout when there isn't one
+     */
+    private function checkoutFor(bool $forCheckIn): ?string
     {
-        return DB::connection($this->connectionName);
+        if (! $forCheckIn) {
+            return null;
+        }
+
+        return $this->keptCheckout()
+            ?? throw new SiteBackupException('This server was not set up from a hosting check-out file, so there is nothing to check in.', SiteBackupError::NoCheckout);
     }
 
     /**
-     * @throws SiteBackupException
+     * Write a whole backup into a ZIP, front to back. The manifest goes last,
+     * once every table's count and checksum is known.
+     *
+     * @return array{bytes: int, manifest: array<string, mixed>}
      */
-    private function ensureSupported(): void
+    private function writeBackup(ZipStreamWriter $zip, BackupKind $kind, bool $portable, bool $withFiles, bool $withMailSettings, ?string $checkout): array
     {
-        if (! $this->isSupported()) {
-            throw new SiteBackupException('These backups only work with SQLite databases, as used by the Windows server. For Linux or Docker servers, use backup.sh.');
+        $portable = $portable || ! $this->makesSqliteCopies();
+        $includesFiles = $withFiles && $kind->includesFiles();
+        $settings = $this->settings->current($withMailSettings);
+
+        $manifest = $portable
+            ? $this->addPortableDatabase($zip, $kind, $includesFiles, $settings)
+            : $this->addSqliteDatabase($zip, $kind, $includesFiles, $settings);
+
+        $zip->addString(self::SETTINGS_ENTRY, $settings);
+
+        if ($checkout !== null) {
+            $zip->addString(self::CHECKOUT_ENTRY, $checkout);
         }
+
+        if ($includesFiles) {
+            $this->files->addTo($zip);
+        }
+
+        $zip->addString(self::MANIFEST_ENTRY, (string) json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+
+        return ['bytes' => $zip->finish(), 'manifest' => $manifest];
+    }
+
+    /**
+     * @return array<string, mixed> The manifest
+     */
+    private function addSqliteDatabase(ZipStreamWriter $zip, BackupKind $kind, bool $includesFiles, string $settings): array
+    {
+        $databaseCopy = storage_path('framework/backup-copy-'.Str::random(12).'.sqlite');
+
+        try {
+            $this->copier->copyTo($this->database->connection(), $databaseCopy);
+            $zip->addFile(self::DATABASE_ENTRY, $databaseCopy);
+
+            return $this->database->withTemporaryConnection($databaseCopy, fn (Connection $copy): array => $this->manifest($copy, self::SQLITE_FORMAT, $kind, $includesFiles, $settings));
+        } finally {
+            File::delete($databaseCopy);
+        }
+    }
+
+    /**
+     * Write every table from one consistent snapshot of the database,
+     * straight into the ZIP.
+     *
+     * @return array<string, mixed> The manifest
+     */
+    private function addPortableDatabase(ZipStreamWriter $zip, BackupKind $kind, bool $includesFiles, string $settings): array
+    {
+        return $this->database->withSnapshot(function (Connection $snapshot) use ($zip, $kind, $includesFiles, $settings): array {
+            $tables = $this->writer->write($snapshot, $zip);
+
+            return [...$this->manifest($snapshot, PortableBackupFormat::FORMAT, $kind, $includesFiles, $settings), 'tables' => $tables];
+        });
     }
 
     /**
@@ -312,202 +381,27 @@ class SiteBackupService
         return $path;
     }
 
-    private function workDirectory(): string
-    {
-        $work = storage_path('framework/backup-'.Str::random(12));
-
-        File::ensureDirectoryExists($work);
-
-        return $work;
-    }
-
     /**
      * @return array<string, mixed>
      */
-    private function manifest(BackupKind $kind): array
+    private function manifest(Connection $connection, int $format, BackupKind $kind, bool $includesFiles, string $settings): array
     {
-        $connection = $this->connection();
+        $key = $this->settings->keyIn($settings);
 
         return [
-            'format' => self::FORMAT,
+            'format' => $format,
             'app' => 'Field Day Commander',
             'version' => (string) config('app.version'),
+            'schema' => $this->database->schemaOf($connection),
             'created_at' => now()->toIso8601String(),
             'kind' => $kind->value,
-            'includes_files' => $kind->includesFiles(),
+            'includes_files' => $includesFiles,
+            'source' => ['driver' => $this->database->connection()->getDriverName()],
+            'key_fingerprint' => $key === null ? null : SiteBackupSettings::keyFingerprint($key),
             'summary' => [
                 'event' => $connection->table('events')->whereNull('deleted_at')->orderByDesc('start_time')->value('name'),
                 'contacts' => $connection->table('contacts')->whereNull('deleted_at')->count(),
             ],
         ];
-    }
-
-    private function addFiles(ZipArchive $zip): void
-    {
-        foreach ($this->backedUpFiles() as $relative => $absolute) {
-            $entry = self::FILES_PREFIX.$relative;
-            $zip->addFile($absolute, $entry);
-
-            if (in_array(strtolower(pathinfo($relative, PATHINFO_EXTENSION)), self::STORED_EXTENSIONS, true)) {
-                $zip->setCompressionName($entry, ZipArchive::CM_STORE);
-            }
-        }
-    }
-
-    /**
-     * Every uploaded file, keyed by its path under storage/app with forward slashes.
-     *
-     * @return array<string, string>
-     */
-    private function backedUpFiles(): array
-    {
-        $files = [];
-
-        foreach (self::FILE_ROOTS as $root) {
-            $directory = "{$this->filesRoot}/{$root}";
-
-            if (! is_dir($directory)) {
-                continue;
-            }
-
-            $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS));
-
-            /** @var SplFileInfo $file */
-            foreach ($iterator as $file) {
-                if (! $file->isFile()) {
-                    continue;
-                }
-
-                $relative = $root.'/'.str_replace('\\', '/', substr($file->getPathname(), strlen($directory) + 1));
-
-                if (! $this->isSkipped($relative)) {
-                    $files[$relative] = $file->getPathname();
-                }
-            }
-        }
-
-        return $files;
-    }
-
-    private function isSkipped(string $relative): bool
-    {
-        foreach (self::SKIPPED_PATHS as $skipped) {
-            if ($relative === $skipped || str_starts_with($relative, "{$skipped}/")) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Unpack only the entries a backup should contain, refusing any path
-     * that could land outside the work folder.
-     *
-     * @throws SiteBackupException
-     */
-    private function extract(string $path, string $work): void
-    {
-        $zip = $this->openBackup($path);
-        $entries = [];
-
-        try {
-            for ($index = 0; $index < $zip->numFiles; $index++) {
-                $name = (string) $zip->getNameIndex($index);
-
-                if (str_ends_with($name, '/')) {
-                    continue;
-                }
-
-                if (! $this->isAllowedEntry($name)) {
-                    throw new SiteBackupException('This backup contains unexpected files. Nothing was restored or changed.');
-                }
-
-                $entries[] = $name;
-            }
-
-            if (! $zip->extractTo($work, $entries)) {
-                throw new SiteBackupException('The backup could not be unpacked. Check the free disk space.');
-            }
-        } finally {
-            $zip->close();
-        }
-    }
-
-    private function isAllowedEntry(string $name): bool
-    {
-        if (in_array($name, [self::MANIFEST_ENTRY, self::DATABASE_ENTRY, self::SETTINGS_ENTRY], true)) {
-            return true;
-        }
-
-        if (! str_starts_with($name, self::FILES_PREFIX) || str_contains($name, '\\') || str_contains($name, ':')) {
-            return false;
-        }
-
-        $segments = explode('/', substr($name, strlen(self::FILES_PREFIX)));
-
-        return in_array($segments[0], self::FILE_ROOTS, true)
-            && count($segments) > 1
-            && ! in_array('..', $segments, true)
-            && ! in_array('', $segments, true);
-    }
-
-    /**
-     * Swap this server's uploaded files for the backup's, keeping the
-     * folders that are never backed up.
-     */
-    private function replaceFiles(string $extracted): void
-    {
-        foreach (self::FILE_ROOTS as $root) {
-            $target = "{$this->filesRoot}/{$root}";
-            File::ensureDirectoryExists($target);
-
-            foreach (File::files($target, true) as $file) {
-                File::delete($file->getPathname());
-            }
-
-            foreach (File::directories($target) as $directory) {
-                if (! $this->isSkipped($root.'/'.basename($directory))) {
-                    File::deleteDirectory($directory);
-                }
-            }
-
-            if (is_dir("{$extracted}/{$root}")) {
-                File::copyDirectory("{$extracted}/{$root}", $target);
-            }
-        }
-    }
-
-    /**
-     * @throws SiteBackupException
-     */
-    private function openBackup(string $path): ZipArchive
-    {
-        if (! File::isFile($path)) {
-            throw new SiteBackupException("The backup file could not be found at {$path}.");
-        }
-
-        $zip = new ZipArchive;
-
-        if ($zip->open($path, ZipArchive::RDONLY) !== true) {
-            throw new SiteBackupException('This file is not a Field Day Commander backup, or it is damaged.');
-        }
-
-        return $zip;
-    }
-
-    /**
-     * Whether a backup's version is newer than this install. Development
-     * builds can restore anything.
-     */
-    private function isNewerVersion(string $backupVersion): bool
-    {
-        $current = (string) config('app.version');
-
-        if (str_contains($current, 'dev') || str_contains($backupVersion, 'dev')) {
-            return false;
-        }
-
-        return version_compare($backupVersion, $current, '>');
     }
 }
