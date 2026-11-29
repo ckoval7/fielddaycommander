@@ -68,6 +68,13 @@ final class PortableBackupFormat
     public const array SKIPPED_TABLES = [
         'cache',
         'cache_locks',
+        // Demo mode's central database: visitor sessions, the pool of
+        // throwaway databases, analytics and Relay routing. Never club data.
+        'demo_events',
+        'demo_participants',
+        'demo_pool_databases',
+        'demo_relay_routes',
+        'demo_sessions',
         'failed_jobs',
         'job_batches',
         'jobs',
