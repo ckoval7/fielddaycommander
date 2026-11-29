@@ -200,15 +200,14 @@ class SiteBackupArchive
      */
     private function isAllowedEntry(string $name, array $manifest): bool
     {
-        if (in_array($name, [SiteBackupService::MANIFEST_ENTRY, SiteBackupService::SETTINGS_ENTRY, SiteBackupService::CHECKOUT_ENTRY], true)) {
+        $isSqlite = $manifest['format'] === SiteBackupService::SQLITE_FORMAT;
+
+        if (in_array($name, [SiteBackupService::MANIFEST_ENTRY, SiteBackupService::SETTINGS_ENTRY, SiteBackupService::CHECKOUT_ENTRY], true)
+            || $isSqlite && $name === SiteBackupService::DATABASE_ENTRY) {
             return true;
         }
 
-        if ($manifest['format'] === SiteBackupService::SQLITE_FORMAT) {
-            if ($name === SiteBackupService::DATABASE_ENTRY) {
-                return true;
-            }
-        } elseif (str_starts_with($name, PortableBackupFormat::DATA_PREFIX)) {
+        if (! $isSqlite && str_starts_with($name, PortableBackupFormat::DATA_PREFIX)) {
             $table = substr($name, strlen(PortableBackupFormat::DATA_PREFIX), -strlen(PortableBackupFormat::DATA_EXTENSION));
 
             return $name === PortableBackupFormat::dataEntry($table) && array_key_exists($table, $manifest['tables']);
