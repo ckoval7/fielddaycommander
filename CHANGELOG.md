@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 26.11.5 - 2026-11-29
+
 ### Added
 
 - You can now move your data between a Docker install and the Windows server, in either direction. `php artisan backup:create --portable` makes a backup that restores on either one, and on Docker `backup:create` always makes this kind. `backup:create --stdout` sends the backup straight to your terminal or another program, so the server doesn't need disk space for the ZIP. `backup:restore` now restores any backup on either server, including existing Windows backups on Docker. It checks every table before it changes anything. See [DOCKER.md](DOCKER.md#move-data-between-docker-and-the-windows-server).
