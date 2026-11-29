@@ -296,22 +296,13 @@ final class PortableBackupFormat
 
     private static function encodeValue(mixed $value, string $kind): mixed
     {
-        if ($value === null) {
-            return null;
-        }
-
-        if (is_bool($value)) {
-            return (int) $value;
-        }
-
-        if ($kind === 'binary' || is_string($value) && ! mb_check_encoding($value, 'UTF-8')) {
-            return [self::BINARY_MARKER => base64_encode((string) $value)];
-        }
-
-        return match ($kind) {
-            'decimal' => self::decimalString($value),
-            'datetime' => is_string($value) ? self::normalizeDatetime($value) : $value,
-            'date' => is_string($value) ? self::normalizeDate($value) : $value,
+        return match (true) {
+            $value === null => null,
+            is_bool($value) => (int) $value,
+            $kind === 'binary' || is_string($value) && ! mb_check_encoding($value, 'UTF-8') => [self::BINARY_MARKER => base64_encode((string) $value)],
+            $kind === 'decimal' => self::decimalString($value),
+            $kind === 'datetime' && is_string($value) => self::normalizeDatetime($value),
+            $kind === 'date' && is_string($value) => self::normalizeDate($value),
             default => $value,
         };
     }
@@ -343,24 +334,22 @@ final class PortableBackupFormat
         $zone = preg_match('/(?:Z|[+-]\d{2}:?\d{2})$/', $value, $zoneMatch) === 1 ? $zoneMatch[0] : '';
         $local = substr($value, 0, strlen($value) - strlen($zone));
 
-        if (preg_match('/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/', $local, $match) !== 1) {
-            return $value;
-        }
-
+        $isDatetime = preg_match('/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/', $local, $match) === 1;
         $hasSeconds = ($match[1] ?? '') !== '';
         $hasFraction = ($match[2] ?? '') !== '';
 
-        if ($zone === '' && ! str_contains($local, 'T') && $hasSeconds) {
+        // Already stored form: no zone, a space separator and seconds.
+        if (! $isDatetime || $zone === '' && ! str_contains($local, 'T') && $hasSeconds) {
             return $value;
         }
 
         try {
-            $time = Carbon::parse($value)->setTimezone((string) config('app.timezone', 'UTC'));
+            return Carbon::parse($value)
+                ->setTimezone((string) config('app.timezone', 'UTC'))
+                ->format($hasFraction ? 'Y-m-d H:i:s.u' : 'Y-m-d H:i:s');
         } catch (\Throwable) {
             return $value;
         }
-
-        return $time->format($hasFraction ? 'Y-m-d H:i:s.u' : 'Y-m-d H:i:s');
     }
 
     /**
