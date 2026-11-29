@@ -17,19 +17,53 @@ class SiteBackupSettings
 {
     private const string CARRIED = '/^(APP_KEY|APP_PREVIOUS_KEYS|MAIL_[A-Z0-9_]+)$/';
 
+    private const string MAIL = '/^MAIL_[A-Z0-9_]+$/';
+
+    private const string KEY_PREFIX = 'APP_KEY=';
+
     /**
      * The carried .env lines from this server, so a new server can read the data.
+     *
+     * @param  bool  $withMail  False to leave out MAIL_*, as hosting does: its mail settings belong to hosting, not the club
      */
-    public function current(): string
+    public function current(bool $withMail = true): string
     {
         $lines = collect(preg_split('/\R/', (string) @file_get_contents(app()->environmentFilePath())))
-            ->filter(fn (string $line): bool => preg_match(self::CARRIED, Str::before($line, '=')) === 1);
+            ->filter(fn (string $line): bool => preg_match(self::CARRIED, Str::before($line, '=')) === 1)
+            ->reject(fn (string $line): bool => ! $withMail && preg_match(self::MAIL, Str::before($line, '=')) === 1);
 
-        if (! $lines->contains(fn (string $line): bool => str_starts_with($line, 'APP_KEY='))) {
-            $lines->prepend('APP_KEY='.config('app.key'));
+        if (! $lines->contains(fn (string $line): bool => str_starts_with($line, self::KEY_PREFIX))) {
+            $lines->prepend(self::KEY_PREFIX.config('app.key'));
         }
 
         return $lines->implode("\n")."\n";
+    }
+
+    /**
+     * The APP_KEY in a backup's settings, or null if it has none.
+     */
+    public function keyIn(string $settings): ?string
+    {
+        foreach (preg_split('/\R/', $settings) as $line) {
+            if (str_starts_with($line, self::KEY_PREFIX)) {
+                $key = trim(substr($line, strlen(self::KEY_PREFIX)));
+
+                // .env values may be quoted.
+                return $key === '' ? null : trim($key, '"\'');
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * A short, one-way fingerprint of an APP_KEY, so a backup's key can be
+     * checked without opening settings.env. Part of the hosting contract:
+     * the first 16 hex characters of sha256("fdc-backup-key:" . APP_KEY).
+     */
+    public static function keyFingerprint(string $key): string
+    {
+        return substr(hash('sha256', 'fdc-backup-key:'.$key), 0, 16);
     }
 
     /**

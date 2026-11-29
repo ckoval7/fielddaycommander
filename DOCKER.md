@@ -302,6 +302,37 @@ The script asks you to type `yes`, then saves the current data to `backups/pre-r
 
 **The `.env` file is not restored automatically.** Its `APP_KEY` encrypts two-factor secrets, and users with two-factor authentication are locked out if the database is restored under a different key. When restoring onto a new host, or after `.env` was regenerated, copy `APP_KEY` (and any `MAIL_*` settings) from the backup's `fdc-env-STAMP` into `.env` and run `docker compose up -d`. Keep the host's own `DB_PASSWORD` and `DB_ROOT_PASSWORD`, because the MySQL volume was created with them.
 
+### Move data between Docker and the Windows server
+
+Use portable backups to move your data between Docker and the Windows server. For routine Docker backups, use `backup.sh` and `restore.sh` as described above.
+
+To move from Docker to Windows, run this command on the Docker host. It writes the ZIP to your current folder on the host, so the container doesn't need free disk space for the backup ZIP. Keep `-T` to disable the terminal and preserve the ZIP bytes.
+
+```bash
+docker compose exec -T app php artisan backup:create --stdout > fd-commander-backup.zip
+```
+
+If the command exits with a nonzero status, delete the incomplete ZIP.
+
+On Windows, open **Restore Field Day Commander from a Backup** from the Start menu and select the ZIP.
+
+To move from Windows to Docker, you can use an existing Windows backup or create a portable ZIP with `php artisan backup:create --portable` on the Windows server. Put the ZIP in your Compose directory and replace `<file>` with its filename. Stop the app services before you restore. The restore saves a backup before replacing the current data.
+
+```bash
+docker compose exec app supervisorctl stop octane reverb queue-worker scheduler
+docker compose exec app mkdir -p /app/storage/backups
+docker compose cp <file> app:/app/storage/backups/
+docker compose exec app php artisan backup:restore /app/storage/backups/<file> --force
+```
+
+If the MySQL restore reports that the data may be partly restored, restore the safety backup it names before starting the services.
+
+Keep the ZIP private. Its `settings.env` holds the `APP_KEY` needed for two-factor sign-in and can contain mail credentials. Docker reads its settings from the host's `.env`. If the backup uses a different key, copy its `APP_KEY` from `settings.env` into the host's `.env` after the restore, then run `docker compose up -d` to apply it and bring the services back up. If the key is already the same, start the services again with this command.
+
+```bash
+docker compose exec app supervisorctl start octane reverb queue-worker scheduler
+```
+
 ## Rebuilding
 
 After pulling new code:

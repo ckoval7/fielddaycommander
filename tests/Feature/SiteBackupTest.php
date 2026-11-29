@@ -320,12 +320,13 @@ test('the commands back up and restore, and report JSON for the Windows scripts'
     expect(Contact::count())->toBe(2);
 });
 
-test('the commands explain that MySQL servers use backup.sh', function () {
-    Config::set('database.default', 'mysql');
+test('servers that cannot copy a SQLite file make portable backups instead', function () {
+    // The in-memory test database stands in for MySQL here; the MySQL
+    // round trips are in PortableBackupRoundTripTest.
+    $backups = new SiteBackupService(new SqliteDatabaseCopier, new SiteBackupSettings, 'sqlite', $this->files);
 
-    $this->artisan('backup:create')
-        ->expectsOutputToContain('backup.sh')
-        ->assertFailed();
+    expect($backups->makesSqliteCopies())->toBeFalse()
+        ->and($backups->inspect($backups->create())['format'])->toBe(2);
 });
 
 test('automatic backups are off unless the install turns them on', function () {

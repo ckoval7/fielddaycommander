@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- You can now move your data between a Docker install and the Windows server, in either direction. `php artisan backup:create --portable` makes a backup that restores on either one, and on Docker `backup:create` always makes this kind. `backup:create --stdout` sends the backup straight to your terminal or another program, so the server doesn't need disk space for the ZIP. `backup:restore` now restores any backup on either server, including existing Windows backups on Docker. It checks every table before it changes anything. See [DOCKER.md](DOCKER.md#move-data-between-docker-and-the-windows-server).
+
 ### Changed
 
 - Emails now use the Field Day Commander logo and name, blue buttons and links, and a footer linking to your club's app. They sign off with "73" instead of "Regards", and error emails no longer open with "Whoops!". Set the footer label and optional privacy and terms links with `MAIL_FOOTER_TEXT`, `MAIL_PRIVACY_URL`, and `MAIL_TERMS_URL`, or the Helm values `mail.footerText`, `mail.privacyUrl`, and `mail.termsUrl`.
