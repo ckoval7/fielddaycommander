@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 26.11.6 - 2026-11-29
+
 ### Added
 
 - To permanently delete a gallery photo, an equipment photo, or the site logo, run `php artisan content:take-down` with `--remove`. The app keeps gallery photo files on disk when you delete them from the gallery. The command deletes the file, any gallery thumbnail, matching temporary uploads, and any backup in the app's backup folder that contains the file or thumbnail. Before deleting, use `--show` for a read-only preview of the item's details. Every completed removal is recorded in **Audit Logs**.
