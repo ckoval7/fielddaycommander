@@ -30,7 +30,11 @@ use Illuminate\Support\Str;
  * shifts overlap it; the whole-event period (an unsaved one, used when the
  * event has no periods) limits nothing.
  *
- * @phpstan-type IcsForm array{template: string, filename: string, pages: list<array<string, string>>}
+ * A form whose later pages use another page of FEMA's PDF (the ICS-214's
+ * continuation page) also gives the template page index for each page in
+ * "layout", and where FEMA's instruction pages start in "instructions_from".
+ *
+ * @phpstan-type IcsForm array{template: string, filename: string, pages: list<array<string, string>>, layout?: list<int>, instructions_from?: int}
  */
 class IcsFormBuilder
 {
@@ -43,6 +47,22 @@ class IcsFormBuilder
      * Table rows on one page of the ICS-205A.
      */
     public const COMMS_LIST_ROWS_PER_PAGE = 34;
+
+    /**
+     * Activity rows on the ICS-214's first page and on each continuation
+     * page, and the people its "Resources Assigned" table holds.
+     */
+    public const ACTIVITY_FIRST_PAGE_ROWS = 24;
+
+    public const ACTIVITY_CONTINUATION_ROWS = 36;
+
+    public const ACTIVITY_RESOURCE_ROWS = 8;
+
+    /**
+     * Characters of activity per ICS-214 row before it wraps onto the next,
+     * so capitals at the form's 10pt still fit.
+     */
+    private const ACTIVITY_LINE_LENGTH = 72;
 
     private const DATE_FORMAT = 'Y-m-d';
 
@@ -227,6 +247,180 @@ class IcsFormBuilder
                 'DateTime_14' => $this->formatLocal($message->ics_reply_date, self::DATETIME_FORMAT),
             ]],
         ];
+    }
+
+    /**
+     * ICS-214 Activity Log for one person or one station: the first page
+     * holds the header, up to eight resources assigned and the first
+     * activity rows, and the rest go on FEMA's continuation page. A long
+     * activity wraps onto the rows below it.
+     *
+     * @return IcsForm
+     */
+    public function ics214(EventConfiguration $config, User|Station $subject, ?User $preparedBy, ?OperationalPeriod $period = null): array
+    {
+        $event = $config->event;
+        $period ??= $this->wholeEvent($config);
+        $log = app(ActivityLogService::class);
+        $preparedAt = $this->now()->format(self::DATETIME_FORMAT);
+
+        // Each entry as its wrapped lines; only the first line carries the time.
+        $entries = $log->entries($config, $subject, $period)
+            ->map(fn (array $entry): array => collect(explode("\n", wordwrap($entry['text'], self::ACTIVITY_LINE_LENGTH, "\n", true)))
+                ->map(fn (string $line, int $index): array => [
+                    'at' => $index === 0 ? $this->formatLocal($entry['at'], self::DATETIME_FORMAT) : '',
+                    'text' => $line,
+                ])
+                ->all())
+            ->values();
+
+        [$firstRows, $continuationPages] = $this->activityPages($entries);
+
+        $firstPage = [
+            '1 Incident Name_19' => (string) $event->name,
+            ...$this->periodFields($period),
+            ...$this->activityLogSubject($config, $subject, $period, $log),
+            ...$this->activityLogResources($config, $subject, $period, $log),
+            '8 Prepared by Name' => $this->personName($preparedBy),
+            'PositionTitle_15' => 'Communications',
+            'DateTime_15' => $preparedAt,
+        ];
+
+        foreach ($firstRows as $index => $row) {
+            $number = $index + 1;
+            $firstPage["DateTimeRow{$number}"] = $row['at'];
+            $firstPage["Notable ActivitiesRow{$number}"] = $row['text'];
+        }
+
+        $continuationHeader = [
+            '1 Incident Name_20' => (string) $event->name,
+            ...$this->periodFields($period),
+            '8 Prepared by Name_2' => $this->personName($preparedBy),
+            'PositionTitle_16' => 'Communications',
+            'DateTime_16' => $preparedAt,
+        ];
+
+        $continuations = array_map(function (array $rows) use ($continuationHeader): array {
+            $page = $continuationHeader;
+
+            foreach ($rows as $index => $row) {
+                $number = $index + 1;
+                // FEMA named the continuation page's first 24 rows with a "_2" suffix.
+                $suffix = $number <= self::ACTIVITY_FIRST_PAGE_ROWS ? '_2' : '';
+                $page["DateTimeRow{$number}{$suffix}"] = $row['at'];
+                $page["Notable ActivitiesRow{$number}{$suffix}"] = $row['text'];
+            }
+
+            return $page;
+        }, $continuationPages);
+
+        $name = $subject instanceof User ? ($subject->call_sign ?: $this->personName($subject)) : $subject->name;
+
+        return [
+            'template' => asset('forms/ics/ics-214.pdf'),
+            'filename' => $this->filename('ics-214', "{$event->name} {$name}"),
+            'pages' => [$firstPage, ...$continuations],
+            'layout' => [0, ...array_fill(0, count($continuations), 1)],
+            'instructions_from' => 2,
+        ];
+    }
+
+    /**
+     * Lay wrapped activity entries out on the first page and then
+     * continuation pages, moving an entry to the next page rather than
+     * splitting its lines across two.
+     *
+     * @param  Collection<int, list<array{at: string, text: string}>>  $entries
+     * @return array{0: list<array{at: string, text: string}>, 1: list<list<array{at: string, text: string}>>}
+     */
+    protected function activityPages(Collection $entries): array
+    {
+        $pages = [[]];
+        $capacity = self::ACTIVITY_FIRST_PAGE_ROWS;
+
+        foreach ($entries as $lines) {
+            $current = count($pages) - 1;
+
+            if (count($pages[$current]) + count($lines) > $capacity && $pages[$current] !== []) {
+                $pages[] = [];
+                $current++;
+                $capacity = self::ACTIVITY_CONTINUATION_ROWS;
+            }
+
+            // An entry longer than a whole page still has to go somewhere.
+            foreach ($lines as $line) {
+                if (count($pages[$current]) === $capacity) {
+                    $pages[] = [];
+                    $current++;
+                    $capacity = self::ACTIVITY_CONTINUATION_ROWS;
+                }
+
+                $pages[$current][] = $line;
+            }
+        }
+
+        return [array_shift($pages), $pages];
+    }
+
+    /**
+     * The ICS-214's name, position and home agency boxes.
+     *
+     * @return array<string, string>
+     */
+    protected function activityLogSubject(EventConfiguration $config, User|Station $subject, OperationalPeriod $period, ActivityLogService $log): array
+    {
+        if ($subject instanceof User) {
+            return [
+                '3 Name' => $this->personName($subject),
+                '4 ICS Position' => $log->position($config, $subject, $period) ?: 'Communications',
+                '5 Home Agency and Unit' => (string) $config->club_name,
+            ];
+        }
+
+        return [
+            '3 Name' => collect([$subject->name, $subject->tactical_callsign])
+                ->filter()
+                ->unique(fn (string $part) => mb_strtolower($part))
+                ->implode(' / '),
+            '4 ICS Position' => 'Communications',
+            '5 Home Agency and Unit' => (string) $config->club_name,
+        ];
+    }
+
+    /**
+     * The ICS-214's "Resources Assigned" table: everyone on duty at a
+     * station during the period. A person's own log leaves it blank.
+     *
+     * @return array<string, string>
+     */
+    protected function activityLogResources(EventConfiguration $config, User|Station $subject, OperationalPeriod $period, ActivityLogService $log): array
+    {
+        if ($subject instanceof User) {
+            return [];
+        }
+
+        $operators = $log->stationOperators($subject, $period);
+        $rows = self::ACTIVITY_RESOURCE_ROWS;
+        $more = 0;
+
+        if ($operators->count() > $rows) {
+            $more = $operators->count() - ($rows - 1);
+            $operators = $operators->take($rows - 1)->push(null);
+        }
+
+        $fields = [];
+
+        foreach ($operators->values() as $index => $operator) {
+            $number = $index + 1;
+            // Only the first six rows carry FEMA's "_3" suffix on the name column.
+            $nameField = $number <= 6 ? "NameRow{$number}_3" : "NameRow{$number}";
+
+            $fields[$nameField] = $operator === null ? "and {$more} more" : $this->personName($operator);
+            $fields["ICS PositionRow{$number}"] = $operator === null ? '' : 'Radio operator';
+            $fields["Home Agency and UnitRow{$number}"] = $operator === null ? '' : (string) $config->club_name;
+        }
+
+        return $fields;
     }
 
     /**

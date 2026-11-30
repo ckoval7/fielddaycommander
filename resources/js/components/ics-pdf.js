@@ -6,8 +6,9 @@
  *
  * The server sends the blank form's URL and one map of FEMA field names to
  * values per page. For each page this loads a fresh copy of the blank form,
- * fills it, flattens it and keeps its first page. FEMA's instruction pages
- * are appended once at the end, and the merged PDF opens in a new tab.
+ * fills it, flattens it and keeps its first page, or the page the form's
+ * "layout" names. FEMA's instruction pages are appended once at the end, and
+ * the merged PDF opens in a new tab.
  *
  * The tab is opened on the click itself, before any await, so popup blockers
  * treat it as user-initiated. If the browser blocks it anyway, the PDF is
@@ -89,11 +90,13 @@ async function buildIcsPdf(form) {
         return page;
     }));
 
-    const filledPages = await Promise.all(pages.map((page) => output.copyPages(page, [0])));
+    // Most forms fill FEMA's first page; the ICS-214 also has a continuation page.
+    const layout = form.layout ?? [];
+    const filledPages = await Promise.all(pages.map((page, index) => output.copyPages(page, [layout[index] ?? 0])));
     filledPages.forEach(([filled]) => output.addPage(filled));
 
     const instructions = await PDFDocument.load(blank);
-    const instructionPages = await output.copyPages(instructions, instructions.getPageIndices().slice(1));
+    const instructionPages = await output.copyPages(instructions, instructions.getPageIndices().slice(form.instructions_from ?? 1));
     instructionPages.forEach((copied) => output.addPage(copied));
 
     return output.save();

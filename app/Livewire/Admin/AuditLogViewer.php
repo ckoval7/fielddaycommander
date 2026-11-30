@@ -289,6 +289,8 @@ class AuditLogViewer extends Component
                 'operational_period.created' => 'Operational period created',
                 'operational_period.updated' => 'Operational period updated',
                 'operational_period.deleted' => 'Operational period deleted',
+                'activity_log_note.created' => 'Activity log note added',
+                'activity_log_note.deleted' => 'Activity log note deleted',
             ],
             'Bonuses' => [
                 'bonus.claimed' => 'Bonus claimed',

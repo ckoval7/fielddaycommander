@@ -64,6 +64,7 @@ it('gives full pages one primary heading and a specific browser title', function
     'album' => ['gallery.show', 'Photo Gallery', fn (): array => ['eventConfiguration' => $this->eventConfiguration]],
     'upload' => ['gallery.upload', 'Upload Photo', fn (): array => ['eventConfiguration' => $this->eventConfiguration]],
     'reports' => ['reports.index', 'Reports', fn (): array => []],
+    'activity log' => ['reports.activity-log', 'ICS-214 Activity Log', fn (): array => []],
     'section map' => ['section-map', 'Section Map', fn (): array => []],
     'profile' => ['profile', 'Profile Settings', fn (): array => []],
     'settings' => ['settings.index', 'Settings', fn (): array => []],
