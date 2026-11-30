@@ -57,6 +57,7 @@ class AuditLog extends Model
 
         // System
         'system.setup.completed' => 'System setup completed',
+        'content.taken_down' => 'Uploaded file removed by hosting staff',
         'config.security.changed' => 'Security config changed',
 
         // Events
