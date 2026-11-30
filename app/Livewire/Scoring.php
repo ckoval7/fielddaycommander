@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Livewire;
@@ -229,6 +229,10 @@ class Scoring extends Component
     // QSO BREAKDOWN
     // ========================================================================
 
+    /**
+     * Every contact logged for the event, GOTA and dupes included: the
+     * logbook's unfiltered row count.
+     */
     #[Computed]
     public function totalContacts(): int
     {
@@ -236,11 +240,13 @@ class Scoring extends Component
             return 0;
         }
 
-        return $this->config()->contacts()
-            ->where('is_gota_contact', false)
-            ->count();
+        return $this->config()->contacts()->count();
     }
 
+    /**
+     * Non-duplicate contacts, GOTA included: the QSO count the dashboard and
+     * logbook show.
+     */
     #[Computed]
     public function validContacts(): int
     {
@@ -250,7 +256,6 @@ class Scoring extends Component
 
         return $this->config()->contacts()
             ->where('is_duplicate', false)
-            ->where('is_gota_contact', false)
             ->count();
     }
 
@@ -263,7 +268,6 @@ class Scoring extends Component
 
         return $this->config()->contacts()
             ->where('is_duplicate', true)
-            ->where('is_gota_contact', false)
             ->count();
     }
 
@@ -302,18 +306,37 @@ class Scoring extends Component
             ->count();
     }
 
+    /**
+     * Non-duplicate contacts with 0 points for a reason other than the power
+     * limit, which has its own notice.
+     */
     #[Computed]
     public function zeroPointContactCount(): int
     {
-        if (! $this->config()) {
+        $config = $this->config();
+
+        if (! $config) {
             return 0;
         }
 
-        return $this->config()->contacts()
+        $cap = $config->powerCapWatts();
+
+        return $config->contacts()
             ->where('is_duplicate', false)
-            ->where('is_gota_contact', false)
             ->where('points', 0)
+            ->when($cap !== null, fn ($query) => $query->where(fn ($q) => $q
+                ->whereNull('power_watts')
+                ->orWhere('power_watts', '<=', $cap)))
             ->count();
+    }
+
+    /**
+     * Non-duplicate contacts made above the operating class's power limit.
+     */
+    #[Computed]
+    public function overPowerCapContactCount(): int
+    {
+        return $this->config()?->overPowerCapContactCount() ?? 0;
     }
 
     // ========================================================================
@@ -323,8 +346,7 @@ class Scoring extends Component
     protected function bandModeGridQuery(): Builder
     {
         return Contact::where('event_configuration_id', $this->config()->id)
-            ->notDuplicate()
-            ->where('is_gota_contact', false);
+            ->notDuplicate();
     }
 
     // ========================================================================
@@ -380,7 +402,7 @@ class Scoring extends Component
                 continue;
             }
 
-            $eventBonus = $claimedBonuses->get($bonusType->id);
+            $eventBonus = $claimedBonuses->get($bonusType->id)?->setRelation('bonusType', $bonusType);
             $list[] = $this->buildBonusEntry($bonusType, $eventBonus);
         }
 
@@ -430,7 +452,7 @@ class Scoring extends Component
             $points = (int) $eventBonus->calculated_points;
         } elseif ($eventBonus) {
             $status = 'claimed';
-            $points = (int) $eventBonus->calculated_points;
+            $points = $eventBonus->claimedPoints();
         } else {
             $status = 'unclaimed';
             $points = 0;
@@ -448,7 +470,7 @@ class Scoring extends Component
      * Aggregated bonus point totals for the summary row.
      * Depends on the bonusList computed property.
      *
-     * @return array{verified_pts: int, claimed_pts: int, unclaimed_count: int}
+     * @return array{verified_pts: int, claimed_pts: int, verified_count: int, claimed_count: int, unclaimed_count: int, verified_multiplier: int, claimed_multiplier: int}
      */
     #[Computed]
     public function bonusSummary(): array
@@ -458,6 +480,8 @@ class Scoring extends Component
         return [
             'verified_pts' => (int) $list->where('status', 'verified')->sum('points'),
             'claimed_pts' => (int) $list->where('status', 'claimed')->sum('points'),
+            'verified_count' => $list->where('status', 'verified')->count(),
+            'claimed_count' => $list->where('status', 'claimed')->count(),
             'unclaimed_count' => $list->where('status', 'unclaimed')->count(),
             // Objective rulebooks award multipliers rather than points, so the
             // same tiles show summed OM instead of summed points.
@@ -505,24 +529,25 @@ class Scoring extends Component
         }
 
         $effectiveWatts = $config->effectiveMaxPowerWatts();
-        $configWatts = $config->max_power_watts;
-        $stationOverride = $effectiveWatts > $configWatts;
-        $stationNote = $stationOverride
-            ? " A station is configured at {$effectiveWatts}W, which overrides the event setting of {$configWatts}W."
-            : '';
+
+        // The multiplier follows the highest power on any contact; before the
+        // first contact, the planned event and station power stands in.
+        $subject = $config->highestContactPowerWatts() !== null
+            ? "Your highest-power contact was made at {$effectiveWatts}W"
+            : "With no contacts yet, the planned power is {$effectiveWatts}W";
 
         $multiplier = $this->powerMultiplier;
 
         if ($multiplier === 1) {
-            return "Operating at {$effectiveWatts}W (over 100W) gives a 1\u{00d7} multiplier.{$stationNote}";
+            return "{$subject} (over 100W), which gives a 1\u{00d7} multiplier.";
         }
 
         if ($multiplier === 5) {
-            return "At {$effectiveWatts}W on natural power only, the event qualifies for a 5\u{00d7} multiplier.";
+            return "{$subject} on natural power only, which qualifies for a 5\u{00d7} multiplier.";
         }
 
         if ($effectiveWatts > 5) {
-            return "Operating at {$effectiveWatts}W (over 5W, up to 100W) gives a 2\u{00d7} multiplier.{$stationNote}";
+            return "{$subject} (over 5W, up to 100W), which gives a 2\u{00d7} multiplier.";
         }
 
         // QRP (5W or less) but not 5x: explain which power setting rules it out.
@@ -530,9 +555,9 @@ class Scoring extends Component
         $hasDisqualifyingPower = $config->uses_commercial_power || $config->uses_generator;
 
         return match (true) {
-            $hasDisqualifyingPower => "Operating at {$effectiveWatts}W (QRP) gives a 2\u{00d7} multiplier. Switch to natural power only to qualify for 5\u{00d7}.",
-            $hasNaturalPower => "Operating at {$effectiveWatts}W (QRP) gives a 2\u{00d7} multiplier. A station is set to commercial or generator power, so the event doesn't qualify for 5\u{00d7}.",
-            default => "Operating at {$effectiveWatts}W (QRP) gives a 2\u{00d7} multiplier.",
+            $hasDisqualifyingPower => "{$subject} (QRP), which gives a 2\u{00d7} multiplier. Switch to natural power only to qualify for 5\u{00d7}.",
+            $hasNaturalPower => "{$subject} (QRP), which gives a 2\u{00d7} multiplier. A station is set to commercial or generator power, so the event doesn't qualify for 5\u{00d7}.",
+            default => "{$subject} (QRP), which gives a 2\u{00d7} multiplier.",
         };
     }
 
@@ -543,7 +568,8 @@ class Scoring extends Component
     /**
      * Rules table for the power multiplier, with the active row flagged.
      * Depends on the powerMultiplier computed property, and uses the same
-     * effective power (highest of the event and its stations) that drives it.
+     * effective power (highest contact power, or planned power before any
+     * contact) that drives it.
      *
      * @return array<int, array{condition: string, multiplier: string, active: bool}>
      */
@@ -614,6 +640,18 @@ class Scoring extends Component
             ];
         }
 
+        // Contacts above the operating class's power limit
+        $overCapCount = $this->overPowerCapContactCount;
+        if ($overCapCount > 0) {
+            $cap = $this->config()->powerCapWatts();
+            $className = $this->config()->operatingClass?->name ?? 'this class';
+            $notices[] = [
+                'severity' => 'error',
+                'section' => 'power',
+                'message' => "{$overCapCount} ".str('contact')->plural($overCapCount)." logged above the {$cap}W limit for {$className}. ".($overCapCount === 1 ? 'It scores' : 'They score').' 0 points.',
+            ];
+        }
+
         // GOTA contacts without GOTA station
         $gotaCount = $this->gotaContactCount;
         if ($gotaCount > 0 && ! $this->config()->has_gota_station) {
@@ -671,7 +709,6 @@ class Scoring extends Component
 
         $bandIdsWithQsos = Contact::where('event_configuration_id', $this->config()->id)
             ->notDuplicate()
-            ->where('is_gota_contact', false)
             ->distinct()
             ->pluck('band_id')
             ->all();

@@ -1,7 +1,7 @@
 <?php
 
 // SPDX-FileCopyrightText: Taylor Otwell
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later AND MIT
 
 namespace App\Models;
@@ -76,6 +76,18 @@ class User extends Authenticatable implements MustVerifyEmail
         'remember_token',
         'two_factor_secret',
         'two_factor_recovery_codes',
+        'two_factor_confirmed_at',
+        'email',
+        'email_verified_at',
+        'account_locked_at',
+        'approval_requested_at',
+        'failed_login_attempts',
+        'last_login_at',
+        'last_login_ip',
+        'password_changed_at',
+        'requires_password_change',
+        'preferred_timezone',
+        'notification_preferences',
     ];
 
     /**

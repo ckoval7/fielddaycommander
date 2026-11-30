@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Services;
@@ -29,7 +29,7 @@ class CabrilloExporter
 
         $contacts = $config->creditableContacts()
             ->when($config->event?->start_time && $config->event?->end_time, fn ($query) => $query
-                ->whereBetween('qso_time', [$config->event->start_time, $config->event->end_time]))
+                ->whereBetween('qso_time', [$config->event->start_time, $config->event->operatingEndsAt()]))
             ->with(['band', 'mode', 'section'])
             ->orderBy('qso_time')
             ->get();
@@ -175,7 +175,7 @@ class CabrilloExporter
      */
     private function winterPowerCategory(EventConfiguration $config): string
     {
-        $fallbackWatts = $config->effectiveMaxPowerWatts();
+        $fallbackWatts = $config->plannedMaxPowerWatts();
 
         $exceeded = $config->contacts()
             ->notDuplicate()
@@ -225,10 +225,9 @@ class CabrilloExporter
             return str_replace('/', '_', strtoupper($config->callsign)).'.log';
         }
 
-        $year = $config->event->start_time->year;
         $callsign = strtolower(str_replace('/', '_', $config->callsign));
 
-        return "{$callsign}-{$year}-{$config->logFilenameSlug()}.log";
+        return "{$callsign}-{$config->event->year}-{$config->logFilenameSlug()}.log";
     }
 
     private function powerCategory(int $watts): string
@@ -246,7 +245,12 @@ class CabrilloExporter
 
     private function formatQso(EventConfiguration $config, Contact $contact): string
     {
-        $freqKhz = $this->cabrilloFrequency($contact->band->frequency_mhz);
+        // The logged dial frequency in kHz when there is one below 1 GHz;
+        // above that Cabrillo uses band designators, which come from the band.
+        $dialMhz = $contact->frequency_hz !== null ? $contact->frequency_hz / 1_000_000 : null;
+        $freqKhz = $this->cabrilloFrequency(
+            $dialMhz !== null && $dialMhz < 1000 ? $dialMhz : $contact->band->frequency_mhz
+        );
         $mode = $this->cabrilloMode($contact->mode->category);
         $date = $contact->qso_time->format('Y-m-d');
         $time = $contact->qso_time->format('Hi');

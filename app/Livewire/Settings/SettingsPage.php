@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Livewire\Settings;
@@ -24,6 +24,6 @@ class SettingsPage extends Component
 
     public function render(): View
     {
-        return view('livewire.settings.settings-page')->layout('layouts.app');
+        return view('livewire.settings.settings-page')->layout('layouts.app', ['title' => 'System Settings']);
     }
 }

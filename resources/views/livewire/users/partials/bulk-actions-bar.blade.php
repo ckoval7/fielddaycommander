@@ -1,5 +1,5 @@
 {{--
-    SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+    SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
     SPDX-License-Identifier: GPL-3.0-or-later
 --}}
 <x-alert icon="phosphor-check-circle" class="alert-info mb-4">
@@ -12,7 +12,7 @@
                 <x-select
                     placeholder="Select Role" aria-label="Role to assign to selected users"
                     wire:model="bulk_role_id"
-                    :options="$this->roles"
+                    :options="$this->assignableRoles"
                     option-value="id"
                     option-label="name"
                 />
@@ -22,7 +22,7 @@
                 icon="phosphor-users-three"
                 class="btn-sm btn-primary border-white/70"
                 wire:click="bulkAssignRole"
-                :disabled="!$bulk_role_id"
+                x-bind:disabled="!$wire.bulk_role_id"
                 spinner="bulkAssignRole"
             />
 

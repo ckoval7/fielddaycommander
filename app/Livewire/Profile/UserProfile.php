@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Livewire\Profile;
@@ -11,6 +11,7 @@ use App\Models\OperatingSession;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\UserCredential;
+use App\Support\AuthSecurity;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Actions\ConfirmTwoFactorAuthentication;
@@ -428,7 +429,7 @@ class UserProfile extends Component
     {
         $this->validate([
             'current_password' => ['required', 'string'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'string', AuthSecurity::passwordRule(auth()->user()), 'confirmed'],
         ]);
 
         try {
@@ -683,7 +684,7 @@ class UserProfile extends Component
             'sessions' => $sessions,
             'operatingSessions' => $operatingSessions,
             'activityLog' => $activityLog,
-        ])->layout('layouts.app');
+        ])->layout('layouts.app', ['title' => 'Profile']);
     }
 
     /**

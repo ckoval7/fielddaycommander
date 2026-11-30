@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Models;
@@ -19,7 +19,6 @@ class OperatingClass extends Model
         'description',
         'allows_gota',
         'allows_free_vhf',
-        'max_power_watts',
         'requires_emergency_power',
     ];
 

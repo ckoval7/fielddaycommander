@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Services;
@@ -11,9 +11,11 @@ use App\Exceptions\AdifImportRecordException;
 use App\Models\AdifImport;
 use App\Models\AdifImportRecord;
 use App\Models\Contact;
+use App\Models\Event;
 use App\Models\OperatingSession;
 use App\Models\Station;
 use App\Scoring\DomainEvents\QsoLogged;
+use App\Support\AdvancedContactFields;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -24,10 +26,12 @@ class AdifImportService
 {
     /**
      * Fields on Contact that can be filled by merge (only if currently null).
+     * The advanced fields (frequency, reports, grid, name, notes) and the
+     * record's other ADIF tags are filled the same way.
      *
      * @var array<string>
      */
-    private const MERGEABLE_FIELDS = ['power_watts', 'notes', 'exchange_class'];
+    private const MERGEABLE_FIELDS = ['power_watts', 'exchange_class'];
 
     public function __construct(
         private readonly DuplicateCheckService $dupes = new DuplicateCheckService,
@@ -246,6 +250,12 @@ class AdifImportService
         $this->extendOwnedSessions($sessionSpans);
         $this->markImported($created);
 
+        // Inserted quietly, so the observer didn't clear this: an imported
+        // contact can be the event's first, which starts a 24-hour period.
+        if ($created !== []) {
+            Event::forgetFirstContactAt($import->event_configuration_id);
+        }
+
         $this->dupes->settleGroups(
             array_map(fn (Contact $contact) => $this->dupes->keyFor($contact), $created),
             quietly: true,
@@ -270,6 +280,7 @@ class AdifImportService
 
         ['session' => $session, 'owned' => $owned] = $this->sessionFor($record);
         $station = $this->stations[$record->station_id] ??= Station::find($record->station_id);
+        ['fields' => $advancedFields, 'extra' => $adifFields] = AdvancedContactFields::fromAdif($record->raw_data ?? []);
 
         $contact = new Contact([
             'uuid' => Str::uuid()->toString(),
@@ -283,7 +294,9 @@ class AdifImportService
             'callsign' => $record->callsign,
             'section_id' => $record->section_id,
             'exchange_class' => $record->exchange_class ? strtoupper($record->exchange_class) : null,
-            'power_watts' => $session->power_watts,
+            'power_watts' => AdvancedContactFields::powerWattsFromAdif($record->raw_data ?? []) ?? $session->power_watts,
+            ...$advancedFields,
+            'adif_fields' => $adifFields !== [] ? $adifFields : null,
             'points' => 0,
             'is_duplicate' => false,
             'duplicate_of_contact_id' => null,
@@ -341,7 +354,7 @@ class AdifImportService
             'is_transcription' => false,
             'start_time' => $qsoTime,
             'end_time' => $qsoTime,
-            'power_watts' => 100,
+            'power_watts' => AdvancedContactFields::powerWattsFromAdif($record->raw_data ?? []) ?? 100,
             'qso_count' => 0,
         ]);
 
@@ -435,8 +448,8 @@ class AdifImportService
 
                     if ($contact?->is_duplicate) {
                         $notes = "Imported as a dupe of contact #{$contact->duplicate_of_contact_id} (0 points)";
-                    } elseif ($contact?->qso_time !== null && $event?->start_time !== null && $event->end_time !== null
-                        && ! $contact->qso_time->between($event->start_time, $event->end_time)) {
+                    } elseif ($contact?->qso_time !== null && $event !== null
+                        && ! $event->isWithinOperatingPeriod($contact->qso_time)) {
                         $notes = 'Imported outside the event period (0 points)';
                     }
 
@@ -456,19 +469,18 @@ class AdifImportService
             return;
         }
 
-        $updates = [];
+        $updates = $this->mergeableUpdates($contact, $record);
 
-        foreach (self::MERGEABLE_FIELDS as $field) {
+        ['fields' => $advancedFields, 'extra' => $adifFields] = AdvancedContactFields::fromAdif($record->raw_data ?? []);
+
+        foreach ($advancedFields as $field => $value) {
             if ($contact->{$field} === null) {
-                $value = match ($field) {
-                    'exchange_class' => $record->exchange_class ? strtoupper($record->exchange_class) : null,
-                    default => null,
-                };
-
-                if ($value !== null) {
-                    $updates[$field] = $value;
-                }
+                $updates[$field] = $value;
             }
+        }
+
+        if ($contact->adif_fields === null && $adifFields !== []) {
+            $updates['adif_fields'] = $adifFields;
         }
 
         // Quiet like the inserts: import() reconciles bonuses once at the end.
@@ -477,5 +489,33 @@ class AdifImportService
         }
 
         $record->update(['status' => AdifRecordStatus::Merged]);
+    }
+
+    /**
+     * Values from the import for the contact's empty mergeable fields.
+     *
+     * @return array<string, mixed>
+     */
+    private function mergeableUpdates(Contact $contact, AdifImportRecord $record): array
+    {
+        $updates = [];
+
+        foreach (self::MERGEABLE_FIELDS as $field) {
+            if ($contact->{$field} !== null) {
+                continue;
+            }
+
+            $value = match ($field) {
+                'exchange_class' => $record->exchange_class ? strtoupper($record->exchange_class) : null,
+                'power_watts' => AdvancedContactFields::powerWattsFromAdif($record->raw_data ?? []),
+                default => null,
+            };
+
+            if ($value !== null) {
+                $updates[$field] = $value;
+            }
+        }
+
+        return $updates;
     }
 }

@@ -1,11 +1,11 @@
 {{--
-    SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+    SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
     SPDX-License-Identifier: GPL-3.0-or-later
 --}}
 <div class="space-y-4">
     <x-slot:title>Net Log</x-slot:title>
 
-    <x-header
+    <x-header use-h1
         title="Net Log"
         subtitle="Log traffic on each net as it happens. Every net control screen sees new entries live."
         separator
@@ -108,11 +108,11 @@
                 empty-hint="Type the station being called, then the calling station, then the message, e.g."
             >
                 <x-slot:headings>
-                    <th>Time</th>
-                    <th>To</th>
-                    <th>From</th>
-                    <th>Message</th>
-                    <th>By</th>
+                    <th scope="col">Time</th>
+                    <th scope="col">To</th>
+                    <th scope="col">From</th>
+                    <th scope="col">Message</th>
+                    <th scope="col">By</th>
                 </x-slot:headings>
 
                 <x-slot:cards>
@@ -130,6 +130,8 @@
                 <x-logging.exchange-composer
                     placeholder="NCS AID7 WATER LOW"
                     label="Net log entry"
+                    help="Station called, then the calling station, then the message, for example NCS AID7 WATER LOW. Enter logs. Up arrow in an empty entry recalls earlier entries."
+                    :error="$parseError"
                     :suggestions="$suggestions"
                 >
                     @if($parseError)
@@ -156,7 +158,7 @@
                                 {{ $option->label() }}
                             </button>
                         @endforeach
-                        <span class="text-xs text-base-content/50 max-sm:hidden">or start the message with EMERGENCY or PRIORITY</span>
+                        <span class="text-xs text-base-content/70 max-sm:hidden">or start the message with EMERGENCY or PRIORITY</span>
                     </fieldset>
                 </x-logging.exchange-composer>
             </x-logging.qso-log>

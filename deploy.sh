@@ -1,22 +1,18 @@
 #!/usr/bin/env bash
-# SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+# SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 set -euo pipefail
 
 # --- Constants ---
 SCRIPT_VERSION="1.0.0"
-FRANKENPHP_VERSION="1.13.2"
-# The glibc (-gnu) builds, which need glibc 2.28+. The musl builds of 1.13.2
-# die with SIGILL in hash('sha256') on CPUs without SHA-NI, which is most VPS
-# hosts (php/frankenphp#2743).
-# SHA-256 of the release binaries. FrankenPHP publishes no checksum file, so
-# these are GitHub's asset digests; update them with FRANKENPHP_VERSION:
-#   curl -fsS https://api.github.com/repos/php/frankenphp/releases/tags/v<ver> \
-#     | jq -r '.assets[] | select(.name|test("^frankenphp-linux-(x86_64|aarch64)-gnu$")) | "\(.name) \(.digest)"'
-# update.sh reads all three values from this file.
-FRANKENPHP_SHA256_X86_64="5fdef42b73c19f8ff601edbde6f205836c0903bd3fb0ef807b8ae7fb088d9536"
-FRANKENPHP_SHA256_AARCH64="555a3c531b01da66cf77e04290d81d68c1a9c2c8ee98de4a9961293f6b087047"
+FRANKENPHP_VERSION="1.13.6"
+# The glibc (-gnu) builds, which need glibc 2.28+. FrankenPHP's maintainers
+# advise against the musl static builds in production.
+# FrankenPHP rebuilds the latest release's binaries every night, so a pinned
+# SHA-256 goes stale within a day. The install checks the download against the
+# digest GitHub reports for the asset at that moment instead.
+# update.sh reads FRANKENPHP_VERSION from this file.
 NODE_MAJOR="22"
 LOG_FILE="/var/log/fd-commander-deploy.log"
 readonly DISTRO_DEBIAN="debian"
@@ -39,6 +35,11 @@ fi
 # Files this script creates are not world-writable; secrets (.env, the log)
 # get their own stricter modes.
 umask 022
+
+# curl limited to HTTPS with TLS 1.2 or newer, including after redirects.
+https_curl() {
+    curl --proto '=https' --tlsv1.2 "$@"
+}
 
 # --- Logging ---
 # All output already goes through the tee to $LOG_FILE set up below, so these
@@ -80,6 +81,8 @@ SSL_KEY=""
 TRUSTED_HOSTS=""
 TRUSTED_PROXIES=""
 NO_SEEDERS=false
+SETUP_FILE=""
+LOCK_SYSTEM=false
 DRY_RUN=false
 DB_SERVICE="mariadb"
 REDIS_SERVICE="redis"
@@ -116,6 +119,10 @@ Optional:
                           comma-separated (e.g. 192.168.1.10). Default: none
                           besides this machine (127.0.0.1, ::1).
   --no-seeders            Skip database seeders
+  --setup-file <path>     Complete first-time setup from this JSON file instead
+                          of the setup wizard (format in DOCKER.md)
+  --lock-system           Lock the SYSTEM account (SYSTEM_ACCOUNT_LOCKED=true).
+                          Use with a setup file that names a first admin.
   --dry-run               Show plan without executing
   -h, --help              Show this help message
 USAGE
@@ -140,6 +147,8 @@ while [[ $# -gt 0 ]]; do
         --trusted-hosts) TRUSTED_HOSTS="$2"; shift 2 ;;
         --trusted-proxies) TRUSTED_PROXIES="$2"; shift 2 ;;
         --no-seeders)   NO_SEEDERS=true; shift ;;
+        --setup-file)   SETUP_FILE="$2"; shift 2 ;;
+        --lock-system)  LOCK_SYSTEM=true; shift ;;
         --dry-run)      DRY_RUN=true; shift ;;
         -h|--help)      usage 0 ;;
         *)              log_error "Unknown option: $1"; usage 1 ;;
@@ -193,6 +202,16 @@ validate_args() {
 
     if [[ -n "$SSL_KEY" ]] && [[ ! -f "$SSL_KEY" ]]; then
         log_error "SSL key not found: $SSL_KEY"
+        errors=$((errors + 1))
+    fi
+
+    if [[ -n "$SETUP_FILE" ]] && [[ ! -r "$SETUP_FILE" ]]; then
+        log_error "Setup file not found or unreadable: $SETUP_FILE"
+        errors=$((errors + 1))
+    fi
+
+    if [[ -n "$SETUP_FILE" ]] && $NO_SEEDERS; then
+        log_error "--setup-file needs the seeders (it can't be used with --no-seeders)"
         errors=$((errors + 1))
     fi
 
@@ -385,6 +404,8 @@ print_dry_run() {
     fi
     echo "Source:         $( [[ -n "$REPO_URL" ]] && echo "$REPO_URL (branch: $BRANCH)" || echo "Copy current directory" )"
     echo "Seeders:        $( $NO_SEEDERS && echo "Skipped" || echo "Production seeders" )"
+    echo "Setup:          $( [[ -n "$SETUP_FILE" ]] && echo "From $SETUP_FILE" || echo "Setup wizard" )"
+    echo "SYSTEM locked:  $( $LOCK_SYSTEM && echo "Yes" || echo "No" )"
     echo ""
     echo "Cache/Queue/Session: Redis (AOF fsync=always, volatile-lru)"
     echo "Phases: Packages → App Setup → Redis → Database → Caddy → SSL → Systemd → Firewall → Cache"
@@ -397,7 +418,7 @@ print_dry_run() {
 add_nodesource_repo_debian() {
     log_info "Adding NodeSource repo for Node ${NODE_MAJOR}..."
     install -d -m 0755 /etc/apt/keyrings
-    curl -fsSL --proto '=https' --tlsv1.2 https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key \
+    https_curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key \
         | gpg --dearmor --yes -o /etc/apt/keyrings/nodesource.gpg
     chmod 644 /etc/apt/keyrings/nodesource.gpg
     echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_${NODE_MAJOR}.x nodistro main" \
@@ -422,37 +443,91 @@ NODEREPOEOF
     return 0
 }
 
+# The ondrej/php PPA was retired in favour of packages.sury.org, run by the
+# same maintainer. Its relabelled Release file makes every apt-get update fail
+# until the PPA is removed, and it no longer gets PHP security releases.
+# Returns 0 if it removed or disabled a PPA entry.
+# update.sh carries the same two functions.
+remove_ondrej_php_ppa() {
+    local removed=1 f
+    local ppa_re='ppa\.launchpad(content)?\.net/ondrej/php'
+    for f in /etc/apt/sources.list.d/*.sources; do
+        [[ -f "$f" ]] && grep -Eq "$ppa_re" "$f" || continue
+        log_info "Removing the retired ondrej/php PPA (${f})..."
+        rm -f "$f"
+        removed=0
+    done
+    for f in /etc/apt/sources.list /etc/apt/sources.list.d/*.list; do
+        [[ -f "$f" ]] && grep -Eq "^[[:space:]]*deb(-src)?[[:space:]].*${ppa_re}" "$f" || continue
+        log_info "Disabling the retired ondrej/php PPA in ${f}..."
+        sed -i -E "s|^([[:space:]]*deb(-src)?[[:space:]].*${ppa_re}.*)$|# \1|" "$f"
+        removed=0
+    done
+    rm -f /etc/apt/sources.list.d/ondrej-php.list /usr/share/keyrings/ondrej-php.gpg
+    return "$removed"
+}
+
+# Sury's repo for PHP 8.4 on Debian, Raspbian and Ubuntu releases that don't
+# carry it. Also refreshes the signing key. Leaves a Sury repo the admin
+# added another way alone, since two entries with different keys break apt.
+add_sury_php_repo_debian() {
+    local codename=$1 f
+    local list=/etc/apt/sources.list.d/sury-php.list
+    local keyring=/usr/share/keyrings/deb.sury.org-php.gpg
+    for f in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+        [[ -f "$f" && "$f" != "$list" ]] || continue
+        if grep -Eq '^[^#]*packages\.sury\.org/php' "$f"; then
+            log_info "Sury PHP repo already set up in ${f}"
+            apt-get update -y
+            return
+        fi
+    done
+    log_info "Adding Sury PHP DEB repo for ${ID} ${codename}..."
+    install -d -m 0755 /usr/share/keyrings
+    https_curl -fsSLo "$keyring" https://packages.sury.org/php/apt.gpg || return 1
+    echo "deb [signed-by=${keyring}] https://packages.sury.org/php/ ${codename} main" > "$list"
+    apt-get update -y
+}
+
 # --- Package Installation ---
+# Point /usr/bin/php at PHP 8.4. Another PHP installed alongside it (by
+# hand, or pulled in by a Sury metapackage) would otherwise take over the
+# CLI that runs Composer, artisan and the services, without the extensions
+# the app needs.
+pin_php_cli_debian() {
+    [[ -x /usr/bin/php8.4 ]] || return 0
+    if [[ "$(readlink -f /usr/bin/php 2>/dev/null)" != /usr/bin/php8.4 ]]; then
+        log_info "Pointing /usr/bin/php at PHP 8.4..."
+        update-alternatives --set php /usr/bin/php8.4 || log_warn "Could not point /usr/bin/php at PHP 8.4"
+    fi
+}
+
 install_packages_debian() {
     log_phase "Phase 2: Installing system packages (Debian/Ubuntu)"
 
     source /etc/os-release
     local codename="${VERSION_CODENAME:-}"
 
+    # A PPA left by an older deploy.sh would make apt-get update fail.
+    local php_repo_needed=0
+    if remove_ondrej_php_ppa; then
+        php_repo_needed=1
+    fi
+
     apt-get update -y
     apt-get install -y ca-certificates curl gnupg
 
     # PHP 8.4 ships natively on Debian 13+ (trixie) and any distro where apt already
-    # lists php8.4-cli. Only fall back to a third-party repo (Sury for Debian/Raspbian,
-    # ondrej/php PPA for Ubuntu) when the native archives don't carry it.
-    if command -v php8.4 &>/dev/null; then
+    # lists php8.4-cli. Only fall back to Sury's repo when the native archives
+    # don't carry it (or when it replaces the retired ondrej/php PPA).
+    if (( php_repo_needed )) || [[ -f /etc/apt/sources.list.d/sury-php.list ]]; then
+        add_sury_php_repo_debian "$codename"
+    elif command -v php8.4 &>/dev/null; then
         log_warn "PHP 8.4 already installed, skipping repo setup"
     elif apt-cache show php8.4-cli &>/dev/null; then
         log_info "PHP 8.4 available in default repos (${ID} ${codename}), skipping third-party repo"
-    elif [[ "$ID" == "ubuntu" ]]; then
-        log_info "Adding ondrej/php PPA for Ubuntu ${codename}..."
-        install -d -m 0755 /usr/share/keyrings
-        curl -fsSL 'https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x14aa40ec0831756756d7f66c4f4ea0aae5267a6c' \
-            | gpg --dearmor --yes -o /usr/share/keyrings/ondrej-php.gpg
-        echo "deb [signed-by=/usr/share/keyrings/ondrej-php.gpg] https://ppa.launchpadcontent.net/ondrej/php/ubuntu ${codename} main" \
-            > /etc/apt/sources.list.d/ondrej-php.list
-        apt-get update -y
     else
-        log_info "Adding Sury PHP DEB repo for ${ID} ${codename}..."
-        curl -fsSLo /usr/share/keyrings/deb.sury.org-php.gpg https://packages.sury.org/php/apt.gpg
-        echo "deb [signed-by=/usr/share/keyrings/deb.sury.org-php.gpg] https://packages.sury.org/php/ ${codename} main" \
-            > /etc/apt/sources.list.d/sury-php.list
-        apt-get update -y
+        add_sury_php_repo_debian "$codename"
     fi
 
     # Add NodeSource repo
@@ -467,6 +542,8 @@ install_packages_debian() {
         php8.4-cli php8.4-mysql php8.4-mbstring php8.4-xml \
         php8.4-curl php8.4-zip php8.4-bcmath php8.4-gd php8.4-intl php8.4-redis \
         mariadb-server redis-server nodejs unzip git
+
+    pin_php_cli_debian
 }
 
 install_packages_rhel() {
@@ -493,14 +570,15 @@ install_packages_rhel() {
         php-curl php-zip php-bcmath php-gd php-intl php-redis \
         mariadb-server redis nodejs unzip git
 
-    # SELinux: allow FrankenPHP network access and set binary context
-    if command -v setsebool &>/dev/null; then
+    # SELinux: allow FrankenPHP network access and set the binary's context
+    # (applied by install_frankenphp once the binary is in place).
+    if selinux_enabled; then
         log_info "Configuring SELinux for FrankenPHP..."
         setsebool -P httpd_can_network_connect on
-        if command -v semanage &>/dev/null; then
-            semanage fcontext -a -t httpd_exec_t '/usr/local/bin/frankenphp' 2>/dev/null || true
-            restorecon -v /usr/local/bin/frankenphp 2>/dev/null || true
-        fi
+        ensure_semanage
+        selinux_fcontext httpd_exec_t '/usr/local/bin/frankenphp'
+    else
+        log_info "SELinux is not enabled; skipping its FrankenPHP settings"
     fi
 }
 
@@ -512,19 +590,21 @@ install_composer() {
 
     log_info "Installing Composer..."
     local expected_sig
-    expected_sig=$(curl -fsSL https://composer.github.io/installer.sig)
-    curl -fsSL -o composer-setup.php https://getcomposer.org/installer
+    expected_sig=$(https_curl -fsSL https://composer.github.io/installer.sig)
+    local installer="${DEPLOY_WORK_DIR}/composer-setup.php"
+    https_curl -fsSL -o "$installer" https://getcomposer.org/installer
     local actual_sig
-    actual_sig=$(php -r "echo hash_file('sha384', 'composer-setup.php');")
+    actual_sig=$(php -r "echo hash_file('sha384', \$argv[1]);" "$installer")
 
     if [[ "$expected_sig" != "$actual_sig" ]]; then
         log_error "Composer installer signature mismatch"
-        rm composer-setup.php
+        rm -f "$installer"
         exit 1
     fi
 
-    php composer-setup.php --install-dir=/usr/local/bin --filename=composer
-    rm composer-setup.php
+    php "$installer" --install-dir=/usr/local/bin --filename=composer
+    rm -f "$installer"
+    fapolicyd_trust /usr/local/bin/composer
     log_info "Composer installed successfully"
 }
 
@@ -551,27 +631,56 @@ use_app_user_group() {
     return 0
 }
 
+# Print the SHA-256 GitHub reports for a FrankenPHP release asset. FrankenPHP
+# publishes no checksum file, and its assets are rebuilt nightly. Uses the PHP
+# CLI to read the JSON, since jq isn't installed.
+frankenphp_asset_sha256() {
+    local version="$1" asset="$2"
+    https_curl -fsSL \
+        "https://api.github.com/repos/php/frankenphp/releases/tags/v${version}" \
+        | php -r '
+            $release = json_decode(stream_get_contents(STDIN), true);
+            foreach ($release["assets"] ?? [] as $a) {
+                if ($a["name"] === $argv[1] && preg_match("/^sha256:([0-9a-f]{64})$/", $a["digest"] ?? "", $m)) {
+                    echo $m[1];
+                    exit(0);
+                }
+            }
+            exit(1);
+        ' "$asset"
+}
+
 install_frankenphp() {
     log_info "Installing FrankenPHP ${FRANKENPHP_VERSION}..."
-    local arch expected_sha
+    local arch
     case "$(uname -m)" in
-        x86_64)  arch="linux-x86_64-gnu";  expected_sha="$FRANKENPHP_SHA256_X86_64" ;;
-        aarch64) arch="linux-aarch64-gnu"; expected_sha="$FRANKENPHP_SHA256_AARCH64" ;;
+        x86_64)  arch="linux-x86_64-gnu" ;;
+        aarch64) arch="linux-aarch64-gnu" ;;
         *)       log_error "Unsupported architecture: $(uname -m)"; exit 1 ;;
     esac
     local url="https://github.com/php/frankenphp/releases/download/v${FRANKENPHP_VERSION}/frankenphp-${arch}"
     local dest="/usr/local/bin/frankenphp"
     local tmp="${dest}.new"
     log_info "Downloading FrankenPHP from ${url}..."
-    curl -fSL --proto '=https' --tlsv1.2 -o "$tmp" "$url"
+    https_curl -fSL -o "$tmp" "$url"
+    local expected_sha
+    if ! expected_sha=$(frankenphp_asset_sha256 "$FRANKENPHP_VERSION" "frankenphp-${arch}"); then
+        rm -f "$tmp"
+        log_error "Could not read the SHA-256 of frankenphp-${arch} ${FRANKENPHP_VERSION} from GitHub"
+        exit 1
+    fi
     if ! echo "${expected_sha}  ${tmp}" | sha256sum --check --quiet --status; then
         rm -f "$tmp"
-        log_error "FrankenPHP download does not match the pinned SHA-256 (${expected_sha})"
+        log_error "FrankenPHP download does not match the SHA-256 GitHub reports (${expected_sha}). Run deploy.sh again; the release may have been rebuilt mid-download."
         exit 1
     fi
     chmod 755 "$tmp"
     mv -f "$tmp" "$dest"
     setcap cap_net_bind_service=+ep "$dest"
+    if selinux_enabled; then
+        restorecon "$dest"
+    fi
+    fapolicyd_trust "$dest"
     if ! "$dest" version &>/dev/null; then
         log_error "FrankenPHP binary verification failed"
         exit 1
@@ -602,6 +711,337 @@ PHPEOF
     log_info "PHP configuration written to ${ini_file}"
 }
 
+# --- Hardened systems: SELinux, fapolicyd ---
+# Each step checks for the feature first and logs when it is skipped, so
+# nothing changes on a system without it. Safe to re-run. update.sh carries
+# the same functions.
+
+selinux_enabled() {
+    command -v selinuxenabled &>/dev/null && selinuxenabled
+}
+
+# The app path as a file-context regex (dots escaped).
+selinux_app_regex() {
+    printf '%s' "${APP_PATH//./\\.}"
+    return 0
+}
+
+ensure_semanage() {
+    command -v semanage &>/dev/null && return 0
+    log_info "SELinux: installing policycoreutils-python-utils for semanage..."
+    if [[ "$PKG_MANAGER" == "dnf" ]]; then
+        dnf install -y policycoreutils-python-utils
+    else
+        apt-get install -y policycoreutils-python-utils
+    fi
+    return 0
+}
+
+# selinux_fcontext <type> <regex>: a persistent file-context rule. Added
+# once, changed in place if it exists with another type, left alone if it
+# already matches.
+selinux_fcontext() {
+    local type="$1" spec="$2" current
+    # ENVIRON, not awk -v, which would turn the regex's \. into a plain dot.
+    current=$(semanage fcontext -l -C 2>/dev/null | SPEC="$spec" awk '$1 == ENVIRON["SPEC"] { split($NF, c, ":"); print c[3] }')
+    if [[ "$current" == "$type" ]]; then
+        log_info "SELinux: ${spec} is already ${type}"
+    elif [[ -n "$current" ]]; then
+        log_info "SELinux: changing ${spec} from ${current} to ${type}"
+        semanage fcontext -m -t "$type" "$spec"
+    else
+        log_info "SELinux: labeling ${spec} as ${type}"
+        semanage fcontext -a -t "$type" "$spec"
+    fi
+    return 0
+}
+
+# Label the app tree. systemd reads EnvironmentFile= as PID 1 (init_t)
+# before it switches to the service user, and init_t cannot read the
+# var_t or httpd content labels a fresh tree gets, so .env is etc_t.
+# Everything else takes the policy defaults. Run after every .env write:
+# sed -i and other replace-by-rename writes drop the label.
+selinux_label_app() {
+    if ! selinux_enabled; then
+        log_info "SELinux is not enabled; skipping file labels"
+        return 0
+    fi
+    ensure_semanage
+    selinux_fcontext etc_t "$(selinux_app_regex)/\.env"
+    # A parent such as /var/www made by mkdir or git clone gets var_t. Only
+    # the directory itself: other sites under it keep their labels.
+    restorecon -F "$(dirname "$APP_PATH")"
+    restorecon -RF "$APP_PATH"
+    log_info "SELinux: relabeled ${APP_PATH} ($(stat -c '%C' "$APP_PATH/.env" 2>/dev/null | cut -d: -f3) on .env)"
+    return 0
+}
+
+FAPOLICYD_RULES="/etc/fapolicyd/rules.d/39-fdcommander.rules"
+FAPOLICYD_TRUST_FILE="fdcommander"
+FAPOLICYD_TRUST_DB="/etc/fapolicyd/trust.d/${FAPOLICYD_TRUST_FILE}"
+
+fapolicyd_active() {
+    systemctl is-active --quiet fapolicyd 2>/dev/null
+}
+
+# fapolicyd_trust <file>...: add the files, or their new contents, to
+# fapolicyd's trust database. No-op when fapolicyd isn't running.
+fapolicyd_trust() {
+    fapolicyd_active || return 0
+    local file
+    for file in "$@"; do
+        [[ -e "$file" ]] || continue
+        if grep -qs "^${file} " "$FAPOLICYD_TRUST_DB"; then
+            fapolicyd-cli --file update "$file" --trust-file "$FAPOLICYD_TRUST_FILE"
+        else
+            fapolicyd-cli --file add "$file" --trust-file "$FAPOLICYD_TRUST_FILE"
+        fi
+        log_info "fapolicyd: trusted ${file}"
+    done
+    fapolicyd-cli --update
+    return 0
+}
+
+# fapolicyd_untrust <file>: drop a file (such as a staged download) from
+# the trust database.
+fapolicyd_untrust() {
+    fapolicyd_active || return 0
+    local file="$1"
+    if grep -qs "^${file} " "$FAPOLICYD_TRUST_DB"; then
+        fapolicyd-cli --file delete "$file" --trust-file "$FAPOLICYD_TRUST_FILE"
+        fapolicyd-cli --update
+    fi
+    return 0
+}
+
+# fapolicyd's stock rules stop interpreters opening PHP and JavaScript files
+# no package vouches for, which is all of the app, its compiled views and
+# the Vite build's native modules. Allow just those interpreters, just under
+# the app path. Numbered 39 so it comes before the stock deny rules (40+).
+configure_fapolicyd() {
+    if ! fapolicyd_active; then
+        log_info "fapolicyd is not running; skipping its rules"
+        return 0
+    fi
+    local rules
+    rules=$(cat <<FAPEOF
+# Written by deploy.sh/update.sh. Lets PHP, FrankenPHP and Node load
+# Field Day Commander's own code under ${APP_PATH}.
+allow perm=open exe=/usr/bin/php : dir=${APP_PATH}/
+allow perm=open exe=/usr/bin/php : dir=/var/lib/fd-commander/deploy-tmp/
+allow perm=open exe=/usr/local/bin/frankenphp : dir=${APP_PATH}/
+allow perm=any exe=/usr/bin/node : dir=${APP_PATH}/node_modules/
+allow perm=open exe=/usr/bin/node : dir=${APP_PATH}/
+FAPEOF
+)
+    if [[ -f "$FAPOLICYD_RULES" && "$(cat "$FAPOLICYD_RULES")" == "$rules" ]]; then
+        log_info "fapolicyd: rules in ${FAPOLICYD_RULES} are up to date"
+    else
+        printf '%s\n' "$rules" > "$FAPOLICYD_RULES"
+        chmod 644 "$FAPOLICYD_RULES"
+        log_info "fapolicyd: wrote ${FAPOLICYD_RULES}"
+        fagenrules --load
+    fi
+    fapolicyd_trust /usr/local/bin/frankenphp /usr/local/bin/composer
+    return 0
+}
+
+# --- Work directory for downloads and builds ---
+# A hardened /tmp is often mounted noexec, which breaks installers and build
+# tools that unpack and run code there. When it is, point TMPDIR at a
+# directory that allows exec instead, and remove it when the deploy ends.
+DEPLOY_WORK_DIR="/var/lib/fd-commander/deploy-tmp"
+APP_TMP_ENV=()
+
+mount_is_noexec() {
+    local path="$1"
+    findmnt -no OPTIONS --target "$path" 2>/dev/null | tr ',' '\n' | grep -qx noexec
+}
+
+prepare_work_dir() {
+    install -d -m 0770 -o root -g "$WEB_GROUP" "$DEPLOY_WORK_DIR"
+    if ! mount_is_noexec /tmp; then
+        log_info "/tmp allows exec; Composer and npm use it as usual"
+        return 0
+    fi
+    if mount_is_noexec "$DEPLOY_WORK_DIR"; then
+        log_warn "/tmp and ${DEPLOY_WORK_DIR} are both mounted noexec; Composer or npm may fail"
+        return 0
+    fi
+    APP_TMP_ENV=(TMPDIR="$DEPLOY_WORK_DIR")
+    export TMPDIR="$DEPLOY_WORK_DIR"
+    log_info "/tmp is mounted noexec; using ${DEPLOY_WORK_DIR} for temporary files"
+    return 0
+}
+
+cleanup_work_dir() {
+    rm -rf "$DEPLOY_WORK_DIR"
+    return 0
+}
+
+# --- Checking the result ---
+APP_UNITS=(fdcommander fdcommander-queue fdcommander-reverb fdcommander-scheduler)
+
+# unit_restarts <unit>: how many times systemd has restarted the unit.
+unit_restarts() {
+    local unit="$1"
+    systemctl show -p NRestarts --value "${unit}.service" 2>/dev/null || echo 0
+    return 0
+}
+
+# Wait until every unit has stayed active, without a restart, for a few
+# seconds. A unit that crashes on start shows as active between restarts,
+# so a single is-active is not enough. update.sh carries the same check.
+check_units_stay_up() {
+    local stable_for=5 timeout=60 elapsed=0 i all_stable now
+    local -a restarts=() stable=()
+    FAILED_UNITS=()
+    for i in "${!APP_UNITS[@]}"; do
+        restarts[i]=$(unit_restarts "${APP_UNITS[i]}")
+        stable[i]=0
+    done
+    while (( elapsed < timeout )); do
+        all_stable=1
+        for i in "${!APP_UNITS[@]}"; do
+            now=$(unit_restarts "${APP_UNITS[i]}")
+            if [[ "$(systemctl is-active "${APP_UNITS[i]}.service" 2>/dev/null)" == "active" && "$now" == "${restarts[i]}" ]]; then
+                stable[i]=$(( stable[i] + 1 ))
+            else
+                stable[i]=0
+                restarts[i]=$now
+            fi
+            (( stable[i] >= stable_for )) || all_stable=0
+        done
+        (( all_stable )) && return 0
+        sleep 1
+        elapsed=$(( elapsed + 1 ))
+    done
+    for i in "${!APP_UNITS[@]}"; do
+        (( stable[i] >= stable_for )) || FAILED_UNITS+=("${APP_UNITS[i]}")
+    done
+    return 1
+}
+
+# Print what went wrong for each unit that did not stay up, with any SELinux
+# denials. Never switches SELinux to permissive.
+print_unit_failures() {
+    local unit
+    for unit in "${FAILED_UNITS[@]}"; do
+        log_error "${unit}.service did not stay running ($(systemctl is-active "${unit}.service" 2>/dev/null || true)). Last log lines:"
+        journalctl -u "${unit}.service" -n 50 --no-pager 2>/dev/null || true
+    done
+    if selinux_enabled && command -v ausearch &>/dev/null; then
+        log_error "Recent SELinux denials (empty means none):"
+        ausearch -m AVC -ts recent 2>/dev/null || true
+    fi
+    return 0
+}
+
+# The SELinux domain the FrankenPHP server process runs in. On a stock
+# install systemd starts the PHP CLI in unconfined_service_t and FrankenPHP
+# stays there. If it lands in a confined web domain (httpd_t), it needs
+# write labels on storage/, bootstrap/cache and Caddy's data, and its port.
+check_web_domain() {
+    selinux_enabled || return 0
+    local domain="" tries
+    for (( tries = 0; tries < 10; tries++ )); do
+        domain=$(ps -eZ -o label=,comm= 2>/dev/null | awk '$2 == "frankenphp" { split($1, c, ":"); print c[3]; exit }')
+        [[ -n "$domain" ]] && break
+        sleep 1
+    done
+    case "$domain" in
+        unconfined_service_t)
+            log_info "SELinux: FrankenPHP runs as unconfined_service_t, as expected; no extra labels needed"
+            ;;
+        httpd_t)
+            log_warn "SELinux: FrankenPHP runs confined as httpd_t; labeling its writable paths and port"
+            local app_re
+            app_re=$(selinux_app_regex)
+            selinux_fcontext httpd_sys_rw_content_t "${app_re}/storage(/.*)?"
+            selinux_fcontext httpd_sys_rw_content_t "${app_re}/bootstrap/cache(/.*)?"
+            selinux_fcontext httpd_var_lib_t "/var/lib/caddy(/.*)?"
+            restorecon -RF "$APP_PATH/storage" "$APP_PATH/bootstrap/cache" /var/lib/caddy
+            if ! semanage port -l | awk '$1 == "http_port_t" && $2 == "tcp"' | grep -qE "[ ,]${APP_PORT}(,|$)"; then
+                semanage port -a -t http_port_t -p tcp "$APP_PORT"
+                log_info "SELinux: added tcp/${APP_PORT} to http_port_t"
+            fi
+            setsebool -P httpd_can_network_connect on
+            systemctl restart fdcommander.service
+            ;;
+        "")
+            log_warn "SELinux: no FrankenPHP process found to check its domain"
+            ;;
+        *)
+            log_warn "SELinux: FrankenPHP runs as ${domain}. If it misbehaves, check: ausearch -m AVC -ts recent"
+            ;;
+    esac
+    return 0
+}
+
+verify_deploy() {
+    log_phase "Phase 10: Checking services"
+    if ! check_units_stay_up; then
+        print_unit_failures
+        return 1
+    fi
+    check_web_domain
+    if ! check_units_stay_up; then
+        print_unit_failures
+        return 1
+    fi
+    log_info "All services are running"
+    return 0
+}
+
+# How getting the HTTPS certificate went, and what to do if it didn't.
+# Caddy requests a Let's Encrypt certificate in the background once the web
+# server starts and keeps retrying, so a missing one doesn't fail the deploy.
+CADDY_CERT_STORE="/var/lib/caddy/.local/share/caddy/certificates"
+
+report_certificate() {
+    $SSL_ENABLED || return 0
+    log_phase "Phase 11: Checking the HTTPS certificate"
+
+    if [[ -n "$SSL_CERT" ]]; then
+        log_info "Serving your certificate ${SSL_CERT}"
+        log_info "  $(openssl x509 -noout -subject -in "$SSL_CERT" 2>/dev/null), expires $(openssl x509 -noout -enddate -in "$SSL_CERT" 2>/dev/null | cut -d= -f2)"
+        return 0
+    fi
+
+    local host="${DOMAIN,,}" cert="" waited=0
+    log_info "Waiting up to 90 seconds for Caddy to get a certificate for ${host}..."
+    while (( waited < 90 )); do
+        cert=$(find "$CADDY_CERT_STORE" -path "*/${host}/${host}.crt" -print -quit 2>/dev/null || true)
+        [[ -n "$cert" ]] && break
+        sleep 3
+        waited=$(( waited + 3 ))
+    done
+
+    if [[ -n "$cert" ]]; then
+        log_info "Caddy got a certificate for ${host}. It expires $(openssl x509 -noout -enddate -in "$cert" 2>/dev/null | cut -d= -f2) and renews automatically."
+        return 0
+    fi
+
+    local errors
+    errors=$(journalctl -u fdcommander.service --since "$DEPLOY_STARTED" --no-pager -o cat 2>/dev/null \
+        | grep -iE 'acme|challenge|obtain' | grep -iE 'error|fail' | tail -5 || true)
+    log_warn "No certificate for ${host} yet. The site won't load over HTTPS until it has one."
+    if [[ -n "$errors" ]]; then
+        log_warn "Latest errors from Caddy:"
+        printf '%s\n' "$errors"
+    fi
+    log_warn "Caddy keeps retrying on its own. Things to check:"
+    log_warn "  - ${host} must resolve to this server's public IP address from the internet."
+    log_warn "  - Ports 443 and 80 must be reachable from the internet. Check port forwarding on"
+    log_warn "    your router, any cloud firewall, and this server's firewall."
+    log_warn "  - After several failed attempts, Let's Encrypt makes you wait about an hour."
+    log_warn "  - A LAN IP or .local name can't get a certificate. Re-run with --ssl-cert and"
+    log_warn "    --ssl-key and your own certificate, or run without --ssl."
+    log_warn "Watch progress with: journalctl -u fdcommander.service -f | grep -i acme"
+    log_warn "Once it's fixed, restart the web server: systemctl restart fdcommander.service"
+    return 0
+}
+
 install_packages() {
     case "$DISTRO_FAMILY" in
         debian) install_packages_debian ;;
@@ -612,9 +1052,11 @@ install_packages() {
             ;;
     esac
 
-    install_composer
     create_system_user
     use_app_user_group
+    prepare_work_dir
+    configure_fapolicyd
+    install_composer
     install_frankenphp
     configure_php_ini
 }
@@ -658,6 +1100,7 @@ configure_env() {
     set_env "LOG_STACK" "daily"
     set_env "LOG_DAILY_DAYS" "14"
     set_env "DEVELOPER_MODE" "false"
+    set_env "SYSTEM_ACCOUNT_LOCKED" "$LOCK_SYSTEM"
 
     set_env "DB_CONNECTION" "mysql"
     set_env "DB_HOST" "127.0.0.1"
@@ -820,13 +1263,17 @@ setup_app() {
     # Step 4: Install dependencies
     log_info "Installing Composer dependencies..."
     cd "$APP_PATH"
-    sudo -u fdcommander COMPOSER_HOME="$APP_PATH/.composer" /usr/local/bin/composer install --no-dev --optimize-autoloader --no-interaction
+    sudo -u fdcommander ${APP_TMP_ENV[@]+"${APP_TMP_ENV[@]}"} COMPOSER_HOME="$APP_PATH/.composer" /usr/local/bin/composer install --no-dev --optimize-autoloader --no-interaction
 
     # Step 5: Install Node dependencies and build
     log_info "Installing Node dependencies and building assets..."
     cd "$APP_PATH"
-    sudo -u fdcommander HOME="$APP_PATH" NO_UPDATE_NOTIFIER=1 npm ci --ignore-scripts --cache "$APP_PATH/.npm"
-    sudo -u fdcommander HOME="$APP_PATH" NO_UPDATE_NOTIFIER=1 npm run build
+    sudo -u fdcommander ${APP_TMP_ENV[@]+"${APP_TMP_ENV[@]}"} HOME="$APP_PATH" NO_UPDATE_NOTIFIER=1 npm ci --ignore-scripts --cache "$APP_PATH/.npm"
+    sudo -u fdcommander ${APP_TMP_ENV[@]+"${APP_TMP_ENV[@]}"} HOME="$APP_PATH" NO_UPDATE_NOTIFIER=1 npm run build
+
+    # Explicit modes on what the builds created, whatever umask the app
+    # user's session had (STIG profiles set 077).
+    apply_app_permissions
 
     # Step 6: Storage link (what storage:link creates; public/ is root-owned)
     if [[ ! -L "$APP_PATH/public/storage" ]]; then
@@ -893,6 +1340,12 @@ SQLEOF
         done
     else
         log_warn "Seeders skipped (--no-seeders)"
+    fi
+
+    # Read as root and piped in, so the file needn't be readable by the app user.
+    if [[ -n "$SETUP_FILE" ]]; then
+        log_info "Applying setup file ${SETUP_FILE}..."
+        sudo -u fdcommander php artisan setup:apply - < "$SETUP_FILE"
     fi
 
     log_info "Database setup complete"
@@ -1092,7 +1545,7 @@ configure_ssl() {
 # function). The services may write only storage/ and bootstrap/cache (plus
 # Caddy's certificate store for the web server).
 write_unit_hardening() {
-    local protect_home="true" unit dir extra_paths
+    local protect_home="true" unit dir extra_paths bind_caps
     # An install or certificate under /home or /root must stay readable.
     if [[ "$APP_PATH" == /home/* || "$APP_PATH" == /root/* ]] \
         || grep -sqE '"/(home|root)/' "${CADDY_SNIPPET_DIR}"/*.caddy; then
@@ -1102,6 +1555,13 @@ write_unit_hardening() {
         dir="/etc/systemd/system/${unit}.service.d"
         extra_paths=""
         [[ "$unit" == "fdcommander" ]] && extra_paths=" /var/lib/caddy"
+        # The web server and the scheduler start the external logger
+        # listeners; the N3FJP server's default port is 1000, below 1024.
+        # Ambient capabilities reach only these units and what they start.
+        bind_caps=""
+        if [[ "$unit" == "fdcommander" || "$unit" == "fdcommander-scheduler" ]]; then
+            bind_caps=$'\nCapabilityBoundingSet=CAP_NET_BIND_SERVICE\nAmbientCapabilities=CAP_NET_BIND_SERVICE'
+        fi
         mkdir -p "$dir"
         cat > "${dir}/hardening.conf" <<HARDENEOF
 # Written by deploy.sh/update.sh.
@@ -1110,7 +1570,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectHome=${protect_home}
 ProtectSystem=strict
-ReadWritePaths=${APP_PATH}/storage ${APP_PATH}/bootstrap/cache${extra_paths}
+ReadWritePaths=${APP_PATH}/storage ${APP_PATH}/bootstrap/cache${extra_paths}${bind_caps}
 HARDENEOF
     done
     return 0
@@ -1223,6 +1683,10 @@ REVERBEOF
 
     write_unit_hardening
 
+    # Last .env write is behind us (configure_ssl), and systemd reads it
+    # before starting the web server.
+    selinux_label_app
+
     # Reload and enable
     systemctl daemon-reload
     systemctl enable --now fdcommander.service
@@ -1247,15 +1711,20 @@ configure_firewall() {
     elif [[ "$DISTRO_FAMILY" == "$DISTRO_RHEL" ]]; then
         if systemctl is-active --quiet firewalld; then
             log_info "Configuring firewalld..."
+            # Only the web port: Reverb listens on 127.0.0.1 behind Caddy.
+            local -a rule=(--add-port="${APP_PORT}/tcp") query=(--query-port="${APP_PORT}/tcp")
             if [[ "$APP_PORT" == "80" ]]; then
-                firewall-cmd --permanent --add-service=http
+                rule=(--add-service=http) query=(--query-service=http)
             elif [[ "$APP_PORT" == "443" ]]; then
-                firewall-cmd --permanent --add-service=https
-            else
-                firewall-cmd --permanent --add-port="${APP_PORT}/tcp"
+                rule=(--add-service=https) query=(--query-service=https)
             fi
-            firewall-cmd --reload
-            log_info "firewalld configured: port ${APP_PORT} open"
+            if firewall-cmd --permanent "${query[@]}" &>/dev/null; then
+                log_info "firewalld: port ${APP_PORT} is already open"
+            else
+                firewall-cmd --permanent "${rule[@]}"
+                firewall-cmd --reload
+                log_info "firewalld configured: port ${APP_PORT} open"
+            fi
         else
             log_warn "firewalld not active. Recommend enabling and opening port ${APP_PORT}"
         fi
@@ -1269,6 +1738,14 @@ finalize() {
 
     log_info "Optimizing application (config/route/view/event caches)..."
     sudo -u fdcommander php artisan optimize
+    apply_app_permissions
+
+    if ! verify_deploy; then
+        log_error "Field Day Commander was installed but is not running (see above)."
+        log_error "Fix the cause and re-run deploy.sh with the same options. Deploy log: ${LOG_FILE}"
+        exit 1
+    fi
+    report_certificate
 
     # Print summary
     echo ""
@@ -1303,9 +1780,15 @@ finalize() {
     echo "  Caddy log:      journalctl -u fdcommander.service"
     echo ""
     echo -e "${BOLD}Next Steps${NC}"
+    if [[ -n "$SETUP_FILE" ]]; then
+    echo "  1. Setup is complete from ${SETUP_FILE}. Use the invitation link printed"
+    echo "     above, or open SYSTEM with: sudo -u fdcommander php ${APP_PATH}/artisan user:sign-in-link"
+    echo "  2. Delete ${SETUP_FILE} if it holds a password"
+    else
     echo "  1. Visit ${SCHEME}://${DOMAIN}${PORT_SUFFIX} now: the setup wizard sets the"
     echo "     SYSTEM admin password (anyone who reaches it first can complete it)"
     echo "  2. Then sign in with callsign SYSTEM and the password you chose"
+    fi
     echo "  3. Review firewall settings if not configured"
     echo "  4. Schedule backups: sudo ${APP_PATH}/backup.sh --install-schedule"
     if ! $SSL_ENABLED; then
@@ -1325,6 +1808,8 @@ main() {
     fi
 
     log_phase "Starting Field Day Commander deployment to ${SCHEME}://${DOMAIN}"
+    DEPLOY_STARTED=$(date '+%Y-%m-%d %H:%M:%S')
+    trap cleanup_work_dir EXIT
 
     install_packages
     setup_app

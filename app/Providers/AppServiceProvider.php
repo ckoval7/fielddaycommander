@@ -1,12 +1,13 @@
 <?php
 
 // SPDX-FileCopyrightText: Taylor Otwell
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later AND MIT
 
 namespace App\Providers;
 
 use App\Http\Middleware\EnforceStationMode;
+use App\Livewire\Hooks\LeanComponentHtml;
 use App\Livewire\Hooks\ReportValidationFailures;
 use App\Models\Contact;
 use App\Models\EquipmentEvent;
@@ -36,14 +37,41 @@ use App\Policies\ImagePolicy;
 use App\Policies\MessagePolicy;
 use App\Policies\NetLogEntryPolicy;
 use App\Policies\NetPolicy;
+use App\Policies\UserPolicy;
 use App\Policies\W1awBulletinPolicy;
 use App\Scoring\RuleSetFactory;
 use App\Services\ActiveEventService;
 use App\Services\EventContextService;
+use App\Services\ListenerProcessRunner;
+use App\Support\AuthSecurity;
+use App\Support\IconSprite;
 use App\Support\StationMode;
+use App\Support\WindowsCertificateStore;
+use App\Support\WindowsViewRace;
+use App\View\Components\Breadcrumbs;
+use App\View\Components\Button;
+use App\View\Components\Checkbox;
+use App\View\Components\Choices;
 use App\View\Components\ChoicesOffline;
+use App\View\Components\DateTime;
+use App\View\Components\File;
+use App\View\Components\Header;
 use App\View\Components\Icon;
+use App\View\Components\Input;
+use App\View\Components\Main;
+use App\View\Components\MenuItem;
+use App\View\Components\MenuSeparator;
+use App\View\Components\Modal;
+use App\View\Components\Pagination;
+use App\View\Components\Range;
+use App\View\Components\Select;
+use App\View\Components\Tab;
+use App\View\Components\Table;
+use App\View\Components\Tabs;
+use App\View\Components\Textarea;
+use App\View\Components\Toggle;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
@@ -54,10 +82,42 @@ use Livewire\Livewire;
 class AppServiceProvider extends ServiceProvider
 {
     /**
+     * Mary components replaced by subclasses, keyed by their unprefixed alias.
+     *
+     * @var array<string, class-string>
+     */
+    public const ACCESSIBLE_MARY_COMPONENTS = [
+        'breadcrumbs' => Breadcrumbs::class,
+        'button' => Button::class,
+        'checkbox' => Checkbox::class,
+        'choices' => Choices::class,
+        'datetime' => DateTime::class,
+        'file' => File::class,
+        'header' => Header::class,
+        'input' => Input::class,
+        'main' => Main::class,
+        'menu-item' => MenuItem::class,
+        'menu-separator' => MenuSeparator::class,
+        'modal' => Modal::class,
+        'pagination' => Pagination::class,
+        'range' => Range::class,
+        'select' => Select::class,
+        'tab' => Tab::class,
+        'table' => Table::class,
+        'tabs' => Tabs::class,
+        'textarea' => Textarea::class,
+        'toggle' => Toggle::class,
+    ];
+
+    /**
      * Register any application services.
      */
     public function register(): void
     {
+        // Idle sign-outs are enforced by EnforceIdleTimeout, so the session
+        // itself must outlast SESSION_TIMEOUT_* and, with EVENT_DURATION_MODE, an event.
+        config(['session.lifetime' => AuthSecurity::sessionLifetimeMinutes()]);
+
         // Register EventContextService as a scoped binding (extends ActiveEventService)
         // Scoped ensures mutable state resets between Octane requests while sharing within a request
         $this->app->scoped(EventContextService::class);
@@ -65,10 +125,19 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->singleton(RuleSetFactory::class);
 
+        // Linux/macOS or Windows process handling for the external logger listeners.
+        $this->app->singleton(ListenerProcessRunner::class, fn (): ListenerProcessRunner => ListenerProcessRunner::forOperatingSystem());
+
+        // Per-request icon sprite frames (see App\Support\IconSprite).
+        $this->app->scoped(IconSprite::class);
+
         // Flag Livewire actions that fail validation so the frontend can show the
         // floating error summary (resources/js/components/form-error-summary.js).
         // Must be registered before Livewire boots its component hooks.
         Livewire::componentHook(ReportValidationFailures::class);
+
+        // Sprite icons and strip whitespace in every component render.
+        Livewire::componentHook(LeanComponentHtml::class);
     }
 
     /**
@@ -78,6 +147,13 @@ class AppServiceProvider extends ServiceProvider
     {
         // Define rate limiters
         $this->configureRateLimiters();
+
+        WindowsCertificateStore::apply($this->app->make(HttpFactory::class));
+
+        // Windows can't rename over a view file another request has open.
+        if (PHP_OS_FAMILY === 'Windows') {
+            WindowsViewRace::register((string) config('view.compiled'));
+        }
 
         // Override Mary UI's <x-icon> component with a prefix-aware version
         // so names like `phosphor-house` resolve via Blade Icons' prefix
@@ -92,12 +168,27 @@ class AppServiceProvider extends ServiceProvider
             Blade::component('mary-icon', Icon::class);
         });
 
-        // Null-safe getters for <x-choices-offline>; see the class docblock.
+        // Mary components patched for screen readers and keyboards, and a
+        // leaner <x-choices-offline>; see each class docblock. Mary's own
+        // templates use the `mary-` aliases, so cover those too.
         $this->app->booted(function (): void {
-            Blade::component(config('mary.prefix').'choices-offline', ChoicesOffline::class);
+            $prefix = config('mary.prefix');
+
+            Blade::component($prefix.'choices-offline', ChoicesOffline::class);
+
+            foreach (self::ACCESSIBLE_MARY_COMPONENTS as $alias => $component) {
+                Blade::component($prefix.$alias, $component);
+            }
+
+            foreach (['button', 'header', 'input', 'menu-item', 'modal', 'pagination'] as $alias) {
+                Blade::component('mary-'.$alias, self::ACCESSIBLE_MARY_COMPONENTS[$alias]);
+            }
         });
 
         $this->configureStationMode();
+
+        // Giving out roles is limited to what the administrator holds (see UserPolicy).
+        Gate::define('assign-role', [UserPolicy::class, 'assignRole']);
 
         // The settings page hosts system settings and the role manager, so
         // either permission opens it. Each tab checks its own permission.
@@ -152,6 +243,15 @@ class AppServiceProvider extends ServiceProvider
     {
         RateLimiter::for('guestbook', function (Request $request) {
             return Limit::perHour(5)->by($request->ip());
+        });
+
+        RateLimiter::for('relay-enroll', function (Request $request) {
+            return Limit::perMinute(10)->by($request->ip());
+        });
+
+        // Keyed on the token, because the throttle runs before AuthenticateRelay.
+        RateLimiter::for('relay', function (Request $request) {
+            return Limit::perMinute(120)->by(hash('sha256', $request->bearerToken() ?? (string) $request->ip()));
         });
     }
 }

@@ -1,12 +1,13 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Services;
 
 use App\Models\Contact;
 use App\Models\EventConfiguration;
+use App\Support\AdvancedContactFields;
 
 /**
  * Builds an ADIF 3.1 log of an event's creditable contacts.
@@ -52,6 +53,7 @@ class AdifExporter
         'FT8' => ['FT8', null],
         'FT4' => ['MFSK', 'FT4'],
         'JS8' => ['MFSK', 'JS8'],
+        'JTTY' => ['MFSK', 'JTTY'],
         'FST4' => ['MFSK', 'FST4'],
         'FST4W' => ['MFSK', 'FST4W'],
         'Q65' => ['MFSK', 'Q65'],
@@ -192,13 +194,34 @@ class AdifExporter
             'QSO_DATE' => $time->format('Ymd'),
             'TIME_ON' => $time->format('His'),
             'BAND' => $this->adifBand($contact->band?->name),
+            'FREQ' => AdvancedContactFields::formatMhz($contact->frequency_hz),
             'MODE' => $mode,
             'SUBMODE' => $submode,
             'CLASS' => $contact->exchange_class,
             'ARRL_SECT' => $contact->section?->code,
             'STATION_CALLSIGN' => $isGota ? $config->gota_callsign : $config->callsign,
             'OPERATOR' => $operator ? strtoupper($operator) : null,
+            'RST_SENT' => $contact->rst_sent,
+            'RST_RCVD' => $contact->rst_received,
+            'GRIDSQUARE' => $contact->grid_square,
+            'NAME' => $contact->contact_name,
+            'COMMENT' => $contact->notes !== null ? preg_replace('/\s+/', ' ', $contact->notes) : null,
         ];
+
+        // Tags from the original ADIF record (MY_GRIDSQUARE, TX_PWR, APP_...)
+        // ride along so a contact leaves as whole as it came in. What the app
+        // holds for a tag wins; derived tags always come from the contact.
+        foreach ($contact->adif_fields ?? [] as $name => $value) {
+            $name = strtoupper((string) $name);
+
+            if (preg_match('/^[A-Z][A-Z0-9_]*$/', $name) !== 1
+                || in_array($name, AdvancedContactFields::DERIVED_ADIF_TAGS, true)
+                || trim((string) ($fields[$name] ?? '')) !== '') {
+                continue;
+            }
+
+            $fields[$name] = is_scalar($value) ? (string) $value : null;
+        }
 
         $line = '';
         foreach ($fields as $name => $value) {
@@ -209,17 +232,22 @@ class AdifExporter
     }
 
     /**
-     * One ADIF data specifier. The length is in bytes, as ADIF requires, and
-     * empty values are skipped.
+     * One ADIF data specifier. The length counts characters, not UTF-8 bytes,
+     * and empty values are skipped.
+     *
+     * Anything shaped like a tag in free text (`<EOR>`, `<CALL:4>`) has its
+     * angle brackets turned into square ones, so an importer that scans for
+     * tags without honoring lengths can't end the record early or pick up a
+     * field smuggled in through a note.
      */
     protected function field(string $name, ?string $value): string
     {
-        $value = trim((string) $value);
+        $value = trim(preg_replace('/<([^<>]*)>/', '[$1]', (string) $value));
 
         if ($value === '') {
             return '';
         }
 
-        return '<'.$name.':'.strlen($value).'>'.$value.' ';
+        return '<'.$name.':'.mb_strlen($value, 'UTF-8').'>'.$value.' ';
     }
 }

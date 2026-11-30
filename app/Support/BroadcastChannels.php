@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Support;
@@ -29,6 +29,8 @@ class BroadcastChannels
      * Broadcast name for a deleted contact on the event channel.
      */
     public const CONTACT_DELETED = 'ContactDeleted';
+
+    public const STATION_STATUS_CHANGED = 'StationStatusChanged';
 
     /**
      * Broadcast name for a net log entry added, edited or deleted on the event channel.

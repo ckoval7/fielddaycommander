@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use App\Livewire\Components\EventCountdown;
@@ -8,6 +8,7 @@ use App\Models\Event;
 use App\Models\EventType;
 use App\Models\Setting;
 use App\Models\User;
+use Illuminate\Support\Facades\Blade;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -322,4 +323,33 @@ test('view syncs from $wire on tick instead of registering $wire watchers', func
     Livewire::test(EventCountdown::class)
         ->assertSeeHtml('syncFromServer()')
         ->assertDontSeeHtml('$wire.$watch(');
+});
+
+test('lazy placeholder renders the countdown so the header does not shift when it loads', function () {
+    $event = Event::factory()->create([
+        'event_type_id' => $this->eventType->id,
+        'start_time' => now()->subHours(2),
+        'end_time' => now()->addHours(22),
+    ]);
+
+    $html = Blade::render('<livewire:components.event-countdown lazy />');
+
+    expect($html)
+        ->toContain($event->name)
+        ->toContain('Ends in')
+        ->toContain('LIVE')
+        ->not->toContain('x-text="countdown"');
+});
+
+test('the desktop header hides the event name until it fits on one line', function () {
+    Event::factory()->create([
+        'event_type_id' => $this->eventType->id,
+        'start_time' => now()->subHours(2),
+        'end_time' => now()->addHours(22),
+    ]);
+
+    // The brand beside the countdown already names the event; on an iPad the
+    // repeated name wrapped onto three lines.
+    Livewire::test(EventCountdown::class)
+        ->assertSeeHtml('whitespace-nowrap max-xl:hidden');
 });

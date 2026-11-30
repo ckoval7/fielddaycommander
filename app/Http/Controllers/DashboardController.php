@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Http\Controllers;
@@ -90,6 +90,13 @@ class DashboardController extends Controller
                 'label' => 'Event configuration created',
                 'done' => $eventConfig !== null,
                 'route' => $user->can('view-events') ? route('events.show', $event) : null,
+            ],
+            [
+                'label' => 'Interest form opened',
+                // Still done once the form is closed again, as long as people responded.
+                'done' => $eventConfig !== null
+                    && ($eventConfig->interest_form_enabled || $eventConfig->interests()->exists()),
+                'route' => $user->can('manage-shifts') ? route('schedule.manage', ['tab' => 'interest']) : null,
             ],
             [
                 'label' => 'Equipment inventoried',

@@ -1,11 +1,12 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use App\Models\Dashboard;
 use App\Models\Event;
 use App\Models\EventConfiguration;
+use App\Models\EventInterest;
 use App\Models\EventType;
 use App\Models\OperatingClass;
 use App\Models\User;
@@ -121,7 +122,7 @@ test('tv dashboard honours spans, skips hidden widgets and sizes rows from them'
         && $widgets[0]['col_span'] === 1);
     // 1 cell + 4×2 cells = 9 cells over 4 columns → 3 rows
     $response->assertViewHas('rows', 3);
-    $response->assertSee('grid-column: span 4 / span 4; grid-row: span 2 / span 2;', false);
+    $response->assertSee('--tv-col-span: 4; --tv-row-span: 2;', false);
 });
 
 test('tv dashboard reloads itself rather than leaving when the session expires', function () {
@@ -278,6 +279,53 @@ test('get-ready checklist shows routes for privileged users', function () {
     }
 });
 
+test('get-ready checklist marks the interest form done once it is open', function () {
+    $user = User::factory()->create();
+    $event = Event::factory()->create([
+        'start_time' => appNow()->addDays(7),
+        'end_time' => appNow()->addDays(8),
+    ]);
+    $config = EventConfiguration::factory()->create(['event_id' => $event->id]);
+
+    $interestItem = fn () => collect($this->actingAs($user)->get(route('dashboard'))->viewData('checklist'))
+        ->firstWhere('label', 'Interest form opened');
+
+    expect($interestItem()['done'])->toBeFalse();
+
+    $config->update(['interest_form_enabled' => true]);
+    expect($interestItem()['done'])->toBeTrue();
+});
+
+test('get-ready checklist keeps the interest form done after it closes with responses', function () {
+    $user = User::factory()->create();
+    $event = Event::factory()->create([
+        'start_time' => appNow()->addDays(7),
+        'end_time' => appNow()->addDays(8),
+    ]);
+    $config = EventConfiguration::factory()->create(['event_id' => $event->id, 'interest_form_enabled' => false]);
+    EventInterest::factory()->create(['event_configuration_id' => $config->id]);
+
+    $item = collect($this->actingAs($user)->get(route('dashboard'))->viewData('checklist'))
+        ->firstWhere('label', 'Interest form opened');
+
+    expect($item['done'])->toBeTrue();
+});
+
+test('get-ready interest form item opens the interest tab for shift managers', function () {
+    Permission::create(['name' => 'manage-shifts']);
+    $user = User::factory()->create();
+    $user->givePermissionTo('manage-shifts');
+    Event::factory()->create([
+        'start_time' => appNow()->addDays(7),
+        'end_time' => appNow()->addDays(8),
+    ]);
+
+    $item = collect($this->actingAs($user)->get(route('dashboard'))->viewData('checklist'))
+        ->firstWhere('label', 'Interest form opened');
+
+    expect($item['route'])->toBe(route('schedule.manage', ['tab' => 'interest']));
+});
+
 test('only creates one default dashboard per user', function () {
     createActiveEvent();
     $user = User::factory()->create();
@@ -358,4 +406,16 @@ test('get-ready checklist for an unscored event uses positions and skips the bul
     expect($labels)->toContain('Positions set up')
         ->and($labels)->not->toContain('Stations set up')
         ->and($labels->filter(fn ($label) => str_contains($label, 'Bulletin')))->toBeEmpty();
+});
+
+test('get-ready invite link wraps instead of running off a narrow screen', function () {
+    $user = User::factory()->create();
+    Event::factory()->create([
+        'start_time' => appNow()->addDays(7),
+        'end_time' => appNow()->addDays(8),
+    ]);
+
+    $this->actingAs($user)->get(route('dashboard'))
+        ->assertViewIs('dashboard.get-ready')
+        ->assertSee('class="min-w-0 break-all text-left text-sm bg-base-200 px-3 py-1.5 rounded-lg select-all" data-invite-link', escape: false);
 });

@@ -1,5 +1,5 @@
 {{--
-    SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+    SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
     SPDX-License-Identifier: GPL-3.0-or-later
 --}}
 {{--
@@ -29,6 +29,9 @@ Props:
 Slots:
 - $cards: Mobile card list items
 - $rows: Desktop table rows
+
+Mark each contact's recall button data-roving-item: the history is one Tab
+stop, with arrow keys between contacts (see roving-focus.js).
 - $extraColumns: Extra desktop column headings, after Section
 - $headings: Desktop column headings, replacing the contact columns
 - $slot: The docked composer
@@ -79,13 +82,15 @@ Slots:
     <div class="px-4 py-2.5 flex items-baseline justify-between border-b border-base-300">
         <h2 class="font-semibold">{{ $title }}</h2>
         @if($subtitle)
-            <span class="text-xs text-base-content/50">{{ $subtitle }}</span>
+            <span class="text-xs text-base-content/70">{{ $subtitle }}</span>
         @endif
     </div>
 
-    {{-- History: stays pinned to the bottom so the newest QSO sits right above the input --}}
+    {{-- History: stays pinned to the bottom so the newest QSO sits right above the input.
+         Its contacts are one Tab stop; arrow keys move between them. --}}
     <div
-        class="group/log max-sm:flex-1 max-sm:min-h-0 sm:h-80 overflow-y-auto overflow-x-auto"
+        x-roving-focus
+        class="group/log max-sm:flex-1 max-sm:min-h-28 sm:h-80 overflow-y-auto overflow-x-auto"
         x-data="{
             pinned: true,
             scrollToBottom() {
@@ -121,9 +126,9 @@ Slots:
     >
         {{-- Empty state: shown until any row (server or queued) renders --}}
         <div class="h-full flex items-center justify-center group-has-[tbody_tr]/log:hidden">
-            <div class="text-center text-base-content/50 space-y-1">
+            <div class="text-center text-base-content/70 space-y-1">
                 <p>{{ $emptyTitle }}</p>
-                <p class="text-xs">{{ $emptyHint }} <span class="font-mono font-bold">{{ $example }}</span></p>
+                <p class="text-xs">{{ $emptyHint }} <span class="font-mono font-bold">{{ spoken($example, spokenAbbreviations($example)) }}</span></p>
             </div>
         </div>
 
@@ -140,11 +145,11 @@ Slots:
                         @isset($headings)
                             {{ $headings }}
                         @else
-                            <th>#</th>
-                            <th>{{ $timeHeading }}</th>
-                            <th>Callsign</th>
-                            <th>Class</th>
-                            <th>Section</th>
+                            <th scope="col">#</th>
+                            <th scope="col">{{ $timeHeading }}</th>
+                            <th scope="col">Callsign</th>
+                            <th scope="col">Class</th>
+                            <th scope="col">Section</th>
                             {{ $extraColumns ?? '' }}
                         @endisset
                     </tr>

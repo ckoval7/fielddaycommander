@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Livewire\Logging;
@@ -68,6 +68,7 @@ class TranscribeSelect extends Component
     public function render(): View
     {
         return view('livewire.logging.transcribe-select')
-            ->layout('layouts.app');
+            ->layout('layouts.app')
+            ->title('Transcribe Paper Log');
     }
 }

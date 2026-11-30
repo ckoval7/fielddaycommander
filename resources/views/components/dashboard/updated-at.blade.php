@@ -1,5 +1,5 @@
 {{--
-    SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+    SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
     SPDX-License-Identifier: GPL-3.0-or-later
 --}}
 {{--
@@ -16,8 +16,8 @@ refreshing visibly goes stale instead of saying "just now" forever.
 @endphp
 
 <div
-    {{ $attributes->merge(['class' => 'text-xs text-base-content/40 text-right mt-auto pt-2']) }}
+    {{ $attributes->merge(['class' => 'text-xs text-base-content/70 text-right mt-auto pt-2']) }}
     x-data="updatedAgo"
     data-updated-at="{{ $updatedAt?->toIso8601String() }}"
     data-server-now="{{ appNow()->toIso8601String() }}"
->Updated <span x-text="label">{{ formatTimeAgo($updatedAt) }}</span></div>
+>Updated <span aria-hidden="true" x-text="label">{{ formatTimeAgo($updatedAt) }}</span><span class="sr-only" x-text="spokenLabel">{{ spokenDuration(formatTimeAgo($updatedAt)) }}</span></div>

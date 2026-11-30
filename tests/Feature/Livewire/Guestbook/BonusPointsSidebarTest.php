@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use App\Enums\VisitorCategory;
@@ -182,4 +182,19 @@ test('does not count verified online entries in visit categories', function () {
 
     expect($component->get('agencyCount'))->toBe(0);
     expect($component->get('totalBonusPoints'))->toBe(0);
+});
+
+test('refreshes its counts when a bonus is claimed', function () {
+    $component = Livewire::test(BonusPointsSidebar::class, ['eventConfigId' => $this->eventConfig->id]);
+
+    expect($component->get('agencyCount'))->toBe(0);
+
+    GuestbookEntry::factory()->verified()->create([
+        'event_configuration_id' => $this->eventConfig->id,
+        'visitor_category' => VisitorCategory::Agency,
+    ]);
+
+    $component->dispatch('bonus-claimed');
+
+    expect($component->get('agencyCount'))->toBe(1);
 });

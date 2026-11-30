@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use App\Livewire\Logbook\LogbookBrowser;
@@ -362,6 +362,47 @@ describe('showDeleted filter', function () {
     });
 });
 
+describe('stats', function () {
+    test('stats leave dupes out and count GOTA contacts in QSO points, with their GOTA bonus alongside', function () {
+        $this->eventConfiguration->update(['has_gota_station' => true]);
+        $attributes = [
+            'event_configuration_id' => $this->eventConfiguration->id,
+            'band_id' => $this->band->id,
+            'mode_id' => $this->mode->id,
+        ];
+
+        Contact::factory()->count(3)->create($attributes + ['points' => 2]);
+        Contact::factory()->duplicate()->create($attributes);
+        Contact::factory()->gota()->count(2)->create($attributes + ['points' => 1]);
+
+        $stats = Livewire::test(LogbookBrowser::class)->instance()->stats;
+
+        expect($stats['total_qsos'])->toBe(5)
+            ->and($stats['duplicate_count'])->toBe(1)
+            ->and($stats['total_points'])->toBe(8)
+            ->and($stats['gota_points'])->toBe(10)
+            ->and(array_sum($stats['by_mode']))->toBe(5);
+    });
+
+    test('stats summary labels the dupes it leaves out and the GOTA bonus', function () {
+        $this->eventConfiguration->update(['has_gota_station' => true]);
+        $attributes = [
+            'event_configuration_id' => $this->eventConfiguration->id,
+            'band_id' => $this->band->id,
+            'mode_id' => $this->mode->id,
+        ];
+
+        Contact::factory()->create($attributes);
+        Contact::factory()->duplicate()->create($attributes);
+        Contact::factory()->gota()->create($attributes + ['points' => 1]);
+
+        Livewire::test(LogbookBrowser::class)
+            ->assertSeeText('1 dupe not counted')
+            ->assertSeeText('Plus 5 GOTA bonus')
+            ->assertSeeHtml('<span aria-hidden="true">pts</span><span class="sr-only">points</span>');
+    });
+});
+
 describe('event listeners', function () {
     test('contact change events clear the selection and re-query contacts and stats', function (string $event) {
         $component = Livewire::test(LogbookBrowser::class)
@@ -635,4 +676,38 @@ test('contact cards show the full station name instead of a fixed-width truncati
         ->assertSee('Station Delta Long Name')
         ->assertSeeHtml('min-w-0 flex-1 break-words')
         ->assertDontSeeHtml('truncate max-w-[120px]');
+});
+
+test('logger filter does not expose other members account details', function () {
+    $member = User::factory()->create([
+        'call_sign' => 'W1LEAK',
+        'first_name' => 'Pat',
+        'email' => 'pat-private@example.com',
+        'last_login_ip' => '203.0.113.77',
+        'failed_login_attempts' => 3,
+    ]);
+
+    Livewire::test(LogbookBrowser::class)
+        ->assertSee('Pat, W1LEAK')
+        ->assertDontSee('pat-private@example.com')
+        ->assertDontSee('203.0.113.77')
+        ->assertDontSee('failed_login_attempts')
+        ->assertDontSee('last_login_at');
+
+    expect($member->toArray())->not->toHaveKeys(['email', 'last_login_ip', 'failed_login_attempts', 'account_locked_at']);
+});
+
+test('logger filter does not expose account details to signed-out visitors', function () {
+    auth()->logout();
+
+    User::factory()->create([
+        'call_sign' => 'W1LEAK',
+        'email' => 'pat-private@example.com',
+        'last_login_ip' => '203.0.113.77',
+    ]);
+
+    Livewire::test(LogbookBrowser::class)
+        ->assertSee('W1LEAK')
+        ->assertDontSee('pat-private@example.com')
+        ->assertDontSee('203.0.113.77');
 });

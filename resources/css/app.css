@@ -1,6 +1,6 @@
 /*
  * SPDX-FileCopyrightText: Taylor Otwell
- * SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+ * SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
  * SPDX-License-Identifier: GPL-3.0-or-later AND MIT
  */
 
@@ -440,6 +440,13 @@
         font-size: 1rem;
     }
 
+    /* Laravel and Livewire pagination links and buttons. */
+    nav[aria-label="Pagination Navigation"] .relative.inline-flex {
+        min-height: 2.75rem;
+        min-width: 2.75rem;
+        justify-content: center;
+    }
+
     .tabs:not(.tabs-lg, .tabs-xl) {
         --tab-height: 2.75rem;
     }
@@ -452,11 +459,13 @@
         align-content: center;
     }
 
-    /* Small checkboxes and radios meet the 24px WCAG minimum. */
+    /* Small checkboxes, radios and toggles meet the 24px WCAG minimum. */
     .checkbox-xs,
     .checkbox-sm,
     .radio-xs,
-    .radio-sm {
+    .radio-sm,
+    .toggle-xs,
+    .toggle-sm {
         --size: calc(var(--size-selector, 0.25rem) * 6);
     }
 }
@@ -470,6 +479,14 @@
 .modal-bottom .modal-box {
     max-height: calc(100dvh - 5em);
     padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+}
+
+/* While the floating validation summary is open, open modals end above it so
+   it never covers their action buttons. form-error-summary.js sets the
+   attribute and the height to keep clear. */
+:root[data-form-error-summary="open"] .modal-box {
+    max-height: calc(100dvh - 2rem - var(--form-error-summary-reserve, 0px));
+    margin-bottom: var(--form-error-summary-reserve, 0px);
 }
 
 .toast.toast-top {

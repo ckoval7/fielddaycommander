@@ -1,9 +1,9 @@
 {{--
-    SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+    SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
     SPDX-License-Identifier: GPL-3.0-or-later
 --}}
 <div>
-<div class="max-sm:-mx-3" x-data="contactQueue({{ $operatingSession->id }}, '{{ csrf_token() }}', {
+<div class="max-sm:-mx-3" wire:ignore.self x-data="contactQueue({{ $operatingSession->id }}, '{{ csrf_token() }}', {
         band_id: {{ $operatingSession->band_id }},
         mode_id: {{ $operatingSession->mode_id }},
         power_watts: {{ $operatingSession->power_watts }},
@@ -14,6 +14,11 @@
         get gota_operator_last_name() { return document.querySelector('[wire\\:model=gotaOperatorLastName]')?.value || null },
         get gota_operator_callsign() { return document.querySelector('[wire\\:model=gotaOperatorCallsign]')?.value || null },
         get gota_operator_user_id() { return @this.gotaOperatorUserId || null },
+        mode_category: {{ Js::from($operatingSession->mode?->category) }},
+        bands: {{ Js::from($this->switchBands->map->only(['id', 'name'])->values()) }},
+        restricted_bands: {{ Js::from($this->restrictedSwitchBands) }},
+        modes: {{ Js::from($this->switchModes->map->only(['id', 'name', 'category'])->values()) }},
+        band_ranges: {{ Js::from((object) $this->bandRanges) }},
         sections: {{ Js::from(\App\Models\Section::where('is_active', true)->pluck('id', 'code')->toArray()) }},
         class_codes: {{ Js::from(\App\Models\OperatingClass::where('event_type_id', $operatingSession->station->eventConfiguration?->event?->event_type_id)->pluck('code')->map(fn ($code) => strtoupper($code))->all()) }}
      })">
@@ -22,17 +27,24 @@
         <div class="px-4 py-2.5 flex items-center justify-between gap-3">
             {{-- Left: Station name --}}
             <div class="min-w-0">
-                <span class="font-bold text-lg sm:text-xl truncate block">{{ $operatingSession->station->name ?? 'Station' }}</span>
+                <h1 class="font-bold text-lg sm:text-xl truncate block">
+                    {{ $operatingSession->station->name ?? 'Station' }}
+                    {{-- Narrow screens show power here; the band/mode row below has no room for it. --}}
+                    <span class="xl:hidden font-mono font-normal text-sm text-base-content/70">{{ spokenWatts($operatingSession->power_watts) }}</span>
+                </h1>
             </div>
 
             {{-- Center: Band / Mode / Power --}}
-            <div class="hidden sm:flex items-center gap-1.5 text-base font-mono tracking-wide">
-                <span class="font-semibold">{{ $operatingSession->band->name ?? '?' }}</span>
-                <span class="text-base-content/30">|</span>
-                <span class="font-semibold">{{ $operatingSession->mode->name ?? '?' }}</span>
-                <span class="text-base-content/30">|</span>
-                <span class="text-base-content/70">{{ $operatingSession->power_watts }}W</span>
-                <span class="text-base-content/30">|</span>
+            <div class="hidden xl:flex items-center gap-1.5 text-base font-mono tracking-wide">
+                <x-logging.band-mode-switch
+                    :session="$operatingSession"
+                    :bands="$this->switchBands"
+                    :modes="$this->switchModes"
+                    :shortcuts="true"
+                />
+                <span class="text-base-content/30" aria-hidden="true">|</span>
+                <span class="text-base-content/70">{{ spokenWatts($operatingSession->power_watts) }}</span>
+                <span class="text-base-content/30" aria-hidden="true">|</span>
                 {{-- Optional sub-mode (e.g. FT8, SSTV); stays set between contacts. Mirrored in the mobile row. --}}
                 <input
                     id="log-submode"
@@ -44,7 +56,7 @@
                     list="log-submodes"
                     maxlength="20"
                     x-on:input="document.querySelectorAll('[data-submode-input]').forEach(el => el.value = $el.value)"
-                    class="input input-xs w-28 pointer-coarse:w-36 uppercase font-mono"
+                    class="input input-xs w-28 pointer-coarse:w-40 uppercase font-mono"
                     placeholder="Sub-mode"
                     aria-label="Sub-mode (optional)"
                 />
@@ -58,26 +70,27 @@
             {{-- Right: QSO counter + Sync status + End button --}}
             <div class="flex items-center gap-3 flex-shrink-0">
                 <div class="flex items-center gap-1">
-                    <span class="text-xs uppercase tracking-wider text-base-content/50 hidden sm:inline">QSOs</span>
-                    <span class="font-mono font-bold text-xl sm:text-2xl tabular-nums" x-text="parseInt({{ $operatingSession->qso_count }}) + queue.length">{{ $operatingSession->qso_count }}</span>
+                    <span class="text-xs uppercase tracking-wider text-base-content/70 max-sm:sr-only">QSOs</span>
+                    <span class="font-mono font-bold text-xl sm:text-2xl tabular-nums" x-text="parseInt({{ $operatingSession->qso_count }}) + sessionQueueCount">{{ $operatingSession->qso_count }}</span>
                 </div>
 
                 {{-- Sync Status Indicator --}}
                 <div class="flex items-center gap-1.5">
-                    <span class="inline-block w-2 h-2 rounded-full" :class="statusDotClass"></span>
-                    <span x-show="statusLabel" x-text="statusLabel" x-cloak class="text-xs text-base-content/60 hidden sm:inline"></span>
+                    <span class="inline-block w-2 h-2 rounded-full" :class="statusDotClass" aria-hidden="true"></span>
+                    <span x-show="statusLabel" x-text="statusLabel" x-cloak class="text-xs text-base-content/70 max-sm:sr-only"></span>
+                    <span x-show="!statusLabel" class="sr-only">All contacts synced</span>
                 </div>
 
                 {{-- Failed Contacts Dropdown --}}
                 <template x-if="failedCount > 0">
                     <div class="dropdown dropdown-end">
-                        <button class="btn btn-ghost btn-xs text-error gap-1">
+                        <button type="button" class="btn btn-ghost btn-xs text-error gap-1">
                             <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
                                 <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
                             </svg>
                             <span x-text="failedCount + ' failed'"></span>
                         </button>
-                        <div tabindex="0" class="dropdown-content z-50 bg-base-100 border border-base-300 rounded-box shadow-lg p-3 w-72 mt-2">
+                        <div class="dropdown-content z-50 bg-base-100 border border-base-300 rounded-box shadow-lg p-3 w-72 mt-2">
                             <div class="text-sm font-semibold mb-2">Failed Contacts</div>
                             <template x-for="contact in failedContacts" :key="contact.uuid">
                                 <div class="flex items-center justify-between py-1.5 border-b border-base-200 last:border-0">
@@ -107,33 +120,39 @@
                     label="End Session"
                     icon="phosphor-stop"
                     class="btn-outline btn-error btn-sm"
-                    wire:click="endSession"
+                    wire:click="endSession(! hasUnsyncedSessionContacts)"
                     wire:confirm="End this session?"
                 />
             </div>
         </div>
 
-        {{-- Mobile-only compact row for band/mode/power --}}
-        <div class="sm:hidden flex items-center justify-center gap-2 px-4 pb-2 text-sm font-mono text-base-content/60">
-            <span>{{ $operatingSession->band->name ?? '?' }}</span>
-            <span class="text-base-content/20">&middot;</span>
-            <span>{{ $operatingSession->mode->name ?? '?' }}</span>
-            <span class="text-base-content/20">&middot;</span>
-            <span>{{ $operatingSession->power_watts }}W</span>
-            <span class="text-base-content/20">&middot;</span>
+        {{-- Second row for band/mode/sub-mode below xl, where one row has no room --}}
+        <div class="xl:hidden flex flex-wrap items-center justify-center gap-2 px-3 pb-2 text-sm font-mono text-base-content/60">
+            <x-logging.band-mode-switch
+                :session="$operatingSession"
+                :bands="$this->switchBands"
+                :modes="$this->switchModes"
+            />
             <input
                 data-submode-input
                 type="text"
                 list="log-submodes"
                 maxlength="20"
                 x-on:input="document.querySelectorAll('[data-submode-input]').forEach(el => el.value = $el.value)"
-                class="input input-xs w-28 pointer-coarse:w-36 uppercase font-mono"
+                class="input input-xs w-28 pointer-coarse:w-40 uppercase font-mono"
                 placeholder="Sub-mode"
                 aria-label="Sub-mode (optional)"
                 autocapitalize="characters"
                 autocorrect="off"
                 spellcheck="false"
             />
+        </div>
+
+        <div x-show="switchError" x-cloak role="alert" data-band-mode-switch-error class="bg-error text-error-content text-sm font-semibold px-4 py-2 flex items-center justify-between gap-3">
+            <span x-text="switchError"></span>
+            <button type="button" class="btn btn-ghost btn-xs" @click="switchError = ''" aria-label="Dismiss">
+                <x-icon name="phosphor-x" class="w-4 h-4" />
+            </button>
         </div>
 
         {{-- Shown while the browser can't save the queue and contacts are waiting to sync --}}
@@ -165,7 +184,7 @@
                     <x-badge value="GOTA" class="badge-info badge-sm" />
                     <span class="text-sm font-semibold">GOTA Operator</span>
                     @if($this->gotaCallsign)
-                        <span class="text-xs text-base-content/50 ml-auto">Callsign on air: <span class="font-mono font-bold">{{ $this->gotaCallsign }}</span></span>
+                        <span class="text-xs text-base-content/70 ml-auto">Callsign on air: <span class="font-mono font-bold">{{ $this->gotaCallsign }}</span></span>
                     @endif
                 </div>
 
@@ -232,26 +251,40 @@
             </div>
         @endif
 
-        {{-- Band/Mode Info --}}
-        <div class="max-sm:hidden text-center text-xs text-base-content/50">
-            To change band or mode, end this session and start a new one.
-        </div>
-
         {{-- Log: QSO history (oldest → newest) with the exchange input docked underneath, chat-style --}}
         <x-logging.qso-log
             title="Recent QSOs"
-            subtitle="This session only"
+            :subtitle="$this->earlierContacts->isNotEmpty() ? 'Earlier sessions greyed out' : 'Current session'"
         >
             <x-slot:cards>
+                {{-- Sessions this one continues through band/mode switches, read-only, a divider per session --}}
+                @foreach($this->earlierContacts->reverse()->groupBy('operating_session_id') as $sessionContacts)
+                    <x-logging.session-divider :session="$sessionContacts->first()->operatingSession" />
+                    @foreach($sessionContacts as $contact)
+                        <x-logging.contact-card
+                            :contact="$contact"
+                            :readonly="true"
+                            :details="array_values(array_filter([$contact->exchange_class, $contact->section->code ?? '—', \App\Support\AdvancedContactFields::summary($contact)]))"
+                        />
+                    @endforeach
+                @endforeach
+                @if($this->earlierContacts->isNotEmpty())
+                    <x-logging.session-divider :session="$operatingSession" :current="true" />
+                @endif
+
                 {{-- Server-confirmed --}}
                 @foreach($this->recentContacts->reverse() as $contact)
-                    <x-logging.contact-card :contact="$contact" />
+                    <x-logging.contact-card
+                        :contact="$contact"
+                        :details="array_values(array_filter([$contact->exchange_class, $contact->section->code ?? '—', \App\Support\AdvancedContactFields::summary($contact), isset($this->newSectionContactIds[$contact->id]) ? 'New Section!' : null]))"
+                    />
                 @endforeach
 
                 {{-- Pending/failed from the JS queue (newest, so last) --}}
                 <template x-for="contact in [...queue].reverse()" :key="contact.uuid">
                     <button
                         type="button"
+                        data-roving-item
                         @click="recallByUuid(contact.uuid)"
                         :aria-current="recalledUuid === contact.uuid"
                         :class="{
@@ -263,33 +296,61 @@
                     >
                         <div class="min-w-0">
                             <div class="font-bold font-mono uppercase text-lg truncate" x-text="contact.callsign"></div>
-                            <div class="text-xs text-base-content/60 font-mono" x-text="contact.exchange_class + ' · ' + (contact.section_code || '—')"></div>
+                            <div class="text-xs text-base-content/60 font-mono" x-text="[contact.exchange_class, contact.section_code || '—', queuedSummary(contact)].filter(Boolean).join(' · ')"></div>
                         </div>
                         <div class="flex flex-col items-end gap-0.5 flex-shrink-0">
-                            <span class="font-mono text-xs text-base-content/60" x-text="new Date(contact.qso_time).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', hour12: false})"></span>
+                            <span class="font-mono text-xs text-base-content/60" x-text="new Date(contact.qso_time).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC'})"></span>
                             <template x-if="contact.status === 'failed'">
-                                <span class="badge badge-xs badge-error" :title="contact.last_error">FAIL</span>
+                                <span><span class="badge badge-xs badge-error" :title="contact.last_error">FAIL</span><span class="sr-only" x-text="': ' + contact.last_error"></span></span>
                             </template>
                             <template x-if="contact.status !== 'failed' && contact.status !== 'editing' && isPendingIndicatorVisible(contact)">
-                                <span class="badge badge-xs badge-info">SYNC</span>
+                                <span><span class="badge badge-xs badge-info">SYNC</span><span class="sr-only">: waiting to sync</span></span>
                             </template>
                         </div>
                     </button>
                 </template>
             </x-slot:cards>
 
+            <x-slot:extraColumns>
+                <th scope="col">Details</th>
+            </x-slot:extraColumns>
+
             <x-slot:rows>
+                {{-- Sessions this one continues through band/mode switches, read-only, a divider per session --}}
+                @foreach($this->earlierContacts->reverse()->groupBy('operating_session_id') as $sessionContacts)
+                    <x-logging.session-divider :session="$sessionContacts->first()->operatingSession" :row="true" />
+                    @foreach($sessionContacts as $contact)
+                        <x-logging.contact-row :contact="$contact" :readonly="true">
+                            <td class="font-mono text-xs text-base-content/70">{{ \App\Support\AdvancedContactFields::summary($contact) }}</td>
+                        </x-logging.contact-row>
+                    @endforeach
+                @endforeach
+                @if($this->earlierContacts->isNotEmpty())
+                    <x-logging.session-divider :session="$operatingSession" :current="true" :row="true" />
+                @endif
+
                 {{-- Server-confirmed contacts --}}
                 @foreach($this->recentContacts->reverse() as $contact)
-                    <x-logging.contact-row :contact="$contact" :number="$this->recentContactNumbers[$contact->id] ?? null" />
+                    <x-logging.contact-row
+                        :contact="$contact"
+                        :number="$this->recentContactNumbers[$contact->id] ?? null"
+                        :data-advanced="json_encode($contact->only(\App\Support\AdvancedContactFields::FIELDS))"
+                    >
+                        <td class="font-mono text-xs text-base-content/70">
+                            {{ \App\Support\AdvancedContactFields::summary($contact) }}
+                            @if(isset($this->newSectionContactIds[$contact->id]))
+                                <span class="font-sans font-semibold text-success">New Section!</span>
+                            @endif
+                        </td>
+                    </x-logging.contact-row>
                 @endforeach
 
                 {{-- Pending/Failed contacts from local queue (newest, so last) --}}
                 <template x-for="contact in [...queue].reverse()" :key="contact.uuid">
+                    {{-- The callsign button is the keyboard way in; .self keeps Enter on it from recalling twice --}}
                     <tr
                         @click="recallByUuid(contact.uuid)"
-                        @keydown.enter="recallByUuid(contact.uuid)"
-                        tabindex="0"
+                        @keydown.enter.self="recallByUuid(contact.uuid)"
                         class="cursor-pointer hover:bg-base-200"
                         :aria-current="recalledUuid === contact.uuid"
                         :class="{
@@ -298,39 +359,65 @@
                         '!bg-primary/25': recalledUuid === contact.uuid,
                     }">
                         <td class="font-mono">-</td>
-                        <td class="font-mono" x-text="new Date(contact.qso_time).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', hour12: false})"></td>
+                        <td class="font-mono" x-text="new Date(contact.qso_time).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC'})"></td>
                         <td class="font-bold font-mono uppercase">
-                            <span x-text="contact.callsign"></span>
+                            <button type="button" data-roving-item class="uppercase cursor-pointer pointer-coarse:min-h-11 pointer-coarse:min-w-11" @click.stop="recallByUuid(contact.uuid)" :aria-label="contact.callsign + ', edit contact'" x-text="contact.callsign"></button>
                             <template x-if="contact.status === 'failed'">
-                                <span class="badge badge-xs badge-error cursor-help ml-1" :title="contact.last_error">FAIL</span>
+                                <span><span class="badge badge-xs badge-error cursor-help ml-1" :title="contact.last_error">FAIL</span><span class="sr-only" x-text="': ' + contact.last_error"></span></span>
                             </template>
                             <template x-if="contact.status !== 'failed' && contact.status !== 'editing' && isPendingIndicatorVisible(contact)">
-                                <span class="badge badge-xs badge-info ml-1">SYNC</span>
+                                <span><span class="badge badge-xs badge-info ml-1">SYNC</span><span class="sr-only">: waiting to sync</span></span>
                             </template>
                         </td>
                         <td class="font-mono" x-text="contact.exchange_class"></td>
                         <td x-text="contact.section_code || '-'"></td>
+                        <td class="font-mono text-xs text-base-content/70" x-text="queuedSummary(contact)"></td>
                     </tr>
                 </template>
             </x-slot:rows>
 
             <x-logging.exchange-composer
+                :advanced="true"
                 :suggestions="$suggestions"
                 :duplicate-warning="$isDuplicate ? $dupeWarning : null"
                 :participant-warning="$participantWarning ?: null"
+                :error="$parseError ?: null"
             >
+                {{-- Server-side errors, from editing a contact that has already synced --}}
+                @if($parseError)
+                    <x-alert icon="phosphor-warning" class="alert-error">
+                        {{ spoken($parseError, spokenAbbreviations($parseError)) }}
+                    </x-alert>
+                @endif
                 <template x-if="parseError">
                     <div class="alert alert-error">
                         <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
                             <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd" />
                         </svg>
-                        <span x-text="parseError"></span>
+                        <span x-text="parseError" aria-hidden="true"></span>
+                        <span class="sr-only" x-text="fdcSpokenAbbreviations(parseError)"></span>
+                    </div>
+                </template>
+                <template x-if="offBandSuggestion">
+                    <div class="flex flex-wrap items-center gap-2" data-off-band-offer>
+                        <button
+                            type="button"
+                            class="btn btn-warning btn-sm"
+                            x-init="$nextTick(() => $el.focus())"
+                            @click="switchBandMode(offBandSuggestion.band_id, {{ $operatingSession->mode_id }}, { logOnArrival: true })"
+                            @keydown.escape.prevent="offBandSuggestion = null; $refs.exchangeInput.focus()"
+                            :disabled="switching"
+                        >
+                            <x-icon name="phosphor-arrows-left-right" class="w-4 h-4" />
+                            <span x-text="'Switch to ' + offBandSuggestion.name"></span>
+                        </button>
+                        <span class="text-xs text-base-content/60 max-sm:hidden"><kbd class="kbd kbd-xs">Enter</kbd> to switch and log, <kbd class="kbd kbd-xs">Esc</kbd> to go back.</span>
                     </div>
                 </template>
             </x-logging.exchange-composer>
         </x-logging.qso-log>
 
-        <x-logging.keyboard-shortcuts />
+        <x-logging.keyboard-shortcuts :live="true" :example-band="$this->switchExampleBand" />
     </div>
 </div>
 </div>

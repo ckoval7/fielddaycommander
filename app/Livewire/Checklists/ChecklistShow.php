@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Livewire\Checklists;
@@ -313,7 +313,8 @@ class ChecklistShow extends Component
     public function render(): View
     {
         return view('livewire.checklists.checklist-show')
-            ->layout('layouts.app');
+            ->layout('layouts.app')
+            ->title($this->checklist->name);
     }
 
     /**

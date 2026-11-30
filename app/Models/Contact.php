@@ -1,16 +1,18 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Models;
 
+use App\Enums\PowerSource;
 use Database\Factories\ContactFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
 
 class Contact extends Model
 {
@@ -25,11 +27,17 @@ class Contact extends Model
         'band_id',
         'mode_id',
         'submode',
+        'frequency_hz',
         'qso_time',
         'callsign',
         'section_id',
         'exchange_class',
         'power_watts',
+        'power_source',
+        'rst_sent',
+        'rst_received',
+        'grid_square',
+        'contact_name',
         'is_gota_contact',
         'gota_operator_first_name',
         'gota_operator_last_name',
@@ -47,13 +55,17 @@ class Contact extends Model
         'external_source',
         'duplicate_of_contact_id',
         'notes',
+        'adif_fields',
     ];
 
     protected function casts(): array
     {
         return [
             'qso_time' => 'datetime',
+            'frequency_hz' => 'integer',
+            'adif_fields' => 'array',
             'is_gota_contact' => 'boolean',
+            'power_source' => PowerSource::class,
             'is_natural_power' => 'boolean',
             'is_satellite' => 'boolean',
             'is_duplicate' => 'boolean',
@@ -78,6 +90,11 @@ class Contact extends Model
      */
     public function save(array $options = []): bool
     {
+        // Every logging path gets a uuid here, since relays identify contacts by it.
+        if (! $this->exists && blank($this->uuid)) {
+            $this->uuid = Str::uuid()->toString();
+        }
+
         if (! $this->exists || $this->isDirty(['band_id', 'operating_session_id'])) {
             $explicitlyFlagged = $this->is_satellite && (! $this->exists || $this->isDirty('is_satellite'));
 
@@ -181,22 +198,39 @@ class Contact extends Model
      * A contact with no QSO time, or whose event has no window set, counts as
      * in the window, matching DuplicateCheckService.
      *
+     * Pass the event when the query covers one event's contacts: its window
+     * then ends at Event::operatingEndsAt(), which can be 24 hours after the
+     * first contact. Without it the window is compared in SQL against each
+     * contact's event end_time.
+     *
      * @param  Builder<Contact>  $query
      * @return Builder<Contact>
      */
-    public function scopeNeedsAttention(Builder $query): Builder
+    public function scopeNeedsAttention(Builder $query, ?Event $event = null): Builder
     {
+        $operatingEndsAt = $event?->operatingEndsAt();
+
         return $query->withoutTrashed()->where(fn (Builder $problem) => $problem
             ->whereNull('band_id')
             ->orWhereNull('mode_id')
-            ->orWhere(fn (Builder $outOfWindow) => $outOfWindow
-                ->whereNotNull('qso_time')
-                ->whereHas('eventConfiguration.event', fn (Builder $event) => $event
-                    ->whereNotNull('events.start_time')
-                    ->whereNotNull('events.end_time')
-                    ->where(fn (Builder $outside) => $outside
-                        ->whereColumn('events.start_time', '>', 'contacts.qso_time')
-                        ->orWhereColumn('events.end_time', '<', 'contacts.qso_time')))));
+            ->orWhere(fn (Builder $outOfWindow) => $event !== null
+                ? $outOfWindow
+                    ->whereNotNull('qso_time')
+                    ->when(
+                        $event->start_time === null || $operatingEndsAt === null,
+                        fn (Builder $none) => $none->whereRaw('1 = 0'),
+                        fn (Builder $outside) => $outside->where(fn (Builder $either) => $either
+                            ->where('qso_time', '<', $event->start_time)
+                            ->orWhere('qso_time', '>', $operatingEndsAt)),
+                    )
+                : $outOfWindow
+                    ->whereNotNull('qso_time')
+                    ->whereHas('eventConfiguration.event', fn (Builder $events) => $events
+                        ->whereNotNull('events.start_time')
+                        ->whereNotNull('events.end_time')
+                        ->where(fn (Builder $outside) => $outside
+                            ->whereColumn('events.start_time', '>', 'contacts.qso_time')
+                            ->orWhereColumn('events.end_time', '<', 'contacts.qso_time')))));
     }
 
     /**
@@ -223,8 +257,7 @@ class Contact extends Model
 
         $event ??= $this->eventConfiguration?->event;
 
-        if ($this->qso_time !== null && $event?->start_time !== null && $event->end_time !== null
-            && ! $this->qso_time->between($event->start_time, $event->end_time)) {
+        if ($this->qso_time !== null && $event !== null && ! $event->isWithinOperatingPeriod($this->qso_time)) {
             $reasons[] = 'Outside event window';
         }
 

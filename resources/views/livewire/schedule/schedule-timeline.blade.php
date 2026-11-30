@@ -1,5 +1,5 @@
 {{--
-    SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+    SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
     SPDX-License-Identifier: GPL-3.0-or-later
 --}}
 <div wire:poll.visible.60s>
@@ -38,6 +38,16 @@
             </div>
         </div>
 
+        @if($this->interestFormOpen)
+            <x-alert icon="phosphor-hand-waving" class="alert-info mb-6">
+                <strong class="block">Planning to participate?</strong>
+                Tell the organizers you're in, and when you're free.
+                <x-slot:actions class="flex-wrap max-sm:w-full">
+                    <x-button label="Count Me In" class="btn-sm" link="{{ route('interest.form') }}" />
+                </x-slot:actions>
+            </x-alert>
+        @endif
+
         @if($eventConfig)
             @include('livewire.schedule.partials.filter-bar', [
                 'showSearch' => true,
@@ -63,7 +73,7 @@
                 @if($this->activeFilterCount > 0)
                     <div class="text-center py-12">
                         <x-icon name="phosphor-funnel" class="w-16 h-16 mx-auto mb-4 text-base-content/30" />
-                        <h3 class="text-lg font-semibold mb-2">No shifts match your filters</h3>
+                        <h2 class="text-lg font-semibold mb-2">No shifts match your filters</h2>
                         <p class="text-base-content/60 mb-4">Try adjusting your filters to see more shifts.</p>
                         <x-button
                             label="Clear Filters"
@@ -75,7 +85,7 @@
                 @else
                     <div class="text-center py-12">
                         <x-icon name="phosphor-calendar" class="w-16 h-16 mx-auto mb-4 text-base-content/30" />
-                        <h3 class="text-lg font-semibold mb-2">No current or upcoming shifts</h3>
+                        <h2 class="text-lg font-semibold mb-2">No current or upcoming shifts</h2>
                         <p class="text-base-content/60">Change the Time filter to All to include past shifts.</p>
                     </div>
                 @endif
@@ -162,13 +172,13 @@
                                                 @endswitch
 
                                                 @if(!$loop->last)
-                                                    <span class="text-base-content/30 mx-1">|</span>
+                                                    <span class="text-base-content/70 mx-1">|</span>
                                                 @endif
                                             </div>
                                         @endforeach
                                     </div>
                                 @else
-                                    <span class="text-sm text-base-content/40 italic">No one signed up yet</span>
+                                    <span class="text-sm text-base-content/70 italic">No one signed up yet</span>
                                 @endif
                             </div>
 
@@ -200,7 +210,7 @@
                             @endif
 
                             @if($shifts->isEmpty())
-                                <p class="text-base-content/40 text-sm italic">No shifts scheduled for this role.</p>
+                                <p class="text-base-content/70 text-sm italic">No shifts scheduled for this role.</p>
                             @else
                                 <div class="space-y-3">
                                     @foreach($shifts as $shift)
@@ -275,13 +285,13 @@
                                                                 @endswitch
 
                                                                 @if(!$loop->last)
-                                                                    <span class="text-base-content/30 mx-1">|</span>
+                                                                    <span class="text-base-content/70 mx-1">|</span>
                                                                 @endif
                                                             </div>
                                                         @endforeach
                                                     </div>
                                                 @else
-                                                    <span class="text-sm text-base-content/40 italic">No one signed up yet</span>
+                                                    <span class="text-sm text-base-content/70 italic">No one signed up yet</span>
                                                 @endif
                                             </div>
 

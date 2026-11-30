@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Livewire\Components;
@@ -102,11 +102,15 @@ class EventCountdown extends Component
 
         $now = appNow();
 
+        // Counted to the operating end, which comes before end_time when a
+        // Field Day station's 24 hours from its first contact run out first.
+        $endsAt = $this->event->operatingEndsAt();
+
         return match (true) {
-            $this->event->start_time <= $now && $this->event->end_time >= $now => 'active',
+            $this->event->start_time <= $now && $endsAt >= $now => 'active',
             $this->event->setup_allowed_from && $this->event->setup_allowed_from <= $now && $this->event->start_time > $now => 'setup',
             $this->event->start_time > $now => 'upcoming',
-            $this->event->end_time < $now => 'ended',
+            $endsAt < $now => 'ended',
             default => '',
         };
     }
@@ -121,8 +125,7 @@ class EventCountdown extends Component
 
         $targetTime = match ($this->state) {
             'upcoming', 'setup' => $this->event->start_time,
-            'active' => $this->event->end_time,
-            'ended' => $this->event->end_time,
+            'active', 'ended' => $this->event->operatingEndsAt(),
             default => null,
         };
 
@@ -212,6 +215,29 @@ class EventCountdown extends Component
             $hours > 0 => "{$hours}h {$minutes}m",
             default => "{$minutes}m {$seconds}s",
         };
+    }
+
+    /**
+     * Lazy-load placeholder: the same markup, rendered statically from the
+     * current state, so the header keeps its height while the component loads
+     * instead of growing under the page once it arrives.
+     *
+     * @param  array<string, mixed>  $params
+     */
+    public function placeholder(array $params = []): View
+    {
+        $this->updateComponent();
+
+        return view('livewire.components.event-countdown-placeholder', [
+            'event' => $this->event,
+            'state' => $this->state,
+            'label' => $this->label,
+            'badgeClass' => $this->badgeClass,
+            'textClass' => $this->textClass,
+            'timezone' => $this->timezone,
+            'timezoneLabel' => $this->timezoneLabel,
+            'formattedCountdown' => $this->formattedCountdown,
+        ]);
     }
 
     public function render(): View

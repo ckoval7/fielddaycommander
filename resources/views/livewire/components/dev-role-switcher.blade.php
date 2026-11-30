@@ -1,5 +1,5 @@
 {{--
-    SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+    SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
     SPDX-License-Identifier: GPL-3.0-or-later
 --}}
 <div>
@@ -59,7 +59,9 @@
                         spellcheck="false"
                         class="input input-sm bg-base-100 text-base-content w-36 uppercase"
                         placeholder="e.g. W1AW"
+                        aria-describedby="dev-callsign-example"
                     />
+                    <span id="dev-callsign-example" hidden>{{ spokenPlaceholder('e.g. W1AW') }}</span>
                 </div>
 
                 @if($isActive)

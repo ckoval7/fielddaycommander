@@ -1,5 +1,5 @@
 {{--
-    SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+    SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
     SPDX-License-Identifier: GPL-3.0-or-later
 --}}
 <x-modal wire:model="showModal" title="{{ $editingUserId ? 'Edit User' : 'Create User' }}" class="modal-lg">
@@ -66,7 +66,7 @@
             <x-select
                 label="Role"
                 wire:model.live="role_id"
-                :options="$this->roles"
+                :options="$this->assignableRoles"
                 option-value="id"
                 option-label="name"
                 required
@@ -124,7 +124,7 @@
             @endif
         @endif
 
-        <x-slot:actions>
+        <x-slot:actions class="flex-wrap max-sm:w-full">
             <x-button label="Cancel" wire:click="$set('showModal', false)" class="btn-ghost" />
             <x-button label="{{ $editingUserId ? 'Save Changes' : ($inviteMode ? 'Create and Send Invite' : 'Create User') }}" wire:click="saveUser" class="btn-primary" spinner="saveUser" />
         </x-slot:actions>

@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace Database\Seeders;
@@ -21,7 +21,7 @@ class EventTypeSeeder extends Seeder
                 'name' => 'Field Day',
                 'description' => 'ARRL Field Day - annual emergency preparedness exercise held the 4th full weekend in June',
                 'is_active' => true,
-                'setup_offset_hours' => 24,
+                'setup_offset_hours' => 42,
             ],
             [
                 'code' => 'WFD',

@@ -1,16 +1,17 @@
 {{--
-    SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+    SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
     SPDX-License-Identifier: GPL-3.0-or-later
 --}}
 <div class="space-y-6">
+    <x-slot:title>{{ $mode === 'create' ? 'Create Event' : ($mode === 'clone' ? 'Clone Event' : 'Edit Event') }}</x-slot:title>
     <!-- Header -->
-    <x-header
+    <x-header use-h1
         title="{{ $mode === 'create' ? 'Create Event' : ($mode === 'clone' ? 'Clone Event' : 'Edit Event') }}"
         subtitle="{{ $mode === 'create' ? 'Set up a new Field Day, contest or public service event' : ($mode === 'clone' ? 'Create a copy of this event with updated details' : 'Update event details and configuration') }}"
         separator
-        progress-indicator
+        progress-indicator="save"
     >
-        <x-slot:actions>
+        <x-slot:actions class="flex-wrap max-sm:w-full">
             <x-button
                 label="Cancel"
                 icon="phosphor-x"
@@ -37,7 +38,7 @@
                 <div class="md:col-span-6">
                     <x-input
                         label="Event Name"
-                        wire:model.live="name"
+                        wire:model.blur="name"
                         autocapitalize="words"
                         required
                         icon="phosphor-calendar"
@@ -119,6 +120,21 @@
                             <x-icon name="phosphor-wrench" class="w-4 h-4" />
                             <span>Setup window opens: <strong>{{ $this->setupAllowedFrom }}</strong></span>
                         </div>
+                    </div>
+                @endif
+
+                @if($this->offersEarlySetupChoice)
+                    <div class="col-span-full">
+                        <x-toggle
+                            label="Setup began before 1800 UTC Saturday"
+                            wire:model="setup_started_early"
+                            hint="Turn on for a 24-hour operating limit from the event's first contact, including GOTA. The event end may shorten this."
+                        />
+                    </div>
+                @elseif($this->hasFixedTwentyFourHourLimit)
+                    <div class="col-span-full flex items-start gap-2 text-sm text-base-content/70">
+                        <x-icon name="phosphor-clock" class="w-4 h-4 mt-0.5 shrink-0" />
+                        <span>Class {{ $this->selectedOperatingClass->code }} stations have 24 consecutive hours from the event's first contact, including GOTA. The event end may shorten this.</span>
                     </div>
                 @endif
             </div>
@@ -271,7 +287,7 @@
 
             @if($this->isWinterFieldDay)
                 <div class="collapse collapse-arrow bg-base-200 mt-4" data-testid="wfd-rules-guidance">
-                    <input type="checkbox" aria-label="Toggle WFD rules guidance" />
+                    <input type="checkbox" aria-label="Toggle W F D rules guidance" />
                     <div class="collapse-title text-sm font-medium">
                         <x-icon name="phosphor-info" class="w-4 h-4 inline" />
                         WFD rules: class, category, and location

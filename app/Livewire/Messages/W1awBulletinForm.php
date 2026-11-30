@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Livewire\Messages;
@@ -10,18 +10,29 @@ use App\Models\BulletinScheduleEntry;
 use App\Models\Event;
 use App\Models\W1awBulletin;
 use App\Scoring\Dto\Nomenclature;
+use App\Services\BulletinScheduleCsvService;
 use App\Services\EventContextService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class W1awBulletinForm extends Component
 {
     use AuthorizesRequests;
+    use WithFileUploads;
+
+    /**
+     * How times are shown in the form fields and compared on import.
+     */
+    private const TIME_FORMAT = 'Y-m-d H:i';
 
     public Event $event;
 
@@ -49,6 +60,16 @@ class W1awBulletinForm extends Component
 
     public string $scheduleNotes = '';
 
+    /** @var TemporaryUploadedFile|null */
+    public $scheduleCsv = null;
+
+    public bool $replaceSchedule = false;
+
+    public bool $showScheduleUpload = false;
+
+    /** @var list<string> */
+    public array $scheduleImportErrors = [];
+
     public function mount(): void
     {
         $event = app(EventContextService::class)->getContextEvent();
@@ -65,7 +86,7 @@ class W1awBulletinForm extends Component
             $this->bulletinId = $bulletin->id;
             $this->frequency = $bulletin->frequency;
             $this->mode = $bulletin->mode;
-            $this->receivedAt = $bulletin->received_at->format('Y-m-d\TH:i');
+            $this->receivedAt = $bulletin->received_at->format(self::TIME_FORMAT);
             $this->bulletinText = $bulletin->bulletin_text;
         }
     }
@@ -241,7 +262,7 @@ class W1awBulletinForm extends Component
         $this->scheduleMode = $entry->mode;
         $this->scheduleFrequencies = $entry->frequencies;
         $this->scheduleSource = $entry->source;
-        $this->scheduleScheduledAt = $entry->scheduled_at->format('Y-m-d\TH:i');
+        $this->scheduleScheduledAt = $entry->scheduled_at->format(self::TIME_FORMAT);
         $this->scheduleNotes = $entry->notes ?? '';
     }
 
@@ -289,6 +310,78 @@ class W1awBulletinForm extends Component
 
         BulletinScheduleEntry::forEvent($this->event->id)->findOrFail($entryId)->delete();
         $this->dispatch('toast', title: 'Transmission deleted', type: 'success');
+    }
+
+    public function openScheduleUpload(): void
+    {
+        if (! auth()->user()->can('manage-bulletins')) {
+            abort(403);
+        }
+
+        $this->reset(['scheduleCsv', 'replaceSchedule', 'scheduleImportErrors']);
+        $this->resetValidation('scheduleCsv');
+        $this->showScheduleUpload = true;
+    }
+
+    /**
+     * Load transmissions from a schedule CSV. Nothing is saved unless every
+     * row is valid; rows already on the schedule are skipped.
+     */
+    public function importScheduleCsv(BulletinScheduleCsvService $csv): void
+    {
+        if (! auth()->user()->can('manage-bulletins')) {
+            abort(403);
+        }
+
+        $this->scheduleImportErrors = [];
+
+        $this->validate([
+            'scheduleCsv' => ['required', 'file', 'max:256', 'mimes:csv,txt'],
+        ]);
+
+        $result = $csv->parse(
+            $this->scheduleCsv->get(),
+            $this->event,
+            $this->nomenclature()->bulletinSources,
+            $this->defaultScheduleSource(),
+        );
+
+        if ($result['errors'] !== []) {
+            $this->scheduleImportErrors = $result['errors'];
+
+            return;
+        }
+
+        ['added' => $added, 'skipped' => $skipped] = $csv->store($result['rows'], $this->event, $this->replaceSchedule, auth()->id());
+
+        $this->reset(['scheduleCsv', 'replaceSchedule', 'showScheduleUpload']);
+
+        $title = 'Imported '.$added.' '.Str::plural('transmission', $added);
+
+        if ($skipped > 0) {
+            $title .= ", skipped {$skipped} already on the schedule";
+        }
+
+        $this->dispatch('toast', title: $title, type: 'success');
+    }
+
+    /**
+     * Download the schedule as a CSV that another server can import.
+     */
+    public function exportScheduleCsv(BulletinScheduleCsvService $csv): StreamedResponse
+    {
+        if (! auth()->user()->can('manage-bulletins')) {
+            abort(403);
+        }
+
+        $entries = BulletinScheduleEntry::forEvent($this->event->id)->orderBy('scheduled_at')->get();
+        $filename = Str::slug($this->event->name ?: 'event').'-bulletin-schedule.csv';
+
+        return response()->streamDownload(function () use ($csv, $entries): void {
+            $handle = fopen('php://output', 'w');
+            $csv->write($entries, $handle);
+            fclose($handle);
+        }, $filename, ['Content-Type' => 'text/csv']);
     }
 
     /**
@@ -339,41 +432,10 @@ class W1awBulletinForm extends Component
             ->get();
     }
 
-    /**
-     * Compute a line-by-line diff between two strings.
-     *
-     * @return list<array{type: string, text: string}>
-     */
-    protected function diffLines(string $old, string $new): array
-    {
-        $oldLines = explode("\n", $old);
-        $newLines = explode("\n", $new);
-        $diff = [];
-
-        $maxLen = max(count($oldLines), count($newLines));
-        for ($i = 0; $i < $maxLen; $i++) {
-            $oldLine = $oldLines[$i] ?? null;
-            $newLine = $newLines[$i] ?? null;
-
-            if ($oldLine === $newLine) {
-                $diff[] = ['type' => 'unchanged', 'text' => $oldLine];
-            } else {
-                if ($oldLine !== null) {
-                    $diff[] = ['type' => 'removed', 'text' => $oldLine];
-                }
-                if ($newLine !== null) {
-                    $diff[] = ['type' => 'added', 'text' => $newLine];
-                }
-            }
-        }
-
-        return $diff;
-    }
-
     public function render(): View
     {
         return view('livewire.messages.w1aw-bulletin-form')
-            ->layout('components.layouts.app');
+            ->layout('components.layouts.app', ['title' => 'W1AW Bulletin']);
     }
 
     /**
@@ -390,6 +452,7 @@ class W1awBulletinForm extends Component
             'scheduleScheduledAt' => 'scheduled time',
             'scheduleSource' => 'source',
             'scheduleNotes' => 'notes',
+            'scheduleCsv' => 'schedule file',
         ];
     }
 }

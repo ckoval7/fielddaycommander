@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Livewire\Dashboard\Widgets;
@@ -372,7 +372,7 @@ class Chart extends Component
             return 0.0;
         }
 
-        $windowEnd = appNow()->min($event->end_time);
+        $windowEnd = appNow()->min($event->operatingEndsAt());
         $windowStart = $event->start_time->copy();
         $since = $this->resolveSince($timeRange);
 

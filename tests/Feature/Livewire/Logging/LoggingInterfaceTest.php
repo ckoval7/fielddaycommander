@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use App\Events\ContactChanged;
@@ -493,6 +493,68 @@ test('GOTA station shows operator fields', function () {
         ->assertSee('Last Name');
 });
 
+test('GOTA operator panel is refilled from the latest contact after a reload', function () {
+    $this->actingAs($this->user);
+
+    $gotaStation = Station::factory()->gota()->create([
+        'event_configuration_id' => $this->config->id,
+    ]);
+
+    $gotaSession = OperatingSession::factory()->active()->create([
+        'station_id' => $gotaStation->id,
+        'operator_user_id' => $this->user->id,
+        'band_id' => $this->band->id,
+        'mode_id' => $this->phoneMode->id,
+        'power_watts' => 100,
+        'qso_count' => 0,
+    ]);
+
+    Contact::factory()->gota()->create([
+        'event_configuration_id' => $this->config->id,
+        'operating_session_id' => $gotaSession->id,
+        'qso_time' => now()->subMinutes(10),
+        'gota_operator_first_name' => 'Earlier',
+        'gota_operator_last_name' => 'Operator',
+        'gota_operator_callsign' => 'KC1OLD',
+    ]);
+
+    Contact::factory()->gota()->create([
+        'event_configuration_id' => $this->config->id,
+        'operating_session_id' => $gotaSession->id,
+        'qso_time' => now()->subMinute(),
+        'gota_operator_first_name' => 'Jamie',
+        'gota_operator_last_name' => 'Rivera',
+        'gota_operator_callsign' => 'KC1NEW',
+    ]);
+
+    Livewire::test(LoggingInterface::class, ['operatingSession' => $gotaSession])
+        ->assertSet('gotaOperatorFirstName', 'Jamie')
+        ->assertSet('gotaOperatorLastName', 'Rivera')
+        ->assertSet('gotaOperatorCallsign', 'KC1NEW')
+        ->assertSet('gotaOperatorUserId', null);
+});
+
+test('GOTA operator panel starts empty when the session has no contacts', function () {
+    $this->actingAs($this->user);
+
+    $gotaStation = Station::factory()->gota()->create([
+        'event_configuration_id' => $this->config->id,
+    ]);
+
+    $gotaSession = OperatingSession::factory()->active()->create([
+        'station_id' => $gotaStation->id,
+        'operator_user_id' => $this->user->id,
+        'band_id' => $this->band->id,
+        'mode_id' => $this->phoneMode->id,
+        'power_watts' => 100,
+        'qso_count' => 0,
+    ]);
+
+    Livewire::test(LoggingInterface::class, ['operatingSession' => $gotaSession])
+        ->assertSet('gotaOperatorFirstName', '')
+        ->assertSet('gotaOperatorCallsign', '');
+});
+
 test('non-GOTA station does not show operator fields', function () {
     $this->actingAs($this->user);
 
@@ -926,7 +988,8 @@ test('updateContact updates contact fields', function () {
     ]);
 
     Livewire::test(LoggingInterface::class, ['operatingSession' => $this->session])
-        ->call('updateContact', $contact->id, 'W1NEW 1D STX');
+        ->call('updateContact', $contact->id, 'W1NEW 1D STX')
+        ->assertReturned(null);
 
     $contact->refresh();
     expect($contact->callsign)->toBe('W1NEW')
@@ -978,7 +1041,8 @@ test('updateContact rejects invalid exchange', function () {
 
     Livewire::test(LoggingInterface::class, ['operatingSession' => $this->session])
         ->call('updateContact', $contact->id, 'INVALID')
-        ->assertSet('parseError', 'Enter callsign, class, and section (e.g. W1AW 3A CT)');
+        ->assertSet('parseError', 'Enter callsign, class, and section (e.g. W1AW 3A CT)')
+        ->assertReturned('Enter callsign, class, and section (e.g. W1AW 3A CT)');
 
     expect($contact->fresh()->callsign)->toBe('W1OLD');
 });
@@ -1063,7 +1127,7 @@ test('logging interface emits mobile-friendly responsive classes', function () {
     Livewire::test(LoggingInterface::class, ['operatingSession' => $this->session])
         ->assertSeeHtml('max-lg:z-10 lg:z-30')
         ->assertSeeHtml('flex flex-col sm:flex-row gap-2')
-        ->assertSeeHtml('hidden sm:flex flex-wrap');
+        ->assertSeeHtml('hidden sm:grid md:grid-cols-2');
 });
 
 test('sub-mode input sits in the sticky bar beside power on desktop and mobile', function () {
@@ -1161,6 +1225,28 @@ test('recentContacts includes trashed contacts during active session', function 
         ->and($callsigns)->toContain('W1DEL');
 });
 
+test('recentContacts puts the later of two same-second contacts first', function () {
+    $this->actingAs($this->user);
+
+    $qsoTime = now()->startOfSecond();
+
+    foreach (['W1FST', 'W1SND'] as $callsign) {
+        Contact::factory()->create([
+            'event_configuration_id' => $this->config->id,
+            'operating_session_id' => $this->session->id,
+            'logger_user_id' => $this->user->id,
+            'band_id' => $this->band->id,
+            'mode_id' => $this->phoneMode->id,
+            'callsign' => $callsign,
+            'qso_time' => $qsoTime,
+        ]);
+    }
+
+    $component = Livewire::test(LoggingInterface::class, ['operatingSession' => $this->session]);
+
+    expect($component->get('recentContacts')->pluck('callsign')->all())->toBe(['W1SND', 'W1FST']);
+});
+
 test('QSO history renders oldest to newest on both mobile and desktop', function () {
     $this->actingAs($this->user);
 
@@ -1229,7 +1315,7 @@ test('recent QSO rows expose the contact uuid so queued copies can be pruned', f
 
     Livewire::test(LoggingInterface::class, ['operatingSession' => $this->session])
         ->assertSeeHtml('data-contact-uuid="'.$contact->uuid.'"')
-        ->assertSeeHtml('parseInt('.$this->session->fresh()->qso_count.') + queue.length');
+        ->assertSeeHtml('parseInt('.$this->session->fresh()->qso_count.') + sessionQueueCount');
 });
 
 test('empty log hides its containers with CSS, not x-cloak that a morph would re-add', function () {
@@ -1315,4 +1401,67 @@ test('full-bleed logging layout matches the 12px phone gutter', function () {
     Livewire::test(LoggingInterface::class, ['operatingSession' => $this->session])
         ->assertSeeHtml('class="max-sm:-mx-3"')
         ->assertDontSeeHtml('max-sm:-mx-5');
+});
+
+test('first contact with a section in the event is marked New Section', function () {
+    $this->actingAs($this->user);
+
+    $contact = fn (array $attributes) => Contact::factory()->create([
+        'event_configuration_id' => $this->config->id,
+        'operating_session_id' => $this->session->id,
+        'logger_user_id' => $this->user->id,
+        'band_id' => $this->band->id,
+        'mode_id' => $this->phoneMode->id,
+        'is_duplicate' => false,
+        ...$attributes,
+    ]);
+
+    $otherSession = OperatingSession::factory()->create([
+        'station_id' => $this->station->id,
+        'operator_user_id' => $this->user->id,
+        'band_id' => $this->band->id,
+        'mode_id' => $this->cwMode->id,
+    ]);
+
+    // STX was first worked in another session, so it is not new here
+    $contact(['operating_session_id' => $otherSession->id, 'callsign' => 'W5OLD', 'section_id' => $this->stxSection->id, 'qso_time' => now()->subHours(2)]);
+    $stxAgain = $contact(['callsign' => 'W5NEW', 'section_id' => $this->stxSection->id, 'qso_time' => now()->subHour()]);
+
+    $firstCt = $contact(['callsign' => 'W1AAA', 'section_id' => $this->section->id, 'qso_time' => now()->subMinutes(30)]);
+    $secondCt = $contact(['callsign' => 'W1BBB', 'section_id' => $this->section->id, 'qso_time' => now()->subMinutes(10)]);
+
+    $component = Livewire::test(LoggingInterface::class, ['operatingSession' => $this->session]);
+
+    expect($component->instance()->newSectionContactIds)->toBe([$firstCt->id => true]);
+    $component->assertSee('New Section!');
+});
+
+test('a deleted new-section contact passes the mark to the next one', function () {
+    $this->actingAs($this->user);
+
+    $contact = fn (array $attributes) => Contact::factory()->create([
+        'event_configuration_id' => $this->config->id,
+        'operating_session_id' => $this->session->id,
+        'logger_user_id' => $this->user->id,
+        'band_id' => $this->band->id,
+        'mode_id' => $this->phoneMode->id,
+        'section_id' => $this->section->id,
+        'is_duplicate' => false,
+        ...$attributes,
+    ]);
+
+    $deleted = $contact(['callsign' => 'W1AAA', 'qso_time' => now()->subMinutes(30)]);
+    $next = $contact(['callsign' => 'W1BBB', 'qso_time' => now()->subMinutes(10)]);
+    $deleted->delete();
+
+    $component = Livewire::test(LoggingInterface::class, ['operatingSession' => $this->session]);
+
+    expect($component->instance()->newSectionContactIds)->toBe([$next->id => true]);
+});
+
+test('no contacts means no New Section marks', function () {
+    $this->actingAs($this->user);
+
+    Livewire::test(LoggingInterface::class, ['operatingSession' => $this->session])
+        ->assertDontSee('New Section!');
 });

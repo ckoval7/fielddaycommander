@@ -1,5 +1,5 @@
 {{--
-    SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+    SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
     SPDX-License-Identifier: GPL-3.0-or-later
 --}}
 {{-- Commit Equipment Modal --}}
@@ -34,7 +34,21 @@
             rows="4"
         />
 
-        <x-slot:actions>
+        {{-- My Equipment also lists the errors inside the modal. --}}
+        @if(($showErrorList ?? false) && ($errors->has('commitEquipmentId') || $errors->has('commitEventId') || $errors->has('commitExpectedDeliveryAt') || $errors->has('commitDeliveryNotes')))
+            <div class="alert alert-error">
+                <x-icon name="phosphor-warning" class="w-5 h-5" />
+                <ul class="list-disc list-inside">
+                    @foreach(['commitEquipmentId', 'commitEventId', 'commitExpectedDeliveryAt', 'commitDeliveryNotes'] as $field)
+                        @error($field)
+                            <li>{{ $message }}</li>
+                        @enderror
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        <x-slot:actions class="flex-wrap max-sm:w-full">
             <x-button label="Cancel" wire:click="$set('showCommitModal', false)" class="btn-ghost" />
             <x-button label="Commit Equipment" type="submit" class="btn-primary" spinner="commitEquipment" />
         </x-slot:actions>

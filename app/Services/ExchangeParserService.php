@@ -1,12 +1,14 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Services;
 
+use App\Models\EventType;
 use App\Models\OperatingClass;
 use App\Models\Section;
+use App\Support\EventSections;
 
 class ExchangeParserService
 {
@@ -31,6 +33,9 @@ class ExchangeParserService
 
     /** @var array<int, array<int, string>> */
     private array $classCodeCache = [];
+
+    /** @var array<int, ?string> */
+    private array $eventTypeCodeCache = [];
 
     /**
      * Parse a complete exchange string into structured data.
@@ -58,7 +63,7 @@ class ExchangeParserService
         if ($tokens !== null
             && $this->applyCallsign($tokens[0], $result)
             && $this->applyExchangeClass($tokens[1], $eventTypeId, $result)
-            && $this->applySection($tokens[2], $result)) {
+            && $this->applySection($tokens[2], $eventTypeId, $result)) {
             $result['success'] = true;
         }
 
@@ -81,7 +86,7 @@ class ExchangeParserService
             return null;
         }
 
-        $tokens = preg_split('/\s+/', strtoupper($input));
+        $tokens = preg_split('/\s+/', self::normalize($input));
 
         if (count($tokens) !== 3) {
             $errors[] = count($tokens) < 3
@@ -148,9 +153,13 @@ class ExchangeParserService
     /**
      * Resolve the section token to a section id and record it.
      *
+     * When the event type is known, a section the event doesn't recognise on
+     * its own (YT or MX outside Winter Field Day) is recorded as the section
+     * it counts as, so the stored contact already carries that section.
+     *
      * @param  array{success: bool, callsign: ?string, transmitter_count: ?int, class_code: ?string, section_code: ?string, section_id: ?int, errors: array<string>}  $result
      */
-    private function applySection(string $sectionCode, array &$result): bool
+    private function applySection(string $sectionCode, ?int $eventTypeId, array &$result): bool
     {
         $sectionId = $this->lookupSection($sectionCode);
 
@@ -158,6 +167,16 @@ class ExchangeParserService
             $result['errors'][] = "Unknown section: {$sectionCode}";
 
             return false;
+        }
+
+        if ($eventTypeId !== null) {
+            $countedCode = EventSections::countedCodeForType($sectionCode, $this->eventTypeCode($eventTypeId));
+            $countedId = $this->lookupSection($countedCode);
+
+            if ($countedId !== null) {
+                $sectionCode = $countedCode;
+                $sectionId = $countedId;
+            }
         }
 
         $result['section_code'] = $sectionCode;
@@ -176,7 +195,7 @@ class ExchangeParserService
             return null;
         }
 
-        $tokens = preg_split('/\s+/', strtoupper($partial));
+        $tokens = preg_split('/\s+/', self::normalize($partial));
         $candidate = $tokens[0];
 
         if ($this->isValidCallsign($candidate)) {
@@ -187,15 +206,26 @@ class ExchangeParserService
     }
 
     /**
+     * Upper-case logging input and turn a slashed zero (Ø) into 0.
+     */
+    public static function normalize(string $input): string
+    {
+        return strtoupper(str_replace(['Ø', 'ø'], '0', $input));
+    }
+
+    /**
      * Validate a callsign format.
-     * Must be 3-10 chars, contain at least one digit and one letter.
+     *
+     * Must be 3-20 chars (the contacts column width), contain at least one
+     * digit and one letter. Twenty leaves room for compound calls such as
+     * "KH6/VE3ABC/P" and long special event calls such as "VK100ANZAC".
      */
     private function isValidCallsign(string $callsign): bool
     {
         $length = strlen($callsign);
 
         return $length >= 3
-            && $length <= 10
+            && $length <= 20
             && preg_match('/^[A-Z0-9\/]+$/', $callsign)
             && preg_match('/\d/', $callsign)
             && preg_match('/[A-Z]/', $callsign);
@@ -217,6 +247,18 @@ class ExchangeParserService
         }
 
         return $this->classCodeCache[$eventTypeId];
+    }
+
+    /**
+     * Code of the event type with the given id, or null if there is none.
+     */
+    private function eventTypeCode(int $eventTypeId): ?string
+    {
+        if (! array_key_exists($eventTypeId, $this->eventTypeCodeCache)) {
+            $this->eventTypeCodeCache[$eventTypeId] = EventType::query()->whereKey($eventTypeId)->value('code');
+        }
+
+        return $this->eventTypeCodeCache[$eventTypeId];
     }
 
     /**

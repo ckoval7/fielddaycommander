@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Livewire\Admin;
@@ -48,9 +48,9 @@ class AuditLogViewer extends Component
 
         return view('livewire.admin.audit-log-viewer', [
             'logs' => $logs,
-            'users' => User::all(),
+            'users' => User::orderBy('call_sign')->get(['id', 'call_sign']),
             'actionTypeGroups' => $this->getActionTypeGroups(),
-        ])->layout('layouts.app');
+        ])->layout('layouts.app', ['title' => 'Audit Logs']);
     }
 
     public function clearFilters(): void
@@ -309,6 +309,12 @@ class AuditLogViewer extends Component
                 'adif.import.uploaded' => 'ADIF file uploaded',
                 'adif.import.completed' => 'ADIF import completed',
                 'adif.import.failed' => 'ADIF import failed',
+            ],
+            'Relays' => [
+                'relay.code_issued' => 'Relay enrollment code created',
+                'relay.enrolled' => 'Relay enrolled',
+                'relay.enrollment_failed' => 'Relay enrollment failed',
+                'relay.revoked' => 'Relay revoked',
             ],
             'External Logger' => [
                 'external_logger.enabled' => 'External logger enabled',

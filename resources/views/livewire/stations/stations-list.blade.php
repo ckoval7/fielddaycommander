@@ -1,12 +1,14 @@
 {{--
-    SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+    SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
     SPDX-License-Identifier: GPL-3.0-or-later
 --}}
 @php $terms = app(\App\Services\EventContextService::class)->getContextEvent()?->nomenclature() ?? new \App\Scoring\Dto\Nomenclature; @endphp
-<div class="space-y-6">
+<div class="space-y-6" @if($this->isLive) wire:poll.60s="refreshStations" @endif>
+    <x-slot:title>{{ $terms->stationPlural }}</x-slot:title>
+
     {{-- Header --}}
-    <x-header :title="$terms->stationPlural" subtitle="Manage {{ strtolower($terms->stationPlural) }} and equipment assignments" separator progress-indicator>
-        <x-slot:actions>
+    <x-header use-h1 :title="$terms->stationPlural" subtitle="Manage {{ strtolower($terms->stationPlural) }} and equipment assignments" separator progress-indicator>
+        <x-slot:actions class="flex-wrap max-sm:w-full">
             @if(app(\App\Services\EventContextService::class)->isScored())
             @can('log-contacts')
                 <x-button label="Log Contact" icon="phosphor-pencil-line" class="btn-outline" link="{{ route('logging.station-select') }}" wire:navigate responsive />
@@ -108,7 +110,7 @@
                     <x-card wire:key="station-{{ $station->id }}" shadow>
                         {{-- Station Name & Badges --}}
                         <div class="mb-4">
-                            <h3 class="text-xl sm:text-2xl font-bold mb-2 break-words">{{ $station->name }}</h3>
+                            <h2 class="text-xl sm:text-2xl font-bold mb-2 break-words">{{ $station->name }}</h2>
 
                             <div class="flex flex-wrap gap-2">
                                 @if($station->is_gota)
@@ -131,6 +133,25 @@
                                 @endif
                             </div>
                         </div>
+
+                        {{-- On the air: current operator, band/mode and rolling hourly rate --}}
+                        @php $openSession = $station->operatingSessions->first(); @endphp
+                        @if($openSession)
+                            <dl class="mb-3 pb-3 border-b border-base-300 grid grid-cols-3 gap-x-3 gap-y-2 text-sm sm:text-base" data-station-on-air>
+                                <div class="min-w-0">
+                                    <dt class="text-xs text-base-content/60">Operator</dt>
+                                    <dd class="font-semibold break-all">{{ $openSession->operator?->call_sign ?? 'Unknown' }}</dd>
+                                </div>
+                                <div class="min-w-0">
+                                    <dt class="text-xs text-base-content/60">Band / Mode</dt>
+                                    <dd class="font-semibold break-words">{{ $openSession->band?->name ?? '?' }} {{ $openSession->mode?->name ?? '?' }}</dd>
+                                </div>
+                                <div class="min-w-0">
+                                    <dt class="text-xs text-base-content/60">Rate</dt>
+                                    <dd class="font-semibold">{{ $station->contacts_last_hour_count }} <span class="font-normal text-base-content/70">QSOs/hr</span></dd>
+                                </div>
+                            </dl>
+                        @endif
 
                         {{-- Readiness --}}
                         @if($station->isUnavailable())
@@ -157,13 +178,13 @@
                                 <div class="text-xs text-base-content/60 mb-1">Primary Radio</div>
                                 <div class="font-semibold text-sm sm:text-base">{{ $station->primaryRadio->make }} {{ $station->primaryRadio->model }}</div>
                                 @if($station->max_power_watts)
-                                    <div class="text-xs sm:text-sm text-base-content/70">{{ $station->max_power_watts }}W</div>
+                                    <div class="text-xs sm:text-sm text-base-content/70">{{ spokenWatts($station->max_power_watts) }}</div>
                                 @endif
                             </div>
                         @else
                             <div class="mb-3 pb-3 border-b border-base-300">
                                 <div class="text-xs text-base-content/60 mb-1">Primary Radio</div>
-                                <div class="text-xs sm:text-sm italic text-base-content/50">Not assigned</div>
+                                <div class="text-xs sm:text-sm italic text-base-content/70">Not assigned</div>
                             </div>
                         @endif
 
@@ -269,7 +290,7 @@
                             @endcan
 
                             @can('delete', $station)
-                                <x-button
+                                <x-button aria-label="Delete station {{ $station->name }}"
                                     icon="phosphor-trash"
                                     class="btn-sm btn-ghost text-error min-h-[2.75rem] sm:min-h-[1.75rem]"
                                     wire:click="deleteStation({{ $station->id }})"
@@ -325,7 +346,7 @@
             />
         </div>
 
-        <x-slot:actions>
+        <x-slot:actions class="flex-wrap max-sm:w-full">
             <x-button
                 label="Cancel"
                 wire:click="cancelUnavailable"

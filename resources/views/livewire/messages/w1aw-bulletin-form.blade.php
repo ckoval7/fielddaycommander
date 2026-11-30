@@ -1,16 +1,17 @@
 {{--
-    SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+    SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
     SPDX-License-Identifier: GPL-3.0-or-later
 --}}
 <div class="space-y-6">
+    <x-slot:title>W1AW Bulletin</x-slot:title>
     {{-- Header --}}
-    <x-header
-        :title="$this->nomenclature->bulletinName"
-        :subtitle="'Record the ' . $this->nomenclature->bulletinName . ' as copied over the air'"
+    <x-header use-h1
         separator
         progress-indicator
     >
-        <x-slot:actions>
+        <x-slot:title>{{ spoken($this->nomenclature->bulletinName, spokenAbbreviations($this->nomenclature->bulletinName)) }}</x-slot:title>
+        <x-slot:subtitle>{{ spoken($subtitle = 'Record the '.$this->nomenclature->bulletinName.' as copied over the air', spokenAbbreviations($subtitle)) }}</x-slot:subtitle>
+        <x-slot:actions class="flex-wrap max-sm:w-full">
             <x-button
                 label="Back to Dashboard"
                 icon="phosphor-arrow-left"
@@ -32,12 +33,33 @@
 
     {{-- Transmission Schedule --}}
     <x-card>
-        <x-slot:title>
+                    <x-slot:title>
             <div class="flex items-center gap-2">
                 <x-icon name="phosphor-radio" class="w-5 h-5" />
                 Transmission Schedule
             </div>
         </x-slot:title>
+        @can('manage-bulletins')
+            <x-slot:menu class="shrink-0 gap-1">
+                <x-button
+                    wire:click="openScheduleUpload"
+                    aria-label="Upload schedule"
+                    class="btn-ghost btn-sm"
+                    icon="phosphor-upload-simple"
+                    spinner="openScheduleUpload"
+                >
+                    <span class="sm:hidden">Upload</span>
+                    <span class="max-sm:hidden">Upload Schedule</span>
+                </x-button>
+                <x-button
+                    icon="phosphor-download-simple"
+                    wire:click="exportScheduleCsv"
+                    class="btn-ghost btn-sm btn-square"
+                    spinner="exportScheduleCsv"
+                    title="Download schedule as CSV" aria-label="Download schedule as CSV"
+                />
+            </x-slot:menu>
+        @endcan
 
         @if($this->scheduleEntries->isNotEmpty())
             {{-- Next transmission countdown --}}
@@ -61,27 +83,27 @@
                 <table class="table table-sm">
                     <thead>
                         <tr>
-                            <th>Time (UTC)</th>
-                            <th>Mode</th>
-                            <th>Frequencies (MHz)</th>
-                            <th>Source</th>
+                            <th scope="col">Time (UTC)</th>
+                            <th scope="col">Mode</th>
+                            <th scope="col">Frequencies (MHz)</th>
+                            <th scope="col">Source</th>
                             @can('manage-bulletins')
-                                <th class="text-right">Actions</th>
+                                <th scope="col" class="text-right">Actions</th>
                             @endcan
                         </tr>
                     </thead>
                     <tbody>
                         @foreach($this->scheduleEntries as $entry)
-                            <tr class="{{ $entry->scheduled_at->isPast() ? 'opacity-40' : '' }} {{ $this->nextScheduleEntry && $entry->id === $this->nextScheduleEntry->id ? 'bg-info/5 font-medium' : '' }}">
+                            <tr class="{{ $entry->scheduled_at->isPast() ? 'text-base-content/70' : '' }} {{ $this->nextScheduleEntry && $entry->id === $this->nextScheduleEntry->id ? 'bg-info/5 font-medium' : '' }}">
                                 <td>
                                     {{ $entry->scheduled_at->format('D M j, H:i') }}
                                     @if($entry->notes)
-                                        <div class="text-xs text-base-content/50 mt-0.5">{{ $entry->notes }}</div>
+                                        <div class="text-xs text-base-content/70 mt-0.5">{{ $entry->notes }}</div>
                                     @endif
                                 </td>
                                 <td>{{ $entry->mode_label }}</td>
                                 <td class="font-mono text-sm">{{ $entry->frequencies }}</td>
-                                <td>{{ $entry->source }}</td>
+                                <td>{{ spoken($entry->source, spokenAbbreviations($entry->source)) }}</td>
                                 @can('manage-bulletins')
                                     <td class="text-right">
                                         <div class="flex gap-1 justify-end">
@@ -90,7 +112,7 @@
                                                 class="btn-ghost btn-xs"
                                                 wire:click="editScheduleEntry({{ $entry->id }})"
                                                 spinner="editScheduleEntry({{ $entry->id }})"
-                                                title="Edit transmission"
+                                                title="Edit transmission" aria-label="Edit transmission"
                                             />
                                             <x-button
                                                 icon="phosphor-trash"
@@ -98,7 +120,7 @@
                                                 wire:click="deleteScheduleEntry({{ $entry->id }})"
                                                 wire:confirm="Delete this scheduled transmission?"
                                                 spinner="deleteScheduleEntry({{ $entry->id }})"
-                                                title="Delete transmission"
+                                                title="Delete transmission" aria-label="Delete transmission"
                                             />
                                         </div>
                                     </td>
@@ -109,15 +131,15 @@
                 </table>
             </div>
         @else
-            <p class="text-sm text-base-content/50">No transmissions scheduled yet.</p>
+            <p class="text-sm text-base-content/70">No transmissions scheduled yet.</p>
         @endif
 
         {{-- Add/Edit form (managers only) --}}
         @can('manage-bulletins')
             <div class="mt-4 pt-4 border-t border-base-300">
-                <h4 class="text-sm font-semibold mb-3">
+                <h2 class="text-sm font-semibold mb-3">
                     {{ $editingEntryId ? 'Edit Transmission' : 'Add Transmission' }}
-                </h4>
+                </h2>
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
                     <x-flatpickr
                         label="Time (UTC)"
@@ -146,7 +168,7 @@
                         <x-select
                             label="Source"
                             wire:model="scheduleSource"
-                            :options="collect($this->nomenclature->bulletinSources)->map(fn ($source) => ['id' => $source, 'name' => $source])->all()"
+                            :options="collect($this->nomenclature->bulletinSources)->map(fn ($source) => ['id' => $source, 'name' => $source, 'aria-label' => spokenAbbreviations($source)])->all()"
                             option-value="id"
                             option-label="name"
                         />
@@ -197,6 +219,7 @@
                     @endif
                 </div>
             </div>
+
         @endcan
     </x-card>
 
@@ -298,7 +321,7 @@
                                     <span class="font-medium">{{ $entry->user?->call_sign ?? $entry->user?->first_name ?? 'System' }}</span>
                                     <span>&middot;</span>
                                     <span>{{ $entry->created_at->diffForHumans() }}</span>
-                                    <span class="text-xs text-base-content/50">({{ $entry->created_at->format('M j, Y H:i') }} UTC)</span>
+                                    <span class="text-xs text-base-content/70">({{ $entry->created_at->format('M j, Y H:i') }} UTC)</span>
                                 </div>
 
                                 @if($entry->action === 'bulletin.created')
@@ -322,7 +345,7 @@
                                                 Bulletin text changed
                                             </summary>
                                             <div class="mt-2 font-mono text-xs leading-relaxed overflow-x-auto">
-                                                @foreach($this->diffLines($entry->old_values['bulletin_text'], $entry->new_values['bulletin_text']) as $line)
+                                                @foreach(\App\Support\LineDiff::between($entry->old_values['bulletin_text'], $entry->new_values['bulletin_text']) as $line)
                                                     <div class="{{ match($line['type']) {
                                                         'added' => 'bg-success/10 text-success border-l-2 border-success pl-2',
                                                         'removed' => 'bg-error/10 text-error border-l-2 border-error pl-2',
@@ -340,6 +363,68 @@
             @endif
 
         </form>
+    @endcan
+    @can('manage-bulletins')
+        <x-modal wire:model="showScheduleUpload" title="Upload Schedule" class="backdrop-blur" box-class="max-h-[90dvh] overflow-y-auto overscroll-contain" separator>
+            <div class="space-y-3">
+                <p class="text-sm text-base-content/70">
+                    Import a published CSV schedule. Required headers: time_utc, mode, frequencies. Optional: source, notes. Use UTC times (YYYY-MM-DD HH:MM) and comma-separated frequencies in MHz.
+                </p>
+                <x-file
+                    label="Schedule CSV"
+                    wire:model="scheduleCsv"
+                    accept=".csv,text/csv"
+                    hint="CSV, up to 256 KB and 500 transmissions."
+                >
+                    <x-slot:append>
+                        <div wire:loading wire:target="scheduleCsv" class="text-sm text-primary">
+                            Uploading...
+                        </div>
+                    </x-slot:append>
+                </x-file>
+                <x-checkbox
+                    label="Replace the current schedule"
+                    hint="Deletes existing transmissions if the file is valid. Leave unchecked to keep them and skip matches."
+                    wire:model="replaceSchedule"
+                />
+
+                @if($scheduleImportErrors)
+                    <x-alert
+                        class="alert-error"
+                        icon="phosphor-warning-circle"
+                        data-testid="schedule-import-errors"
+                    >
+                        <div>
+                            <p class="font-medium">Nothing was imported. Fix these errors and try again:</p>
+                            <ul class="list-disc ml-5 mt-1 text-sm break-words">
+                                @foreach(array_slice($scheduleImportErrors, 0, 20) as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                            @if(count($scheduleImportErrors) > 20)
+                                <p class="text-sm mt-1">And {{ count($scheduleImportErrors) - 20 }} more.</p>
+                            @endif
+                        </div>
+                    </x-alert>
+                @endif
+            </div>
+
+            <x-slot:actions class="flex-wrap max-sm:w-full">
+                <x-button
+                    label="Cancel"
+                    wire:click="$set('showScheduleUpload', false)"
+                />
+                <x-button
+                    label="Import CSV"
+                    wire:click="importScheduleCsv"
+                    wire:loading.attr="disabled"
+                    wire:target="importScheduleCsv,scheduleCsv"
+                    class="btn-primary"
+                    icon="phosphor-upload-simple"
+                    spinner="importScheduleCsv"
+                />
+            </x-slot:actions>
+        </x-modal>
     @endcan
 </div>
 

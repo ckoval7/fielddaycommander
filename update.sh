@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+# SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 set -euo pipefail
@@ -26,6 +26,11 @@ fi
 # Files this script creates are not world-writable; secrets (.env, the log)
 # get their own stricter modes.
 umask 022
+
+# curl limited to HTTPS with TLS 1.2 or newer, including after redirects.
+https_curl() {
+    curl --proto '=https' --tlsv1.2 "$@"
+}
 
 # --- Logging ---
 # All output already goes through the tee to $LOG_FILE set up below, so these
@@ -517,12 +522,30 @@ SCHEDEOF
     return 0
 }
 
-# Download and verify the FrankenPHP version deploy.sh pins if this server
+# Download and verify the FrankenPHP version deploy.sh names if this server
 # runs a different one, so a version bump only needs changing in deploy.sh.
 # Runs before maintenance mode; install_staged_frankenphp swaps it in during
 # the restart. A failed download or check keeps the current binary rather than
 # aborting the update.
 FRANKENPHP_STAGED=""
+
+# Print the SHA-256 GitHub reports for a FrankenPHP release asset (same as
+# deploy.sh). FrankenPHP publishes no checksum file.
+frankenphp_asset_sha256() {
+    local version="$1" asset="$2"
+    https_curl -fsSL \
+        "https://api.github.com/repos/php/frankenphp/releases/tags/v${version}" \
+        | php -r '
+            $release = json_decode(stream_get_contents(STDIN), true);
+            foreach ($release["assets"] ?? [] as $a) {
+                if ($a["name"] === $argv[1] && preg_match("/^sha256:([0-9a-f]{64})$/", $a["digest"] ?? "", $m)) {
+                    echo $m[1];
+                    exit(0);
+                }
+            }
+            exit(1);
+        ' "$asset"
+}
 
 stage_frankenphp_update() {
     local binary="/usr/local/bin/frankenphp"
@@ -538,45 +561,45 @@ stage_frankenphp_update() {
     fi
 
     current=$("$binary" version 2>/dev/null | awk '{print $2}' | sed 's/^v//' || true)
-
-    local arch sha_var
-    case "$(uname -m)" in
-        x86_64)  arch="linux-x86_64-gnu";  sha_var="FRANKENPHP_SHA256_X86_64" ;;
-        aarch64) arch="linux-aarch64-gnu"; sha_var="FRANKENPHP_SHA256_AARCH64" ;;
-        *)       log_warn "Unsupported architecture $(uname -m) — keeping FrankenPHP ${current}"
-                 return 0 ;;
-    esac
-
-    # deploy.sh pins the binary's SHA-256 next to the version.
-    local expected_sha
-    expected_sha=$(grep -m1 -E "^${sha_var}=" "$APP_PATH/deploy.sh" 2>/dev/null | cut -d'"' -f2 || true)
-    if [[ ! "$expected_sha" =~ ^[0-9a-f]{64}$ ]]; then
-        log_warn "No ${sha_var} pinned in $APP_PATH/deploy.sh — keeping FrankenPHP ${current}"
-        return 0
-    fi
-
-    # Compare the binary itself, not just the version: 1.13.2 installs got the
-    # musl build, which has to be swapped for the -gnu build of the same version.
-    if echo "${expected_sha}  ${binary}" | sha256sum --check --quiet --status; then
+    if [[ "$current" == "$desired" ]]; then
         log_info "FrankenPHP already at ${desired}"
         return 0
     fi
 
+    local arch
+    case "$(uname -m)" in
+        x86_64)  arch="linux-x86_64-gnu" ;;
+        aarch64) arch="linux-aarch64-gnu" ;;
+        *)       log_warn "Unsupported architecture $(uname -m) — keeping FrankenPHP ${current}"
+                 return 0 ;;
+    esac
+
     local url="https://github.com/php/frankenphp/releases/download/v${desired}/frankenphp-${arch}"
     local tmp="${binary}.new"
     log_info "Downloading FrankenPHP ${desired} (installed: ${current:-unknown})..."
-    if ! curl -fSL --proto '=https' --tlsv1.2 -o "$tmp" "$url"; then
+    if ! https_curl -fSL -o "$tmp" "$url"; then
         rm -f "$tmp"
         log_warn "Download failed — keeping FrankenPHP ${current}"
         return 0
     fi
+    # FrankenPHP rebuilds the latest release's binaries nightly, so there's no
+    # fixed checksum to pin. Check against the digest GitHub reports right now.
+    local expected_sha
+    if ! expected_sha=$(frankenphp_asset_sha256 "$desired" "frankenphp-${arch}"); then
+        rm -f "$tmp"
+        log_warn "Could not read the FrankenPHP ${desired} SHA-256 from GitHub — keeping FrankenPHP ${current}"
+        return 0
+    fi
     if ! echo "${expected_sha}  ${tmp}" | sha256sum --check --quiet --status; then
         rm -f "$tmp"
-        log_warn "Downloaded FrankenPHP does not match the pinned SHA-256 — keeping FrankenPHP ${current}"
+        log_warn "Downloaded FrankenPHP does not match the SHA-256 GitHub reports — keeping FrankenPHP ${current}"
         return 0
     fi
     chmod 755 "$tmp"
+    # fapolicyd won't run a binary it doesn't trust, even for this check.
+    fapolicyd_trust "$tmp"
     if ! "$tmp" version &>/dev/null || ! "$tmp" php-cli -r 'hash("sha256", "x");' &>/dev/null; then
+        fapolicyd_untrust "$tmp"
         rm -f "$tmp"
         log_warn "Downloaded FrankenPHP binary did not run on this server — keeping FrankenPHP ${current}"
         return 0
@@ -608,9 +631,11 @@ install_staged_frankenphp() {
     local binary="/usr/local/bin/frankenphp"
     mv -f "$FRANKENPHP_STAGED" "$binary"
     FRANKENPHP_STAGED=""
-    if command -v restorecon &>/dev/null; then
-        restorecon "$binary" 2>/dev/null || true
+    if selinux_enabled; then
+        restorecon "$binary"
     fi
+    fapolicyd_untrust "${binary}.new"
+    fapolicyd_trust "$binary"
     log_info "FrankenPHP $("$binary" version | awk '{print $2}') installed"
     return 0
 }
@@ -827,12 +852,114 @@ migrate_env_to_redis() {
 }
 
 # --- NodeSource repos (same as deploy.sh) ---
+# The ondrej/php PPA was retired in favour of packages.sury.org, run by the
+# same maintainer. Its relabelled Release file makes every apt-get update fail
+# until the PPA is removed, and it no longer gets PHP security releases.
+# Returns 0 if it removed or disabled a PPA entry.
+# deploy.sh carries the same two functions.
+remove_ondrej_php_ppa() {
+    local removed=1 f
+    local ppa_re='ppa\.launchpad(content)?\.net/ondrej/php'
+    for f in /etc/apt/sources.list.d/*.sources; do
+        [[ -f "$f" ]] && grep -Eq "$ppa_re" "$f" || continue
+        log_info "Removing the retired ondrej/php PPA (${f})..."
+        rm -f "$f"
+        removed=0
+    done
+    for f in /etc/apt/sources.list /etc/apt/sources.list.d/*.list; do
+        [[ -f "$f" ]] && grep -Eq "^[[:space:]]*deb(-src)?[[:space:]].*${ppa_re}" "$f" || continue
+        log_info "Disabling the retired ondrej/php PPA in ${f}..."
+        sed -i -E "s|^([[:space:]]*deb(-src)?[[:space:]].*${ppa_re}.*)$|# \1|" "$f"
+        removed=0
+    done
+    rm -f /etc/apt/sources.list.d/ondrej-php.list /usr/share/keyrings/ondrej-php.gpg
+    return "$removed"
+}
+
+# Sury's repo for PHP 8.4 on Debian, Raspbian and Ubuntu releases that don't
+# carry it. Also refreshes the signing key. Leaves a Sury repo the admin
+# added another way alone, since two entries with different keys break apt.
+add_sury_php_repo_debian() {
+    local codename=$1 f
+    local list=/etc/apt/sources.list.d/sury-php.list
+    local keyring=/usr/share/keyrings/deb.sury.org-php.gpg
+    for f in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+        [[ -f "$f" && "$f" != "$list" ]] || continue
+        if grep -Eq '^[^#]*packages\.sury\.org/php' "$f"; then
+            log_info "Sury PHP repo already set up in ${f}"
+            apt-get update -y
+            return
+        fi
+    done
+    log_info "Adding Sury PHP DEB repo for ${ID} ${codename}..."
+    install -d -m 0755 /usr/share/keyrings
+    https_curl -fsSLo "$keyring" https://packages.sury.org/php/apt.gpg || return 1
+    echo "deb [signed-by=${keyring}] https://packages.sury.org/php/ ${codename} main" > "$list"
+    apt-get update -y
+}
+
+# Point /usr/bin/php at PHP 8.4. Another PHP installed alongside it (by
+# hand, or pulled in by a Sury metapackage) would otherwise take over the
+# CLI that runs Composer, artisan and the services, without the extensions
+# the app needs.
+pin_php_cli_debian() {
+    [[ -x /usr/bin/php8.4 ]] || return 0
+    if [[ "$(readlink -f /usr/bin/php 2>/dev/null)" != /usr/bin/php8.4 ]]; then
+        log_info "Pointing /usr/bin/php at PHP 8.4..."
+        update-alternatives --set php /usr/bin/php8.4 || log_warn "Could not point /usr/bin/php at PHP 8.4"
+    fi
+}
+
+# Keep the system PHP that runs the queue worker, scheduler, logger listeners
+# and artisan patched. FrankenPHP's own PHP, which serves web pages, is updated
+# by stage_frankenphp_update. Moves Ubuntu installs off the retired ondrej/php
+# PPA first, since it makes apt-get update fail. A failure here only warns, so
+# a server without internet access still gets the app update.
+update_system_php() {
+    log_phase "Updating system PHP packages"
+
+    case "$PKG_MANAGER" in
+        apt)
+            if remove_ondrej_php_ppa || [[ -f /etc/apt/sources.list.d/sury-php.list ]]; then
+                if ! add_sury_php_repo_debian "${VERSION_CODENAME:-}"; then
+                    log_warn "Could not set up the Sury PHP repo — keeping the installed PHP packages"
+                    return 0
+                fi
+            elif ! apt-get update -y; then
+                log_warn "apt-get update failed — keeping the installed PHP packages"
+                return 0
+            fi
+            # Only the php8.4-* packages. Sury's unversioned metapackages
+            # (php-redis, php-igbinary, ...) follow Sury's newest PHP, so
+            # upgrading them installs a new PHP whose CLI takes over
+            # /usr/bin/php without the extensions the app needs.
+            local -a pkgs
+            mapfile -t pkgs < <(dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' 'php8.4-*' 2>/dev/null | awk '$1 == "ii" {print $2}')
+            if (( ${#pkgs[@]} )) && ! apt-get install -y --only-upgrade "${pkgs[@]}"; then
+                log_warn "Upgrading the PHP packages failed — keeping the installed ones"
+            fi
+            pin_php_cli_debian
+            ;;
+        dnf)
+            if ! dnf upgrade -y 'php*'; then
+                log_warn "Upgrading the PHP packages failed — keeping the installed ones"
+            fi
+            ;;
+        *)
+            log_warn "Unknown distro — skipping the system PHP update"
+            return 0
+            ;;
+    esac
+
+    log_info "System PHP $(php -r 'echo PHP_VERSION;' 2>/dev/null || echo 'not found')"
+}
+
 # NodeSource's documented manual setup (signed repo + keyring) rather than
 # piping its setup script into a root shell; apt/dnf verify every package.
 add_nodesource_repo_debian() {
     log_info "Adding NodeSource repo for Node ${NODE_MAJOR}..."
     install -d -m 0755 /etc/apt/keyrings
-    curl -fsSL --proto '=https' --tlsv1.2 https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key \
+    https_curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key \
         | gpg --dearmor --yes -o /etc/apt/keyrings/nodesource.gpg
     chmod 644 /etc/apt/keyrings/nodesource.gpg
     echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_${NODE_MAJOR}.x nodistro main" \
@@ -890,6 +1017,173 @@ ensure_node_version() {
     log_info "Node.js $(node --version) installed"
 }
 
+# --- Hardened systems: SELinux, fapolicyd ---
+# Each step checks for the feature first and logs when it is skipped, so
+# nothing changes on a system without it. Safe to re-run. deploy.sh carries
+# the same functions.
+
+selinux_enabled() {
+    command -v selinuxenabled &>/dev/null && selinuxenabled
+}
+
+# The app path as a file-context regex (dots escaped).
+selinux_app_regex() {
+    printf '%s' "${APP_PATH//./\\.}"
+    return 0
+}
+
+ensure_semanage() {
+    command -v semanage &>/dev/null && return 0
+    log_info "SELinux: installing policycoreutils-python-utils for semanage..."
+    if [[ "$PKG_MANAGER" == "dnf" ]]; then
+        dnf install -y policycoreutils-python-utils
+    else
+        apt-get install -y policycoreutils-python-utils
+    fi
+    return 0
+}
+
+# selinux_fcontext <type> <regex>: a persistent file-context rule. Added
+# once, changed in place if it exists with another type, left alone if it
+# already matches.
+selinux_fcontext() {
+    local type="$1" spec="$2" current
+    # ENVIRON, not awk -v, which would turn the regex's \. into a plain dot.
+    current=$(semanage fcontext -l -C 2>/dev/null | SPEC="$spec" awk '$1 == ENVIRON["SPEC"] { split($NF, c, ":"); print c[3] }')
+    if [[ "$current" == "$type" ]]; then
+        log_info "SELinux: ${spec} is already ${type}"
+    elif [[ -n "$current" ]]; then
+        log_info "SELinux: changing ${spec} from ${current} to ${type}"
+        semanage fcontext -m -t "$type" "$spec"
+    else
+        log_info "SELinux: labeling ${spec} as ${type}"
+        semanage fcontext -a -t "$type" "$spec"
+    fi
+    return 0
+}
+
+# Label the app tree. systemd reads EnvironmentFile= as PID 1 (init_t)
+# before it switches to the service user, and init_t cannot read the
+# var_t or httpd content labels a fresh tree gets, so .env is etc_t.
+# Everything else takes the policy defaults. Run after every .env write:
+# sed -i and other replace-by-rename writes drop the label.
+selinux_label_app() {
+    if ! selinux_enabled; then
+        log_info "SELinux is not enabled; skipping file labels"
+        return 0
+    fi
+    ensure_semanage
+    selinux_fcontext etc_t "$(selinux_app_regex)/\.env"
+    # A parent such as /var/www made by mkdir or git clone gets var_t. Only
+    # the directory itself: other sites under it keep their labels.
+    restorecon -F "$(dirname "$APP_PATH")"
+    restorecon -RF "$APP_PATH"
+    log_info "SELinux: relabeled ${APP_PATH} ($(stat -c '%C' "$APP_PATH/.env" 2>/dev/null | cut -d: -f3) on .env)"
+    return 0
+}
+
+FAPOLICYD_RULES="/etc/fapolicyd/rules.d/39-fdcommander.rules"
+FAPOLICYD_TRUST_FILE="fdcommander"
+FAPOLICYD_TRUST_DB="/etc/fapolicyd/trust.d/${FAPOLICYD_TRUST_FILE}"
+
+fapolicyd_active() {
+    systemctl is-active --quiet fapolicyd 2>/dev/null
+}
+
+# fapolicyd_trust <file>...: add the files, or their new contents, to
+# fapolicyd's trust database. No-op when fapolicyd isn't running.
+fapolicyd_trust() {
+    fapolicyd_active || return 0
+    local file
+    for file in "$@"; do
+        [[ -e "$file" ]] || continue
+        if grep -qs "^${file} " "$FAPOLICYD_TRUST_DB"; then
+            fapolicyd-cli --file update "$file" --trust-file "$FAPOLICYD_TRUST_FILE"
+        else
+            fapolicyd-cli --file add "$file" --trust-file "$FAPOLICYD_TRUST_FILE"
+        fi
+        log_info "fapolicyd: trusted ${file}"
+    done
+    fapolicyd-cli --update
+    return 0
+}
+
+# fapolicyd_untrust <file>: drop a file (such as a staged download) from
+# the trust database.
+fapolicyd_untrust() {
+    fapolicyd_active || return 0
+    local file="$1"
+    if grep -qs "^${file} " "$FAPOLICYD_TRUST_DB"; then
+        fapolicyd-cli --file delete "$file" --trust-file "$FAPOLICYD_TRUST_FILE"
+        fapolicyd-cli --update
+    fi
+    return 0
+}
+
+# fapolicyd's stock rules stop interpreters opening PHP and JavaScript files
+# no package vouches for, which is all of the app, its compiled views and
+# the Vite build's native modules. Allow just those interpreters, just under
+# the app path. Numbered 39 so it comes before the stock deny rules (40+).
+configure_fapolicyd() {
+    if ! fapolicyd_active; then
+        log_info "fapolicyd is not running; skipping its rules"
+        return 0
+    fi
+    local rules
+    rules=$(cat <<FAPEOF
+# Written by deploy.sh/update.sh. Lets PHP, FrankenPHP and Node load
+# Field Day Commander's own code under ${APP_PATH}.
+allow perm=open exe=/usr/bin/php : dir=${APP_PATH}/
+allow perm=open exe=/usr/bin/php : dir=/var/lib/fd-commander/deploy-tmp/
+allow perm=open exe=/usr/local/bin/frankenphp : dir=${APP_PATH}/
+allow perm=any exe=/usr/bin/node : dir=${APP_PATH}/node_modules/
+allow perm=open exe=/usr/bin/node : dir=${APP_PATH}/
+FAPEOF
+)
+    if [[ -f "$FAPOLICYD_RULES" && "$(cat "$FAPOLICYD_RULES")" == "$rules" ]]; then
+        log_info "fapolicyd: rules in ${FAPOLICYD_RULES} are up to date"
+    else
+        printf '%s\n' "$rules" > "$FAPOLICYD_RULES"
+        chmod 644 "$FAPOLICYD_RULES"
+        log_info "fapolicyd: wrote ${FAPOLICYD_RULES}"
+        fagenrules --load
+    fi
+    fapolicyd_trust /usr/local/bin/frankenphp /usr/local/bin/composer
+    return 0
+}
+# --- Work directory for downloads and builds ---
+# Same as deploy.sh. A hardened /tmp is often mounted noexec, which breaks installers and build
+# tools that unpack and run code there. When it is, point TMPDIR at a
+# directory that allows exec instead, and remove it when the update ends.
+DEPLOY_WORK_DIR="/var/lib/fd-commander/deploy-tmp"
+APP_TMP_ENV=()
+
+mount_is_noexec() {
+    local path="$1"
+    findmnt -no OPTIONS --target "$path" 2>/dev/null | tr ',' '\n' | grep -qx noexec
+}
+
+prepare_work_dir() {
+    install -d -m 0770 -o root -g "$WEB_GROUP" "$DEPLOY_WORK_DIR"
+    if ! mount_is_noexec /tmp; then
+        log_info "/tmp allows exec; Composer and npm use it as usual"
+        return 0
+    fi
+    if mount_is_noexec "$DEPLOY_WORK_DIR"; then
+        log_warn "/tmp and ${DEPLOY_WORK_DIR} are both mounted noexec; Composer or npm may fail"
+        return 0
+    fi
+    APP_TMP_ENV=(TMPDIR="$DEPLOY_WORK_DIR")
+    export TMPDIR="$DEPLOY_WORK_DIR"
+    log_info "/tmp is mounted noexec; using ${DEPLOY_WORK_DIR} for temporary files"
+    return 0
+}
+
+cleanup_work_dir() {
+    rm -rf "$DEPLOY_WORK_DIR"
+    return 0
+}
+
 # --- Install dependencies ---
 install_dependencies() {
     log_phase "Installing dependencies"
@@ -897,12 +1191,16 @@ install_dependencies() {
     cd "$APP_PATH"
 
     log_info "Installing Composer dependencies..."
-    sudo -u fdcommander COMPOSER_HOME="$APP_PATH/.composer" \
+    sudo -u fdcommander ${APP_TMP_ENV[@]+"${APP_TMP_ENV[@]}"} COMPOSER_HOME="$APP_PATH/.composer" \
         /usr/local/bin/composer install --no-dev --optimize-autoloader --no-interaction
 
     log_info "Installing Node dependencies and building assets..."
-    sudo -u fdcommander HOME="$APP_PATH" NO_UPDATE_NOTIFIER=1 npm ci --ignore-scripts --cache "$APP_PATH/.npm"
-    sudo -u fdcommander HOME="$APP_PATH" NO_UPDATE_NOTIFIER=1 npm run build
+    sudo -u fdcommander ${APP_TMP_ENV[@]+"${APP_TMP_ENV[@]}"} HOME="$APP_PATH" NO_UPDATE_NOTIFIER=1 npm ci --ignore-scripts --cache "$APP_PATH/.npm"
+    sudo -u fdcommander ${APP_TMP_ENV[@]+"${APP_TMP_ENV[@]}"} HOME="$APP_PATH" NO_UPDATE_NOTIFIER=1 npm run build
+
+    # Explicit modes on what the builds created, whatever umask the app
+    # user's session had (STIG profiles set 077).
+    apply_app_permissions
 }
 
 # --- Run migrations ---
@@ -1100,7 +1398,7 @@ write_caddy_tls_snippet() {
 # with a drop-in; the services may write only storage/ and bootstrap/cache
 # (plus Caddy's certificate store for the web server).
 write_unit_hardening() {
-    local protect_home="true" unit dir extra_paths
+    local protect_home="true" unit dir extra_paths bind_caps
     # An install or certificate under /home or /root must stay readable.
     if [[ "$APP_PATH" == /home/* || "$APP_PATH" == /root/* ]] \
         || grep -sqE '"/(home|root)/' "${CADDY_SNIPPET_DIR}"/*.caddy; then
@@ -1111,6 +1409,13 @@ write_unit_hardening() {
         dir="/etc/systemd/system/${unit}.service.d"
         extra_paths=""
         [[ "$unit" == "fdcommander" ]] && extra_paths=" /var/lib/caddy"
+        # The web server and the scheduler start the external logger
+        # listeners; the N3FJP server's default port is 1000, below 1024.
+        # Ambient capabilities reach only these units and what they start.
+        bind_caps=""
+        if [[ "$unit" == "fdcommander" || "$unit" == "fdcommander-scheduler" ]]; then
+            bind_caps=$'\nCapabilityBoundingSet=CAP_NET_BIND_SERVICE\nAmbientCapabilities=CAP_NET_BIND_SERVICE'
+        fi
         mkdir -p "$dir"
         cat > "${dir}/hardening.conf" <<HARDENEOF
 # Written by deploy.sh/update.sh.
@@ -1119,7 +1424,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectHome=${protect_home}
 ProtectSystem=strict
-ReadWritePaths=${APP_PATH}/storage ${APP_PATH}/bootstrap/cache${extra_paths}
+ReadWritePaths=${APP_PATH}/storage ${APP_PATH}/bootstrap/cache${extra_paths}${bind_caps}
 HARDENEOF
     done
     systemctl daemon-reload
@@ -1170,8 +1475,10 @@ leave_maintenance() {
 on_exit() {
     leave_maintenance
     if [[ -n "$FRANKENPHP_STAGED" ]]; then
+        fapolicyd_untrust "$FRANKENPHP_STAGED"
         rm -f "$FRANKENPHP_STAGED"
     fi
+    cleanup_work_dir
     return 0
 }
 
@@ -1193,6 +1500,8 @@ restart_services() {
     rename_unit_descriptions
     migrate_queue_unit
     write_unit_hardening
+    # After every .env write above, and before systemd reads it.
+    selinux_label_app
 
     local unit
     for unit in "${APP_UNITS[@]}"; do
@@ -1318,6 +1627,7 @@ main() {
     fetch_updates
     pull_updates
     reexec_if_script_changed
+    update_system_php
     migrate_env_settings
     if prompt_redis_migration; then
         bootstrap_redis
@@ -1326,6 +1636,8 @@ main() {
         log_warn "Skipping Redis bootstrap and .env driver migration"
     fi
     ensure_node_version
+    prepare_work_dir
+    configure_fapolicyd
     install_dependencies
     stage_frankenphp_update
     harden_php_ini

@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use App\Livewire\Admin\AuditLogViewer;
@@ -806,4 +806,19 @@ test('renders audit logs as tappable cards below md', function () {
             '203.0.113.9',
             'hidden md:block overflow-x-auto',
         ]);
+});
+
+test('the audit log table headers are scoped to their columns', function () {
+    $this->actingAs($this->adminUser);
+
+    AuditLog::create([
+        'user_id' => $this->adminUser->id,
+        'action' => 'user.login.success',
+        'ip_address' => '192.168.1.1',
+        'user_agent' => 'Mozilla/5.0',
+        'is_critical' => false,
+        'created_at' => now(),
+    ]);
+
+    expect(Livewire::test(AuditLogViewer::class)->html())->toMatch('/<th\s+scope="col"/');
 });

@@ -1,5 +1,5 @@
 {{--
-    SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+    SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
     SPDX-License-Identifier: GPL-3.0-or-later
 --}}
 {{-- Stats Summary Component --}}
@@ -9,6 +9,11 @@
         <div class="text-center">
             <div class="text-xs sm:text-sm text-base-content/70 uppercase tracking-wide">Total QSOs</div>
             <div class="text-2xl sm:text-3xl font-bold text-primary mt-1">{{ number_format($this->stats['total_qsos']) }}</div>
+            @if($this->stats['duplicate_count'] > 0)
+                <div class="text-xs text-base-content/60 mt-1">
+                    {{ number_format($this->stats['duplicate_count']) }} {{ Str::plural('dupe', $this->stats['duplicate_count']) }} not counted
+                </div>
+            @endif
         </div>
     </x-card>
 
@@ -17,6 +22,11 @@
         <div class="text-center">
             <div class="text-xs sm:text-sm text-base-content/70 uppercase tracking-wide">QSO Points</div>
             <div class="text-2xl sm:text-3xl font-bold text-success mt-1">{{ number_format($this->stats['total_points']) }}</div>
+            @if($this->stats['gota_points'] > 0)
+                <div class="text-xs text-base-content/60 mt-1">
+                    Plus {{ number_format($this->stats['gota_points']) }} GOTA bonus <x-points-unit />
+                </div>
+            @endif
         </div>
     </x-card>
 
@@ -35,7 +45,7 @@
                 QSOs by Mode
             </div>
             @if(empty($this->stats['by_mode']))
-                <div class="text-center text-sm text-base-content/50 py-2">
+                <div class="text-center text-sm text-base-content/70 py-2">
                     No contacts to summarize
                 </div>
             @else
@@ -60,7 +70,7 @@
                 QSOs by Band
             </div>
             @if(empty($this->stats['by_band']))
-                <div class="text-center text-sm text-base-content/50 py-2">
+                <div class="text-center text-sm text-base-content/70 py-2">
                     No contacts to summarize
                 </div>
             @else

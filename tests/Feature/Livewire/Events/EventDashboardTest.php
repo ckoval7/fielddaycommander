@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use App\Enums\VisitorCategory;
@@ -220,7 +220,7 @@ test('event dashboard displays guestbook stats when guestbook is enabled', funct
         ->assertSee('Elected Official')
         ->assertSee('Served Agency')
         ->assertDontSee('Media Publicity')
-        ->assertSee('200 pts'); // elected official + agency = 200
+        ->assertSeeHtml('200 <span aria-hidden="true">pts</span><span class="sr-only">points</span>'); // elected official + agency = 200
 });
 
 test('event dashboard hides guestbook stats when guestbook is disabled', function () {
@@ -360,7 +360,7 @@ test('qsoBreakdown returns real contact counts by mode category', function () {
     $phoneMode = Mode::factory()->phone()->create();
     $digitalMode = Mode::factory()->digital()->create();
 
-    // Create contacts: 3 CW, 2 Phone, 1 Digital, 1 duplicate (should be excluded from category counts but included in total)
+    // Create contacts: 3 CW, 2 Phone, 1 Digital, 1 duplicate (excluded from every count)
     Contact::factory()->count(3)->create([
         'event_configuration_id' => $config->id,
         'mode_id' => $cwMode->id,
@@ -386,7 +386,7 @@ test('qsoBreakdown returns real contact counts by mode category', function () {
     $component = Livewire::test(EventDashboard::class, ['event' => $event]);
     $breakdown = $component->get('qsoBreakdown');
 
-    expect($breakdown['total_contacts'])->toBe(7);
+    expect($breakdown['total_contacts'])->toBe(6);
     expect($breakdown['cw_contacts'])->toBe(3);
     expect($breakdown['phone_contacts'])->toBe(2);
     expect($breakdown['digital_contacts'])->toBe(1);
@@ -748,7 +748,7 @@ test('scoring tab follows Winter Field Day rules for a WFD event', function () {
     expect($labels)->toBe(['QSO Points', 'OM + 1'])
         ->and($component->get('scoringTotals')['final_score'])->toBe(6); // 6 QSO pts x (0 + 1)
 
-    $component->assertSee('Phone = 3 pts')
+    $component->assertSeeHtml('Phone = 3 <span aria-hidden="true">pts</span><span class="sr-only">points</span>')
         ->assertDontSee('Phone = 1 pt')
         ->assertSee('OM + 1')
         ->assertDontSee('Power Multi')

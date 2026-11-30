@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use App\Enums\NetPriority;
@@ -76,7 +76,7 @@ test('a line of called station, calling station and message is logged and broadc
         ->assertDispatched('contact-logged')
         ->assertSet('exchangeInput', '')
         ->assertSee('WATER LOW AT MILE 14')
-        ->assertSeeHtmlInOrder(['<th>To</th>', '<th>From</th>']);
+        ->assertSeeHtmlInOrder(['<th scope="col">To</th>', '<th scope="col">From</th>']);
 
     $entry = NetLogEntry::sole();
 

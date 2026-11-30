@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use App\Livewire\Schedule\ManageSchedule;
@@ -51,7 +51,7 @@ test('each period has working edit and delete buttons', function () {
 test('a manager adds an operational period in local time', function () {
     Livewire::actingAs($this->admin)->test(ManageSchedule::class)
         ->call('openPeriodModal')
-        ->assertSet('periodStartTime', toLocalTime($this->event->start_time)->format('Y-m-d\TH:i'))
+        ->assertSet('periodStartTime', toLocalTime($this->event->start_time)->format('Y-m-d H:i'))
         ->set('periodName', 'Day 1 AM')
         ->set('periodStartTime', '2026-06-27 06:00')
         ->set('periodEndTime', '2026-06-27 14:00')
@@ -76,8 +76,8 @@ test('a new period starts where the last one ended, for the same length', functi
 
     Livewire::actingAs($this->admin)->test(ManageSchedule::class)
         ->call('openPeriodModal')
-        ->assertSet('periodStartTime', toLocalTime(Carbon::parse('2026-06-27 14:00:00'))->format('Y-m-d\TH:i'))
-        ->assertSet('periodEndTime', toLocalTime(Carbon::parse('2026-06-27 22:00:00'))->format('Y-m-d\TH:i'));
+        ->assertSet('periodStartTime', toLocalTime(Carbon::parse('2026-06-27 14:00:00'))->format('Y-m-d H:i'))
+        ->assertSet('periodEndTime', toLocalTime(Carbon::parse('2026-06-27 22:00:00'))->format('Y-m-d H:i'));
 });
 
 test('periods can\'t overlap', function () {

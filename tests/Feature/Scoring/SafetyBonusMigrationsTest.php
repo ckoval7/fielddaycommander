@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use App\Models\BonusType;
@@ -21,7 +21,7 @@ beforeEach(function () {
 
     // These migrations ran against the fixed-type checklist tables, which a
     // later migration moved into checklist records and dropped.
-    (require database_path('migrations/2026_10_24_000001_move_safety_checklists_to_checklist_records.php'))->down();
+    (require database_path('migrations/2026_11_30_000001_move_safety_checklists_to_checklist_records.php'))->down();
 });
 
 function fieldDayBonusType(int $eventTypeId, string $code, string $version = '2025'): BonusType

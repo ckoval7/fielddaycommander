@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use App\Models\Band;
@@ -178,13 +178,13 @@ test('excludes duplicate contacts from qso lines', function () {
 });
 
 test('generates a correct filename', function () {
-    $config = makeCabrilloExporterConfig([], ['start_time' => '2025-06-28 12:00:00']);
+    $config = makeCabrilloExporterConfig([], ['year' => 2025, 'start_time' => '2025-06-28 12:00:00']);
     $filename = app(CabrilloExporter::class)->filename($config);
     expect($filename)->toBe('w1aw-2025-field-day.log');
 });
 
 test('field day filename replaces a slash in a portable callsign', function () {
-    $config = makeCabrilloExporterConfig(['callsign' => 'W1AW/1'], ['start_time' => '2025-06-28 12:00:00']);
+    $config = makeCabrilloExporterConfig(['callsign' => 'W1AW/1'], ['year' => 2025, 'start_time' => '2025-06-28 12:00:00']);
     expect(app(CabrilloExporter::class)->filename($config))->toBe('w1aw_1-2025-field-day.log');
 });
 
@@ -452,4 +452,48 @@ test('wfd filename is the uppercase callsign', function () {
 
     $portable = makeWfdCabrilloConfig(['callsign' => 'k4sco/p']);
     expect(app(CabrilloExporter::class)->filename($portable))->toBe('K4SCO_P.log');
+});
+
+test('uses the logged dial frequency for the qso line when there is one', function () {
+    $config = makeCabrilloExporterConfig([], ['start_time' => '2025-06-28 12:00:00', 'end_time' => '2025-06-29 18:00:00']);
+    $band = Band::factory()->create(['name' => '20m', 'frequency_mhz' => 14.0]);
+    $mode = Mode::factory()->create(['name' => 'CW', 'category' => 'CW']);
+    $meSection = Section::factory()->create(['code' => 'ME']);
+
+    Contact::factory()->create([
+        'event_configuration_id' => $config->id,
+        'band_id' => $band->id,
+        'mode_id' => $mode->id,
+        'section_id' => $meSection->id,
+        'qso_time' => '2025-06-28 14:23:00',
+        'callsign' => 'K1ABC',
+        'exchange_class' => '1A',
+        'is_duplicate' => false,
+        'frequency_hz' => 14_032_400,
+    ]);
+
+    expect(app(CabrilloExporter::class)->export($config))
+        ->toContain('QSO: 14032 CW 2025-06-28 1423 W1AW');
+});
+
+test('keeps the band designator above 1 GHz even with a dial frequency', function () {
+    $config = makeCabrilloExporterConfig([], ['start_time' => '2025-06-28 12:00:00', 'end_time' => '2025-06-29 18:00:00']);
+    $band = Band::factory()->create(['name' => '23cm', 'frequency_mhz' => 1240.0]);
+    $mode = Mode::factory()->create(['name' => 'Phone', 'category' => 'Phone']);
+    $meSection = Section::factory()->create(['code' => 'ME']);
+
+    Contact::factory()->create([
+        'event_configuration_id' => $config->id,
+        'band_id' => $band->id,
+        'mode_id' => $mode->id,
+        'section_id' => $meSection->id,
+        'qso_time' => '2025-06-28 14:23:00',
+        'callsign' => 'K1ABC',
+        'exchange_class' => '1A',
+        'is_duplicate' => false,
+        'frequency_hz' => 1_296_100_000,
+    ]);
+
+    expect(app(CabrilloExporter::class)->export($config))
+        ->toContain('QSO:  1.2G PH 2025-06-28 1423');
 });

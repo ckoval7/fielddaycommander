@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use App\Livewire\Logging\StationSelect;
@@ -297,7 +297,7 @@ test('cannot sync contacts before event has started', function () {
         ->assertJson(['message' => 'This event has not started yet. Contacts can only be logged once the event begins.']);
 });
 
-test('syncing a gota contact assigns 5 bonus points', function () {
+test('syncing a gota contact scores it by mode', function () {
     $gotaStation = Station::factory()->create([
         'event_configuration_id' => $this->config->id,
         'is_gota' => true,
@@ -327,7 +327,7 @@ test('syncing a gota contact assigns 5 bonus points', function () {
         ])
         ->assertCreated();
 
-    expect($response->json('points'))->toBe(5);
+    expect($response->json('points'))->toBe((int) $this->mode->points_fd);
     expect($response->json('is_duplicate'))->toBeFalse();
 });
 
@@ -500,6 +500,47 @@ test('syncing a contact accepts Winter Field Day exchange classes', function (st
         'exchange_class' => $exchangeClass,
     ]);
 })->with(['1H', '2I', '3O', '10M']);
+
+test('syncing a Field Day contact stores YT and MX as TER and DX', function (string $logged, string $counted) {
+    $countedSection = Section::firstOrCreate(['code' => $counted], ['name' => $counted, 'region' => 'VE', 'is_active' => true]);
+    $loggedSection = Section::firstOrCreate(['code' => $logged], ['name' => $logged, 'region' => 'VE', 'is_active' => true]);
+    $payload = [...syncPayload($this, now()), 'section_id' => $loggedSection->id];
+
+    $this->actingAs($this->user)
+        ->postJson('/logging/contacts', $payload)
+        ->assertCreated();
+
+    expect(Contact::where('uuid', $payload['uuid'])->value('section_id'))->toBe($countedSection->id);
+})->with([
+    'Yukon' => ['YT', 'TER'],
+    'Mexico' => ['MX', 'DX'],
+]);
+
+test('syncing a Winter Field Day contact keeps YT and MX as logged', function (string $logged, string $counted) {
+    Section::firstOrCreate(['code' => $counted], ['name' => $counted, 'region' => 'VE', 'is_active' => true]);
+    $loggedSection = Section::firstOrCreate(['code' => $logged], ['name' => $logged, 'region' => 'VE', 'is_active' => true]);
+    $session = wfdSession($this->user, $this->band, $this->mode);
+    $uuid = fake()->uuid();
+
+    $this->actingAs($this->user)
+        ->postJson('/logging/contacts', [
+            'uuid' => $uuid,
+            'operating_session_id' => $session->id,
+            'band_id' => $this->band->id,
+            'mode_id' => $this->mode->id,
+            'callsign' => 'W1AW',
+            'section_id' => $loggedSection->id,
+            'exchange_class' => '1H',
+            'power_watts' => 100,
+            'qso_time' => now()->toISOString(),
+        ])
+        ->assertCreated();
+
+    expect(Contact::where('uuid', $uuid)->value('section_id'))->toBe($loggedSection->id);
+})->with([
+    'Yukon' => ['YT', 'TER'],
+    'Mexico' => ['MX', 'DX'],
+]);
 
 test('syncing a contact rejects an unknown exchange class letter', function () {
     $this->actingAs($this->user)
@@ -690,4 +731,123 @@ test('with the developer fake clock set, contacts stamped on the server clock ar
         ->postJson('/logging/contacts', syncPayload($this, now()))
         ->assertUnprocessable()
         ->assertJson(['code' => 'qso_time_in_future', 'server_time' => $fakeNow->getTimestampMs()]);
+});
+
+/**
+ * Put the session on 20m so dial frequencies can be checked against a known range.
+ *
+ * @return array<string, mixed>
+ */
+function twentyMeterPayload(object $test, array $advanced): array
+{
+    $band = Band::firstOrCreate(['name' => '20m'], ['meters' => 20, 'frequency_mhz' => 14.0, 'allowed_fd' => true, 'sort_order' => 6]);
+    $test->session->update(['band_id' => $band->id]);
+
+    return [
+        ...syncPayload($test, now()),
+        'band_id' => $band->id,
+        ...$advanced,
+    ];
+}
+
+test('syncing a contact stores its advanced fields', function () {
+    $this->actingAs($this->user)
+        ->postJson('/logging/contacts', twentyMeterPayload($this, [
+            'frequency_hz' => 14_074_000,
+            'rst_sent' => '599',
+            'rst_received' => ' 579 ',
+            'grid_square' => 'fn31PR',
+            'contact_name' => ' Bob ',
+            'notes' => 'Big signal',
+        ]))
+        ->assertCreated();
+
+    expect(Contact::sole())
+        ->frequency_hz->toBe(14_074_000)
+        ->rst_sent->toBe('599')
+        ->rst_received->toBe('579')
+        ->grid_square->toBe('FN31pr')
+        ->contact_name->toBe('Bob')
+        ->notes->toBe('Big signal');
+});
+
+test('syncing a contact stores blank advanced fields as null', function () {
+    $this->actingAs($this->user)
+        ->postJson('/logging/contacts', twentyMeterPayload($this, [
+            'frequency_hz' => null,
+            'rst_sent' => '',
+            'grid_square' => '  ',
+        ]))
+        ->assertCreated();
+
+    expect(Contact::sole())
+        ->frequency_hz->toBeNull()
+        ->rst_sent->toBeNull()
+        ->grid_square->toBeNull();
+});
+
+test('syncing a contact accepts digital-mode dB reports', function () {
+    $this->actingAs($this->user)
+        ->postJson('/logging/contacts', twentyMeterPayload($this, ['rst_sent' => '-10', 'rst_received' => '+05']))
+        ->assertCreated();
+
+    expect(Contact::sole()->rst_sent)->toBe('-10');
+});
+
+test('syncing a contact rejects malformed advanced fields', function (array $advanced, string $field) {
+    $this->actingAs($this->user)
+        ->postJson('/logging/contacts', twentyMeterPayload($this, $advanced))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors($field);
+
+    expect(Contact::count())->toBe(0);
+})->with([
+    'RST out of range' => [['rst_sent' => '699'], 'rst_sent'],
+    'RST with letters' => [['rst_received' => '5NN'], 'rst_received'],
+    'grid too short' => [['grid_square' => 'FN3'], 'grid_square'],
+    'grid out of range' => [['grid_square' => 'ZZ31'], 'grid_square'],
+    'name too long' => [['contact_name' => str_repeat('A', 51)], 'contact_name'],
+]);
+
+test('syncing a contact rejects a dial frequency on another band', function () {
+    $this->actingAs($this->user)
+        ->postJson('/logging/contacts', twentyMeterPayload($this, ['frequency_hz' => 7_074_000]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['frequency_hz' => '7.074 MHz is not on 20m.']);
+});
+
+test('cannot sync a contact made after a Field Day station\'s 24-hour operating period', function () {
+    $this->event->update(['setup_started_early' => true]);
+    Contact::factory()->create([
+        'event_configuration_id' => $this->config->id,
+        'qso_time' => now()->subHours(25),
+    ]);
+    $this->event->update(['start_time' => now()->subHours(26)]);
+
+    $this->actingAs($this->user)
+        ->postJson('/logging/contacts', syncPayload($this, now()))
+        ->assertUnprocessable()
+        ->assertJson(['message' => 'Your 24-hour operating period has ended. Use Transcribe Paper Log to enter contacts from paper logs.']);
+
+    $this->event->update(['setup_started_early' => false]);
+
+    $this->actingAs($this->user)
+        ->postJson('/logging/contacts', syncPayload($this, now()))
+        ->assertSuccessful();
+});
+
+test('station select explains that the 24-hour operating period is over', function () {
+    $this->event->update(['setup_started_early' => true, 'start_time' => now()->subHours(26)]);
+    Contact::factory()->create([
+        'event_configuration_id' => $this->config->id,
+        'qso_time' => now()->subHours(25),
+    ]);
+
+    $otherOperator = User::factory()->create();
+    $otherOperator->assignRole('Operator');
+    $this->actingAs($otherOperator);
+
+    Livewire::test(StationSelect::class)
+        ->assertSee('Operating Period Over')
+        ->assertDontSee($this->station->name);
 });

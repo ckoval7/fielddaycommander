@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace Database\Seeders;
@@ -61,6 +61,7 @@ class RoleSeeder extends Seeder
             'manage-event-equipment',
             'edit-any-equipment',
             'import-contacts',
+            'enroll-relays',
             'manage-weather',
         ]);
 
@@ -68,6 +69,7 @@ class RoleSeeder extends Seeder
         $operator = $this->ensureRole('Operator');
         $operator->givePermissionTo([
             'log-contacts',
+            'enroll-relays',
             'sign-up-shifts',
             'view-stations',
             'manage-own-equipment',
@@ -77,6 +79,7 @@ class RoleSeeder extends Seeder
         $stationCaptain = $this->ensureRole('Station Captain');
         $stationCaptain->givePermissionTo([
             'log-contacts',
+            'enroll-relays',
             'edit-contacts',
             'sign-up-shifts',
             'view-stations',

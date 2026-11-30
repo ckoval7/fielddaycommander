@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Livewire\Logbook;
@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\DuplicateCheckService;
 use App\Services\ExchangeParserService;
 use App\Support\BroadcastChannels;
+use App\Support\EventSections;
 use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Carbon;
@@ -80,7 +81,7 @@ class ContactEditor extends Component
         $contact = Contact::findOrFail($this->contactId);
         $this->authorize('update', $contact);
 
-        $this->callsign = mb_strtoupper(trim($this->callsign));
+        $this->callsign = ExchangeParserService::normalize(trim($this->callsign));
 
         $validated = $this->validate([
             'callsign' => ['required', 'string', 'max:20', 'regex:/^[A-Z0-9\/]+$/'],
@@ -134,7 +135,11 @@ class ContactEditor extends Component
             'band_id' => $validated['bandId'],
             'mode_id' => $validated['modeId'],
             'submode' => $validated['submode'] ?? null,
-            'section_id' => $validated['sectionId'],
+            // A newly picked YT or MX stores as TER or DX unless the event
+            // recognises it; an unchanged section is left as logged.
+            'section_id' => (int) $validated['sectionId'] === $contact->section_id
+                ? $contact->section_id
+                : EventSections::countedSectionId((int) $validated['sectionId'], $contact->eventConfiguration?->event),
             'notes' => $validated['notes'] ?: null,
         ]);
 
@@ -291,11 +296,7 @@ class ContactEditor extends Component
 
         $event = $contact->eventConfiguration?->event;
 
-        if ($event?->start_time === null || $event->end_time === null) {
-            return true;
-        }
-
-        return $time->between($event->start_time, $event->end_time);
+        return $event?->isWithinOperatingPeriod($time) ?? true;
     }
 
     /**
@@ -378,7 +379,7 @@ class ContactEditor extends Component
     public function operators()
     {
         return User::orderBy('call_sign')
-            ->get()
+            ->get(['id', 'call_sign', 'first_name'])
             ->map(function (User $user) {
                 $user->display_name = $user->first_name
                     ? "{$user->first_name}, {$user->call_sign}"

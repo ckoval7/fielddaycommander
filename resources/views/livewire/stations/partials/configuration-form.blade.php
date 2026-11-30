@@ -1,5 +1,5 @@
 {{--
-    SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+    SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
     SPDX-License-Identifier: GPL-3.0-or-later
 --}}
 {{-- Basic Information Card --}}
@@ -187,6 +187,13 @@
         required
     />
 
+    @unless($this->hasUnassignedRadio)
+        <x-alert icon="phosphor-info" class="alert-info mt-3">
+            Every radio is already the primary radio at another station.
+            <a href="{{ route('equipment.create') }}" class="link" wire:navigate>Add a radio</a> to use here.
+        </x-alert>
+    @endunless
+
     @if($radio_equipment_id)
         @php
             $selectedRadio = $availableRadios->firstWhere('id', $radio_equipment_id);
@@ -194,7 +201,7 @@
         @if($selectedRadio && isset($selectedRadio['power_output_watts']))
             <div class="mt-2">
                 <x-alert icon="phosphor-info" class="alert-info">
-                    Radio capability: {{ $selectedRadio['power_output_watts'] }}W
+                    Radio capability: {{ spokenWatts($selectedRadio['power_output_watts']) }}
                 </x-alert>
             </div>
         @endif
@@ -221,7 +228,7 @@
         @if($this->maxPowerLimit && $max_power_watts)
             @if($max_power_watts > $this->maxPowerLimit)
                 <x-alert icon="phosphor-warning" class="alert-warning">
-                    <span class="font-semibold">Scoring impact:</span> This station's power ({{ $max_power_watts }}W) exceeds the event's {{ $this->maxPowerLimit }}W setting.
+                    <span class="font-semibold">Scoring impact:</span> This station's power ({{ spokenWatts($max_power_watts) }}) exceeds the event's {{ spokenWatts($this->maxPowerLimit) }} setting.
                     For ARRL Field Day, the highest station power sets the power multiplier for the <span class="font-semibold">entire entry</span>.
                     @if($max_power_watts > 100)
                         This will reduce it to 1&times;.
@@ -233,7 +240,7 @@
                 </x-alert>
             @else
                 <x-alert icon="phosphor-check-circle" class="alert-success">
-                    Power level is within the event's {{ $this->maxPowerLimit }}W limit.
+                    Power level is within the event's {{ spokenWatts($this->maxPowerLimit) }} limit.
                 </x-alert>
             @endif
         @endif

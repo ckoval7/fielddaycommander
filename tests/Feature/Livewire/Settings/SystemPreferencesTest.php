@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use App\Livewire\Settings\SystemPreferences;
@@ -161,6 +161,16 @@ test('validates organization name is required', function () {
         ->set('organization_name', '')
         ->call('save')
         ->assertHasErrors(['organization_name' => 'required']);
+});
+
+test('uppercases a lowercase organization callsign', function () {
+    Livewire::test(SystemPreferences::class)
+        ->set('organization_callsign', ' k2new ')
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertSet('organization_callsign', 'K2NEW');
+
+    expect($this->organization->refresh()->callsign)->toBe('K2NEW');
 });
 
 test('validates organization callsign format', function () {

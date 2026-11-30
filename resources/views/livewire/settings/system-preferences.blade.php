@@ -1,5 +1,5 @@
 {{--
-    SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+    SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
     SPDX-License-Identifier: GPL-3.0-or-later
 --}}
 <div class="space-y-6">
@@ -29,7 +29,7 @@
                 spellcheck="false"
                 icon="phosphor-cell-signal-high"
                 placeholder="e.g., W1ABC"
-                hint="Club station callsign (3–10 uppercase letters and numbers)"
+                hint="Club station callsign (3–10 letters and numbers)"
             />
 
             <x-input
@@ -124,7 +124,7 @@
         <x-slot:title>Volunteer Hours</x-slot:title>
 
         <div class="space-y-3">
-            <p class="text-sm opacity-70">
+            <p class="text-sm text-base-content/70">
                 How the reports page totals volunteer hours when a person has overlapping shifts
                 (for example, an event manager who is also a safety officer and an operator).
             </p>
@@ -138,7 +138,7 @@
                 />
                 <div>
                     <div class="font-medium">Count all hours (sum)</div>
-                    <div class="text-sm opacity-70">Each shift's hours count separately, including overlapping time.</div>
+                    <div class="text-sm text-base-content/70">Each shift's hours count separately, including overlapping time.</div>
                 </div>
             </label>
 
@@ -151,7 +151,7 @@
                 />
                 <div>
                     <div class="font-medium">Wall-clock hours (merge overlaps)</div>
-                    <div class="text-sm opacity-70">Count overlapping time once for both scheduled hours and hours worked.</div>
+                    <div class="text-sm text-base-content/70">Count overlapping time once for both scheduled hours and hours worked.</div>
                 </div>
             </label>
         </div>

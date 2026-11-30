@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Http\Controllers;
@@ -122,8 +122,7 @@ class ReportController extends Controller
         $data = $this->submissionReportService->getData($config);
 
         $callsign = strtolower(str_replace('/', '_', $config->callsign));
-        $year = $config->event->start_time->year;
-        $filename = "{$callsign}-{$year}-submission-sheet.pdf";
+        $filename = "{$callsign}-{$config->event->year}-submission-sheet.pdf";
 
         $pdf = Pdf::loadView('reports.submission-sheet-pdf', $data)
             ->setPaper('letter', 'portrait');

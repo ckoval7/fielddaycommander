@@ -1,12 +1,14 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use App\Livewire\Events\EventsList;
 use App\Models\Contact;
 use App\Models\Event;
 use App\Models\EventConfiguration;
+use App\Models\Shift;
+use App\Models\ShiftAssignment;
 use App\Models\User;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
@@ -234,4 +236,33 @@ test('unscored events show no score or class', function () {
         ->assertSee('City Marathon 2026')
         ->assertDontSee('N/A')
         ->assertSeeHtml('title="Not scored"');
+});
+
+test('events list counts participants as the submission sheet does', function () {
+    $this->actingAs($this->user);
+
+    $config = EventConfiguration::factory()->create();
+    $logger = User::factory()->create();
+    $dupeOnly = User::factory()->create();
+
+    Contact::factory()->count(2)->create([
+        'event_configuration_id' => $config->id,
+        'logger_user_id' => $logger->id,
+        'is_duplicate' => false,
+    ]);
+    Contact::factory()->create([
+        'event_configuration_id' => $config->id,
+        'logger_user_id' => $dupeOnly->id,
+        'is_duplicate' => true,
+    ]);
+
+    $shift = Shift::factory()->create(['event_configuration_id' => $config->id]);
+    ShiftAssignment::factory()->count(2)->create([
+        'shift_id' => $shift->id,
+        'status' => ShiftAssignment::STATUS_CHECKED_IN,
+    ]);
+
+    // The logger and both volunteers. The duplicate-only logger doesn't count.
+    Livewire::test(EventsList::class)
+        ->assertViewHas('participantCounts', fn (array $counts): bool => $counts[$config->id] === 3);
 });

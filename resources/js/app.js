@@ -1,21 +1,29 @@
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import './bootstrap';
 import dashboardSortable from './components/dashboard-sortable';
-import contactQueue from './components/contact-queue';
+import contactQueue, { stampQueuedSessions } from './components/contact-queue';
 import { transcribeRecall, netLogRecall } from './components/server-recall';
 import updatedAgo from './components/updated-ago';
+import choicesOffline from './components/choices-offline';
 import stationLastHeard from './components/station-last-heard';
 import icsPdf from './components/ics-pdf';
 import { copyToClipboard } from './clipboard';
 import { formErrorSummaryPanel, registerFormErrorSummary } from './components/form-error-summary';
+import { confirmDialogPanel, registerConfirmDialog } from './components/confirm-dialog';
+import { registerAnnouncer } from './components/announcer';
+import { rovingFocus } from './components/roving-focus';
+import { spokenAbbreviations, spokenDuration } from './spoken';
 import flatpickrComponent from './flatpickr-init';
 import { Chart, registerables } from 'chart.js/auto';
 
 // Make Chart.js globally available for dynamic imports
 Chart.register(...registerables);
 globalThis.Chart = Chart;
+
+// Station-mode sign-out forms report which sessions still have contacts queued here.
+globalThis.stampQueuedSessions = stampQueuedSessions;
 
 // Set initial theme on page load (this is redundant with inline script but kept for fallback)
 let theme = localStorage.getItem('theme');
@@ -34,10 +42,19 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('stationLastHeard', stationLastHeard);
     Alpine.data('icsPdf', icsPdf);
     Alpine.data('netLogRecall', netLogRecall);
+    Alpine.data('choicesOffline', choicesOffline);
     Alpine.data('formErrorSummaryPanel', formErrorSummaryPanel);
+    Alpine.data('confirmDialogPanel', confirmDialogPanel);
     Alpine.data('flatpickr', flatpickrComponent);
+    Alpine.directive('roving-focus', rovingFocus);
     Alpine.magic('copy', () => copyToClipboard);
 });
+
+registerAnnouncer();
+
+// For inline Alpine expressions that can't import it (the header countdown).
+globalThis.fdcSpokenDuration = spokenDuration;
+globalThis.fdcSpokenAbbreviations = spokenAbbreviations;
 
 // Suppress only the W3C-spec'd benign "ResizeObserver loop completed with
 // undelivered notifications" message. The browser raises this intentionally
@@ -62,6 +79,7 @@ globalThis.addEventListener('error', (event) => {
 // it runs before laravel/boost's BrowserLogger listener.
 document.addEventListener('livewire:init', () => {
     registerFormErrorSummary(globalThis.Alpine, globalThis.Livewire);
+    registerConfirmDialog(globalThis.Alpine, globalThis.Livewire);
 
     // Drop responses for components that are no longer on the page. A
     // wire:poll request can still be in flight when wire:navigate swaps the

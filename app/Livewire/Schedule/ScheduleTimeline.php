@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Livewire\Schedule;
@@ -37,6 +37,17 @@ class ScheduleTimeline extends Component
         if ($this->eventConfig && $this->eventConfig->shiftRoles()->count() === 0) {
             ShiftRole::seedDefaults($this->eventConfig);
         }
+    }
+
+    /**
+     * Whether /interest is taking responses for this schedule's event, so the
+     * banner only points at a form that belongs to it.
+     */
+    #[Computed]
+    public function interestFormOpen(): bool
+    {
+        return $this->eventConfig !== null
+            && app(EventContextService::class)->getOpenInterestEvent()?->id === $this->eventConfig->event_id;
     }
 
     /**
@@ -173,6 +184,11 @@ class ScheduleTimeline extends Component
         unset($this->myAssignments);
 
         $this->dispatch('toast', title: 'Success', description: 'You have been signed up for the shift.', icon: 'phosphor-check-circle', css: 'alert-success');
+
+        $overlapping = $shift->overlappingAssignmentsFor(auth()->id());
+        if ($overlapping->isNotEmpty()) {
+            $this->dispatch('toast', title: 'Overlapping shifts', description: 'This overlaps another shift you signed up for: '.Shift::describeAssignments($overlapping).'.', icon: 'phosphor-warning', css: 'alert-warning');
+        }
     }
 
     /**
@@ -249,6 +265,6 @@ class ScheduleTimeline extends Component
 
     public function render(): View
     {
-        return view('livewire.schedule.schedule-timeline')->layout('layouts.app');
+        return view('livewire.schedule.schedule-timeline')->layout('layouts.app', ['title' => 'Shift Schedule']);
     }
 }

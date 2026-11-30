@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use App\Livewire\Messages\W1awBulletinForm;
@@ -246,6 +246,7 @@ describe('per-event naming', function () {
         Livewire::actingAs($this->operator)
             ->test(W1awBulletinForm::class)
             ->assertSee('W1AW Bulletin')
+            ->assertSeeHtml('<span class="sr-only">Whiskey One Alpha Whiskey Bulletin</span>')
             ->assertSee('K6KPH')
             ->assertSet('scheduleSource', 'W1AW');
     });

@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Models;
@@ -37,6 +37,28 @@ class EventBonus extends Model
             'invalidated_by_rescore' => 'boolean',
             'verified_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Points this claim is worth: its calculated points, or, for a pending
+     * claim stored before anything was calculated, what verifying it would
+     * award (quantity × base points, capped at the type's maximum).
+     */
+    public function claimedPoints(): int
+    {
+        if ((int) $this->calculated_points > 0) {
+            return (int) $this->calculated_points;
+        }
+
+        $bonusType = $this->bonusType;
+
+        if (! $bonusType) {
+            return 0;
+        }
+
+        $points = max(1, (int) ($this->quantity ?? 1)) * (int) $bonusType->base_points;
+
+        return $bonusType->max_points !== null ? min($points, (int) $bonusType->max_points) : $points;
     }
 
     public function eventConfiguration(): BelongsTo

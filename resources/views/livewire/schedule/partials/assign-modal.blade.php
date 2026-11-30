@@ -1,5 +1,5 @@
 {{--
-    SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+    SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
     SPDX-License-Identifier: GPL-3.0-or-later
 --}}
 {{-- Assignment Modal --}}
@@ -18,7 +18,7 @@
             />
         </div>
 
-        <x-slot:actions>
+        <x-slot:actions class="flex-wrap max-sm:w-full">
             <x-button label="Cancel" @click="$wire.showAssignModal = false" />
             <x-button label="Assign Volunteer" wire:click="assignUser" class="btn-primary" spinner="assignUser" />
         </x-slot:actions>

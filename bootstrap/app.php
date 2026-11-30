@@ -1,19 +1,22 @@
 <?php
 
 // SPDX-FileCopyrightText: Taylor Otwell
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later AND MIT
 
 use App\Http\Middleware\AuditLogger;
 use App\Http\Middleware\CheckSystemSetupComplete;
 use App\Http\Middleware\DevRoleOverride;
+use App\Http\Middleware\EnforceIdleTimeout;
 use App\Http\Middleware\EnforceRegistrationMode;
 use App\Http\Middleware\EnforceStationMode;
 use App\Http\Middleware\Ensure2FAEnabled;
 use App\Http\Middleware\EnsureAccountNotLocked;
 use App\Http\Middleware\EnsureEventIsScored;
 use App\Http\Middleware\EnsurePasswordChanged;
+use App\Http\Middleware\LeanHtmlResponse;
 use App\Http\Middleware\SecurityHeaders;
+use App\Support\DataDirectory;
 use App\Support\LocalNetworkPusherServer;
 use App\Support\TrustedHosts;
 use Illuminate\Auth\Middleware\EnsureEmailIsVerified;
@@ -26,9 +29,10 @@ use Symfony\Component\HttpFoundation\Exception\SuspiciousOperationException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
-return Application::configure(basePath: dirname(__DIR__))
+$app = Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         channels: __DIR__.'/../routes/channels.php',
         health: '/up',
@@ -41,8 +45,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // Trusted proxies come from config('trustedproxy.proxies'), which TrustProxies reads per request.
         $middleware->trustHosts(at: fn (): array => TrustedHosts::patterns(), subdomains: false);
         $middleware->append(SecurityHeaders::class);
+        $middleware->append(LeanHtmlResponse::class);
         $middleware->web(append: [
             EnsureAccountNotLocked::class,
+            EnforceIdleTimeout::class,
             DevRoleOverride::class,
             CheckSystemSetupComplete::class,
             EnforceRegistrationMode::class,
@@ -57,6 +63,8 @@ return Application::configure(basePath: dirname(__DIR__))
         PusherServer::class => LocalNetworkPusherServer::class,
     ])
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->shouldRenderJsonWhen(fn (Request $request): bool => $request->is('api/*') || $request->expectsJson());
+
         // A Host outside TRUSTED_HOSTS surfaces as a bare 400. Explain how to fix it,
         // without url() helpers, which would read the rejected Host again.
         $exceptions->render(function (BadRequestHttpException $e, Request $request) {
@@ -99,3 +107,8 @@ return Application::configure(basePath: dirname(__DIR__))
             return redirect('/?session_expired=1');
         });
     })->create();
+
+// The Windows server keeps .env, storage and caches in a separate data folder.
+DataDirectory::apply($app);
+
+return $app;

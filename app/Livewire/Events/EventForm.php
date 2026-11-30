@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Livewire\Events;
@@ -13,11 +13,13 @@ use App\Models\OperatingClass;
 use App\Models\Organization;
 use App\Models\Section;
 use App\Models\Setting;
+use App\Scoring\ClassPowerLimits;
 use App\Scoring\Contracts\FieldDayRuleSet;
 use App\Scoring\Contracts\RuleSet;
 use App\Scoring\Dto\PowerContext;
 use App\Scoring\PowerMultiplierTiers;
 use App\Scoring\RuleSetFactory;
+use App\Support\EventSections;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -79,6 +81,13 @@ class EventForm extends Component
     public ?int $year = null;
 
     public ?string $rules_version = null;
+
+    /**
+     * Field Day Class A, B or F only: setup began before the contest started, so
+     * the station may operate just 24 consecutive hours from its first
+     * contact (rule 3.2). Other classes always have that limit.
+     */
+    public bool $setup_started_early = false;
 
     // Section 2: Station Configuration
     public ?string $callsign = null;
@@ -235,16 +244,7 @@ class EventForm extends Component
             return;
         }
 
-        $versions = $this->availableRulesVersions();
-
-        if ($versions === []) {
-            return;
-        }
-
-        $default = (string) $this->year;
-        $fallback = end($versions);
-
-        $this->rules_version = in_array($default, $versions, true) ? $default : $fallback;
+        $this->rules_version = $this->defaultRuleSet()?->version();
     }
 
     /**
@@ -307,6 +307,7 @@ class EventForm extends Component
         $this->end_time = $this->event->end_time?->format(self::DATETIME_FORMAT);
         $this->year = $this->event->year;
         $this->rules_version = $this->event->rules_version;
+        $this->setup_started_early = (bool) $this->event->setup_started_early;
         $this->rulesVersionLocked = $this->event->start_time !== null
             && $this->event->start_time <= appNow();
 
@@ -377,6 +378,9 @@ class EventForm extends Component
 
         // Not locked for clone
         $this->isLocked = false;
+
+        // Each year's setup is its own: the clone starts with the full period.
+        $this->setup_started_early = false;
 
         // Clear dates, then autofill if Field Day
         $this->start_time = null;
@@ -460,12 +464,8 @@ class EventForm extends Component
 
         $eventType = EventType::find($this->event_type_id);
 
-        if (! $eventType || $eventType->setup_offset_hours === null) {
-            return null;
-        }
-
-        return Event::calculateSetupAllowedFrom(Carbon::parse($this->start_time), $eventType->setup_offset_hours)
-            ->format('l, F j, Y \a\t Hi\z');
+        return $eventType?->setupAllowedFrom(Carbon::parse($this->start_time))
+            ?->format('l, F j, Y \a\t Hi\z');
     }
 
     /**
@@ -488,17 +488,37 @@ class EventForm extends Component
      */
     protected function selectedRuleSet(): ?RuleSet
     {
-        $code = $this->event_type_id
-            ? EventType::query()->whereKey($this->event_type_id)->value('code')
-            : null;
+        if ($this->rules_version === null) {
+            return $this->defaultRuleSet();
+        }
 
-        $versions = $code ? app(RuleSetFactory::class)->versionsFor($code) : [];
+        $code = $this->selectedEventTypeCode();
 
-        if ($code === null || $versions === []) {
+        return $code === null ? null : app(RuleSetFactory::class)->resolve($code, $this->rules_version);
+    }
+
+    /**
+     * The ruleset an event of the selected type gets with no rules version
+     * set ("Default" on the form): the one for its year, or the newest year
+     * registered, the same as RuleSetFactory picks when scoring it. Never a
+     * synthetic version like TEST.
+     */
+    protected function defaultRuleSet(): ?RuleSet
+    {
+        $code = $this->selectedEventTypeCode();
+
+        if ($code === null || app(RuleSetFactory::class)->versionsFor($code) === []) {
             return null;
         }
 
-        return app(RuleSetFactory::class)->resolve($code, $this->rules_version ?? end($versions));
+        return app(RuleSetFactory::class)->resolve($code, (string) $this->year);
+    }
+
+    protected function selectedEventTypeCode(): ?string
+    {
+        return $this->event_type_id
+            ? EventType::query()->whereKey($this->event_type_id)->value('code')
+            : null;
     }
 
     /**
@@ -595,8 +615,21 @@ class EventForm extends Component
     public function sections()
     {
         return Section::where('is_active', true)
+            ->whereNotIn('code', $this->foldedSectionCodes())
             ->orderBy('code')
             ->get();
+    }
+
+    /**
+     * WFD-only section codes the selected event type can't use as its own.
+     *
+     * @return list<string>
+     */
+    private function foldedSectionCodes(): array
+    {
+        $typeCode = $this->event_type_id ? EventType::find($this->event_type_id)?->code : null;
+
+        return EventSections::foldedCodesForType($typeCode);
     }
 
     #[Computed]
@@ -639,6 +672,41 @@ class EventForm extends Component
         return app(RuleSetFactory::class)->scoresType(EventType::query()->whereKey($this->event_type_id)->value('code'));
     }
 
+    /**
+     * Whether the selected event type is ARRL Field Day, the only rulebook
+     * that shortens the operating period when setup starts early.
+     */
+    #[Computed]
+    public function isFieldDay(): bool
+    {
+        if (! $this->event_type_id) {
+            return false;
+        }
+
+        return EventType::query()->whereKey($this->event_type_id)->value('code') === 'FD';
+    }
+
+    /**
+     * Whether the form asks about early setup: only Field Day Class A, B and F
+     * stations can earn the full 27 hours by waiting for the start (rule 3.1).
+     */
+    #[Computed]
+    public function offersEarlySetupChoice(): bool
+    {
+        return $this->isFieldDay
+            && in_array($this->selectedOperatingClass?->code, Event::FULL_PERIOD_CLASSES, true);
+    }
+
+    /**
+     * Whether a Field Day station of the selected class is always held to 24
+     * consecutive hours, whenever it started setting up.
+     */
+    #[Computed]
+    public function hasFixedTwentyFourHourLimit(): bool
+    {
+        return $this->isFieldDay && $this->selectedOperatingClass !== null && ! $this->offersEarlySetupChoice;
+    }
+
     #[Computed]
     public function selectedOperatingClass(): ?OperatingClass
     {
@@ -655,10 +723,22 @@ class EventForm extends Component
         return $this->selectedOperatingClass?->allows_gota ?? false;
     }
 
+    /**
+     * Most power the selected operating class allows under the rulebook the
+     * form's event type and rules version resolve to, or null when the class
+     * has no limit or no class or rulebook is chosen yet.
+     */
     #[Computed]
     public function maxPowerLimit(): ?int
     {
-        return $this->selectedOperatingClass?->max_power_watts;
+        $classCode = $this->selectedOperatingClass?->code;
+        $rules = $this->selectedRuleSet();
+
+        if ($classCode === null || $rules === null) {
+            return null;
+        }
+
+        return ClassPowerLimits::for($rules, $classCode);
     }
 
     public function updating($property, $value): void
@@ -801,9 +881,8 @@ class EventForm extends Component
             'rules_version' => $validated['rules_version'] ?? $this->rules_version,
             'start_time' => $validated['start_time'],
             'end_time' => $validated['end_time'],
-            'setup_allowed_from' => $eventType?->setup_offset_hours !== null
-                ? Event::calculateSetupAllowedFrom($startTime, $eventType->setup_offset_hours)
-                : null,
+            'setup_allowed_from' => $eventType?->setupAllowedFrom($startTime),
+            'setup_started_early' => $this->offersEarlySetupChoice && $this->setup_started_early,
             'is_active' => true,
         ]);
 
@@ -900,10 +979,10 @@ class EventForm extends Component
             $eventData['start_time'] = $validated['start_time'];
 
             $eventType = EventType::find($validated['event_type_id']);
-            $eventData['setup_allowed_from'] = $eventType?->setup_offset_hours !== null
-                ? Event::calculateSetupAllowedFrom(Carbon::parse($validated['start_time']), $eventType->setup_offset_hours)
-                : null;
+            $eventData['setup_allowed_from'] = $eventType?->setupAllowedFrom(Carbon::parse($validated['start_time']));
         }
+
+        $eventData['setup_started_early'] = $this->setup_started_early && $this->offersEarlySetupChoice;
 
         $this->event->update($eventData);
 
@@ -1016,9 +1095,10 @@ class EventForm extends Component
             'event_type_id' => ['required', 'exists:event_types,id'],
             'start_time' => ['required', 'date'],
             'end_time' => ['required', 'date', 'after:start_time'],
+            'setup_started_early' => ['boolean'],
             'callsign' => ['required', 'string', 'max:20', 'regex:/^[A-Z0-9\/]+$/i'],
             'club_name' => ['nullable', 'string', 'max:255'],
-            'section_id' => [$this->contestFieldRule(), 'exists:sections,id'],
+            'section_id' => [$this->contestFieldRule(), Rule::exists('sections', 'id')->whereNotIn('code', $this->foldedSectionCodes())],
             'operating_class_id' => [$this->contestFieldRule(), 'exists:operating_classes,id'],
             'transmitter_count' => [$this->contestFieldRule(), 'integer', 'min:1', 'max:99'],
             'rules_version' => ['nullable', 'string', 'max:16', 'regex:/^[A-Za-z0-9._-]+$/'],
@@ -1238,7 +1318,7 @@ class EventForm extends Component
 
     public function render(): View
     {
-        return view('livewire.events.event-form')->layout('layouts.app');
+        return view('livewire.events.event-form')->layout('layouts.app', ['title' => 'Event']);
     }
 
     /**

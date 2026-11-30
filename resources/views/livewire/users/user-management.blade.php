@@ -1,5 +1,5 @@
 {{--
-    SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+    SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
     SPDX-License-Identifier: GPL-3.0-or-later
 --}}
 <div>
@@ -57,16 +57,16 @@
                 <table class="table table-zebra">
                     <thead>
                         <tr>
-                            <th>
+                            <th scope="col">
                                 <x-checkbox wire:model.live="selectAll" aria-label="Select all users on this page" />
                             </th>
-                            <th>Callsign</th>
-                            <th>Name</th>
-                            <th>Email</th>
-                            <th>Roles</th>
-                            <th>License</th>
-                            <th>Status</th>
-                            <th>Actions</th>
+                            <th scope="col">Callsign</th>
+                            <th scope="col">Name</th>
+                            <th scope="col">Email</th>
+                            <th scope="col">Roles</th>
+                            <th scope="col" class="hidden 2xl:table-cell">License</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -77,13 +77,13 @@
                                 </td>
                                 <td class="font-semibold">{{ $user->call_sign }}</td>
                                 <td>{{ $user->first_name }} {{ $user->last_name }}</td>
-                                <td>{{ $user->email }}</td>
+                                <td class="break-all">{{ $user->email }}</td>
                                 <td>
                                     @foreach($user->roles as $role)
                                         <span class="badge badge-primary badge-sm">{{ $role->name }}</span>
                                     @endforeach
                                 </td>
-                                <td>{{ $user->license_class ?? '-' }}</td>
+                                <td class="hidden 2xl:table-cell">{{ $user->license_class ?? '-' }}</td>
                                 <td>
                                     <div class="flex flex-col gap-1">
                                         @if($user->is_ghost)
@@ -120,29 +120,32 @@
                                     </div>
                                 </td>
                                 <td>
+                                    @can('update', $user)
                                     <x-dropdown>
-                                        <x-slot:trigger>
-                                            <x-button icon="phosphor-dots-three-vertical" aria-label="Actions for {{ $user->call_sign }}" class="btn-sm btn-ghost" />
-                                        </x-slot:trigger>
+                                        <x-slot:trigger class="btn btn-sm btn-ghost" aria-label="Actions for {{ $user->call_sign }}">
+                            <x-icon name="phosphor-dots-three-vertical" class="w-5 h-5" aria-hidden="true" />
+                        </x-slot:trigger>
 
                                         <x-menu-item title="Edit" icon="phosphor-pencil-simple" wire:click="openEditModal({{ $user->id }})" />
-                                        <x-menu-separator />
-
                                         @if($user->account_locked_at)
                                             <x-menu-item title="Unlock Account" icon="phosphor-lock-open" wire:click="unlockAccount({{ $user->id }})" />
                                         @else
                                             <x-menu-item title="Lock Account" icon="phosphor-lock" wire:click="openLockModal({{ $user->id }})" />
                                         @endif
 
-                                        <x-menu-item title="Require Password Change" icon="phosphor-key" wire:click="forcePasswordReset({{ $user->id }})" />
-                                        @if($user->is_ghost)
-                                            <x-menu-item title="Activate Account" icon="phosphor-user-check" wire:click="openActivateModal({{ $user->id }})" />
-                                        @else
-                                            <x-menu-item title="Reset Password" icon="phosphor-key" wire:click="openResetModal({{ $user->id }})" />
-                                        @endif
-                                        <x-menu-separator />
-                                        <x-menu-item title="Delete" icon="phosphor-trash" class="text-error" wire:click="openDeleteModal({{ $user->id }})" />
+                                        @can('manageAccount', $user)
+                                            <x-menu-separator />
+                                            <x-menu-item title="Require Password Change" icon="phosphor-key" wire:click="forcePasswordReset({{ $user->id }})" />
+                                            @if($user->is_ghost)
+                                                <x-menu-item title="Activate Account" icon="phosphor-user-check" wire:click="openActivateModal({{ $user->id }})" />
+                                            @else
+                                                <x-menu-item title="Reset Password" icon="phosphor-key" wire:click="openResetModal({{ $user->id }})" />
+                                            @endif
+                                            <x-menu-separator />
+                                            <x-menu-item title="Delete" icon="phosphor-trash" class="text-error" wire:click="openDeleteModal({{ $user->id }})" />
+                                        @endcan
                                     </x-dropdown>
+                                    @endcan
                                 </td>
                             </tr>
                         @empty
@@ -174,32 +177,35 @@
                                 <div class="min-w-0">
                                     <div class="font-bold text-lg">{{ $user->call_sign }}</div>
                                     <div class="text-sm text-base-content/70">{{ $user->first_name }} {{ $user->last_name }}</div>
-                                    <div class="text-sm text-base-content/50 truncate">{{ $user->email }}</div>
+                                    <div class="text-sm text-base-content/70 truncate">{{ $user->email }}</div>
                                 </div>
                             </div>
+                            @can('update', $user)
                             <x-dropdown>
-                                <x-slot:trigger>
-                                    <x-button icon="phosphor-dots-three-vertical" aria-label="Actions for {{ $user->call_sign }}" class="btn-sm btn-ghost" />
-                                </x-slot:trigger>
+                                <x-slot:trigger class="btn btn-sm btn-ghost" aria-label="Actions for {{ $user->call_sign }}">
+                            <x-icon name="phosphor-dots-three-vertical" class="w-5 h-5" aria-hidden="true" />
+                        </x-slot:trigger>
 
                                 <x-menu-item title="Edit" icon="phosphor-pencil-simple" wire:click="openEditModal({{ $user->id }})" />
-                                <x-menu-separator />
-
                                 @if($user->account_locked_at)
                                     <x-menu-item title="Unlock Account" icon="phosphor-lock-open" wire:click="unlockAccount({{ $user->id }})" />
                                 @else
                                     <x-menu-item title="Lock Account" icon="phosphor-lock" wire:click="openLockModal({{ $user->id }})" />
                                 @endif
 
-                                <x-menu-item title="Require Password Change" icon="phosphor-key" wire:click="forcePasswordReset({{ $user->id }})" />
-                                @if($user->is_ghost)
-                                    <x-menu-item title="Activate Account" icon="phosphor-user-check" wire:click="openActivateModal({{ $user->id }})" />
-                                @else
-                                    <x-menu-item title="Reset Password" icon="phosphor-key" wire:click="openResetModal({{ $user->id }})" />
-                                @endif
-                                <x-menu-separator />
-                                <x-menu-item title="Delete" icon="phosphor-trash" class="text-error" wire:click="openDeleteModal({{ $user->id }})" />
+                                @can('manageAccount', $user)
+                                    <x-menu-separator />
+                                    <x-menu-item title="Require Password Change" icon="phosphor-key" wire:click="forcePasswordReset({{ $user->id }})" />
+                                    @if($user->is_ghost)
+                                        <x-menu-item title="Activate Account" icon="phosphor-user-check" wire:click="openActivateModal({{ $user->id }})" />
+                                    @else
+                                        <x-menu-item title="Reset Password" icon="phosphor-key" wire:click="openResetModal({{ $user->id }})" />
+                                    @endif
+                                    <x-menu-separator />
+                                    <x-menu-item title="Delete" icon="phosphor-trash" class="text-error" wire:click="openDeleteModal({{ $user->id }})" />
+                                @endcan
                             </x-dropdown>
+                            @endcan
                         </div>
 
                         <div class="flex flex-wrap gap-1.5 mt-2">

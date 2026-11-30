@@ -1,7 +1,7 @@
 <?php
 
 // SPDX-FileCopyrightText: Taylor Otwell
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later AND MIT
 
 namespace App\Actions\Fortify;
@@ -24,7 +24,7 @@ class UpdateUserPassword implements UpdatesUserPasswords
     {
         Validator::make($input, [
             'current_password' => ['required', 'string', 'current_password:web'],
-            'password' => $this->passwordRules(),
+            'password' => $this->passwordRules($user),
         ], [
             'current_password.current_password' => __('The current password is incorrect.'),
         ])->validateWithBag('updatePassword');

@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace Database\Factories;
@@ -33,7 +33,7 @@ class EquipmentFactory extends Factory
             'tags' => fake()->randomElements(['portable', 'QRP', 'digital', 'SSB', 'CW', 'heavy'], fake()->numberBetween(1, 3)),
             'value_usd' => fake()->optional()->randomFloat(2, 100, 5000),
             'notes' => fake()->optional()->paragraph(),
-            'power_output_watts' => fake()->optional()->numberBetween(5, 1500),
+            'power_output_watts' => 100,
         ];
     }
 

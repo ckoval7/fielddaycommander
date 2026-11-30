@@ -1,14 +1,14 @@
 {{--
-    SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+    SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
     SPDX-License-Identifier: GPL-3.0-or-later
 --}}
-<div class="max-w-md mx-auto">
+<div class="w-full max-w-md mx-auto">
+
     @php $device = $this->device; @endphp
 
     @if($device)
         <div class="text-center mb-6">
-            <div class="text-xs uppercase tracking-wide text-base-content/60">Station Mode</div>
-            <h1 class="text-2xl font-bold mt-1">{{ $device->station?->name }}</h1>
+            <h1 class="text-2xl font-bold">{{ $device->station?->name }}</h1>
             @if($device->station?->isUnavailable())
                 <x-alert icon="phosphor-prohibit" class="alert-warning text-sm mt-4">
                     This station is marked unavailable ({{ $device->station->unavailable_reason->label() }}). You can still sign in to view the log.
@@ -68,7 +68,7 @@
             </form>
 
             <div class="text-center mt-6 pt-4 border-t border-base-300">
-                <button type="button" wire:click="openExitModal" class="link link-hover text-xs text-base-content/60">
+                <button type="button" wire:click="openExitModal" class="link link-hover text-xs text-base-content/60 pointer-coarse:min-h-11 pointer-coarse:min-w-11">
                     Station captain: exit station mode
                 </button>
             </div>
@@ -81,8 +81,10 @@
                 </div>
 
                 <x-slot:actions>
-                    <x-button label="Cancel" wire:click="cancelExit" class="w-full sm:w-auto" />
-                    <x-button label="Exit Station Mode" wire:click="exitStationMode" class="btn-error w-full sm:w-auto" icon="phosphor-power" spinner="exitStationMode" />
+                    <div class="flex flex-col sm:flex-row sm:justify-end gap-2 w-full">
+                        <x-button label="Cancel" wire:click="cancelExit" class="w-full sm:w-auto" />
+                        <x-button label="Exit Station Mode" wire:click="exitStationMode" class="btn-error w-full sm:w-auto" icon="phosphor-power" spinner="exitStationMode" />
+                    </div>
                 </x-slot:actions>
             </x-modal>
         @endif

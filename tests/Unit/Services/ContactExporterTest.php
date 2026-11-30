@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace Tests\Unit\Services;
@@ -228,6 +228,8 @@ class ContactExporterTest extends TestCase
         expect($dataRow[2])->not->toBeEmpty();
         // Mode name should be in the output
         expect($dataRow[3])->not->toBeEmpty();
+        // Logger column holds the logger's callsign
+        expect($dataRow[8])->toBe($contact->logger->call_sign)->not->toBeEmpty();
     }
 
     public function test_csv_neutralizes_spreadsheet_formulas(): void

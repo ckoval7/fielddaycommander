@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use App\Models\Checklist;
@@ -96,6 +96,7 @@ $gatedPages = [
     'admin.audit-logs' => ['admin.audit-logs', 'view-security-logs', fn () => []],
     'admin.import-adif' => ['admin.import-adif', 'import-contacts', fn () => []],
     'admin.external-loggers' => ['admin.external-loggers', 'import-contacts', fn () => []],
+    'relays.index' => ['relays.index', 'enroll-relays', fn () => []],
     'admin.developer' => ['admin.developer', 'manage-settings', fn () => []],
     'weather.manage' => ['weather.manage', 'manage-weather', fn () => []],
 ];
@@ -118,6 +119,7 @@ $gatedEndpoints = [
     'reports.ics-205a' => ['get', 'reports.ics-205a', 'view-reports', fn () => []],
     'reports.ics-211' => ['get', 'reports.ics-211', 'view-reports', fn () => []],
     'events.messages.ics-213' => ['get', 'events.messages.ics-213', 'log-contacts', fn () => ['event' => $this->event, 'message' => $this->message]],
+    'logbook.export' => ['get', 'logbook.export', 'view-reports', fn () => []],
     'album-export.store' => ['post', 'album-export.store', 'manage-images', fn () => ['eventConfiguration' => $this->eventConfiguration]],
     'album-export.download' => ['get', 'album-export.download', 'manage-images', fn () => ['eventConfiguration' => $this->eventConfiguration, 'filename' => 'album.zip']],
     'logging.contacts.store' => ['post', 'logging.contacts.store', 'log-contacts', fn () => []],

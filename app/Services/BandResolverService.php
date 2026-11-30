@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Services;
@@ -66,14 +66,64 @@ class BandResolverService
             return null;
         }
 
+        $bandName = $this->nameForFrequencyHz($frequencyHz);
+
+        return $bandName !== null ? $this->resolveByName($bandName) : null;
+    }
+
+    /**
+     * The name of the band a frequency in Hz falls in ("20m"), or null when
+     * it is in none. Needs no database.
+     */
+    public function nameForFrequencyHz(int $frequencyHz): ?string
+    {
         $frequencyMhz = $frequencyHz / 1_000_000;
 
         foreach (self::BAND_RANGES_MHZ as $bandName => [$low, $high]) {
             if ($frequencyMhz >= $low && $frequencyMhz <= $high) {
-                return $this->resolveByName($bandName);
+                return $bandName;
             }
         }
 
         return null;
+    }
+
+    /**
+     * Whether a frequency in Hz falls inside a band. Bands with no known
+     * range (Satellite) accept any frequency.
+     */
+    public function bandContainsFrequencyHz(Band $band, int $frequencyHz): bool
+    {
+        $range = self::BAND_RANGES_MHZ[strtolower($band->name)] ?? null;
+
+        if ($range === null) {
+            return true;
+        }
+
+        $frequencyMhz = $frequencyHz / 1_000_000;
+
+        return $frequencyMhz >= $range[0] && $frequencyMhz <= $range[1];
+    }
+
+    /**
+     * Frequency ranges keyed by band id, for checking a dial frequency in
+     * the browser before a contact is queued.
+     *
+     * @param  iterable<Band>  $bands
+     * @return array<int, array{name: string, low: float, high: float}>
+     */
+    public function rangesFor(iterable $bands): array
+    {
+        $ranges = [];
+
+        foreach ($bands as $band) {
+            $range = self::BAND_RANGES_MHZ[strtolower($band->name)] ?? null;
+
+            if ($range !== null) {
+                $ranges[$band->id] = ['name' => $band->name, 'low' => $range[0], 'high' => $range[1]];
+            }
+        }
+
+        return $ranges;
     }
 }

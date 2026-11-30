@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Http\Requests;
@@ -16,6 +16,18 @@ class SetupStep3Request extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    /**
+     * Uppercase the callsign so lowercase entry passes the format check.
+     */
+    protected function prepareForValidation(): void
+    {
+        $callsign = mb_strtoupper(trim((string) $this->organization_callsign));
+
+        $this->merge([
+            'organization_callsign' => $callsign !== '' ? $callsign : null,
+        ]);
     }
 
     /**
@@ -88,7 +100,7 @@ class SetupStep3Request extends FormRequest
             'contact_email.max' => 'The contact email must not exceed 255 characters.',
             'organization_name.required' => 'An organization name is required.',
             'organization_name.max' => 'The organization name must not exceed 255 characters.',
-            'organization_callsign.regex' => 'The callsign must be 3–10 characters using uppercase letters or numbers.',
+            'organization_callsign.regex' => 'Enter a callsign with 3–10 letters and numbers.',
             'organization_callsign.max' => 'The callsign must not exceed 20 characters.',
             'organization_email.email' => 'The organization email must be a valid email address.',
             'organization_email.max' => 'The organization email must not exceed 255 characters.',

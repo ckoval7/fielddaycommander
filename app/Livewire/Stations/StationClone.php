@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Livewire\Stations;
@@ -254,49 +254,25 @@ class StationClone extends Component
             ]
         );
 
-        // Show success message with detailed summary
+        $clonedWithWarnings = false;
+
         if ($result['success'] && $result['stations_cloned'] > 0) {
-            $description = sprintf(
-                "Stations Created: %d\nEquipment Assigned: %d%s",
-                $result['stations_cloned'],
-                $result['equipment_assigned'],
-                $result['equipment_skipped'] > 0 ? "\nEquipment Skipped: {$result['equipment_skipped']} (conflicts)" : ''
-            );
-
-            $this->dispatch('toast', [
-                'title' => 'Stations Cloned',
-                'description' => $description,
-                'icon' => 'phosphor-check-circle',
-                'css' => 'alert-success',
-            ]);
-
-            // Emit event to parent component
-            $this->dispatch('stations-cloned');
-
-            // Close modal
-            $this->closeModal();
+            $clonedWithWarnings = $this->announceClonedStations($result);
         }
 
-        // Show warnings
-        if (! empty($result['warnings'])) {
-            foreach ($result['warnings'] as $warning) {
-                $this->dispatch('toast', [
-                    'title' => 'Warning',
-                    'description' => $warning,
-                    'icon' => 'phosphor-warning',
-                    'css' => 'alert-warning',
-                ]);
-            }
-        }
+        // Warnings already shown in the success toast aren't repeated
+        $toasts = [
+            ['Warning', 'phosphor-warning', 'alert-warning', $clonedWithWarnings ? [] : ($result['warnings'] ?? [])],
+            ['Error', 'phosphor-x-circle', 'alert-error', $result['errors'] ?? []],
+        ];
 
-        // Show errors
-        if (! empty($result['errors'])) {
-            foreach ($result['errors'] as $error) {
+        foreach ($toasts as [$title, $icon, $css, $messages]) {
+            foreach ($messages as $message) {
                 $this->dispatch('toast', [
-                    'title' => 'Error',
-                    'description' => $error,
-                    'icon' => 'phosphor-x-circle',
-                    'css' => 'alert-error',
+                    'title' => $title,
+                    'description' => $message,
+                    'icon' => $icon,
+                    'css' => $css,
                 ]);
             }
         }
@@ -304,6 +280,42 @@ class StationClone extends Component
         if (! $result['success']) {
             $this->addError('general', 'Unable to clone stations. Please review the errors and try again.');
         }
+    }
+
+    /**
+     * Show the success toast with a summary of what was cloned, then close the
+     * modal. Toasts show one at a time, so warnings go in the same toast
+     * rather than replacing it. Returns whether the toast carried warnings.
+     *
+     * @param  array<string, mixed>  $result
+     */
+    private function announceClonedStations(array $result): bool
+    {
+        $description = sprintf(
+            "Stations Created: %d\nEquipment Assigned: %d%s",
+            $result['stations_cloned'],
+            $result['equipment_assigned'],
+            $result['equipment_skipped'] > 0 ? "\nEquipment Skipped: {$result['equipment_skipped']} (conflicts)" : ''
+        );
+
+        $withWarnings = ! empty($result['warnings']);
+
+        $this->dispatch('toast', [
+            'title' => 'Stations Cloned',
+            'description' => $withWarnings
+                ? $description."\n".implode("\n", $result['warnings'])
+                : $description,
+            'icon' => $withWarnings ? 'phosphor-warning' : 'phosphor-check-circle',
+            'css' => $withWarnings ? 'alert-warning' : 'alert-success',
+            'timeout' => $withWarnings ? 8000 : 3000,
+        ]);
+
+        // Emit event to parent component
+        $this->dispatch('stations-cloned');
+
+        $this->closeModal();
+
+        return $withWarnings;
     }
 
     /**
@@ -404,7 +416,7 @@ class StationClone extends Component
         return view('livewire.stations.station-clone', [
             'sourceEvents' => $this->sourceEvents,
             'targetEvents' => $this->targetEvents,
-        ])->layout('layouts.app');
+        ])->layout('layouts.app', ['title' => 'Clone Stations']);
     }
 
     /**

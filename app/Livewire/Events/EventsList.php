@@ -1,12 +1,13 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Livewire\Events;
 
 use App\Models\AuditLog;
 use App\Models\Event;
+use App\Services\ParticipantCountService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -104,8 +105,13 @@ class EventsList extends Component
 
     public function render(): View
     {
+        $events = $this->events;
+
         return view('livewire.events.events-list', [
-            'events' => $this->events,
-        ])->layout('layouts.app');
+            'events' => $events,
+            'participantCounts' => app(ParticipantCountService::class)->forConfigurations(
+                $events->getCollection()->pluck('eventConfiguration.id')
+            ),
+        ])->layout('layouts.app', ['title' => 'Events']);
     }
 }

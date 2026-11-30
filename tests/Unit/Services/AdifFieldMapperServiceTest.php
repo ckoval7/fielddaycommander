@@ -1,12 +1,13 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use App\Models\AdifImport;
 use App\Models\AdifImportRecord;
 use App\Models\Band;
 use App\Models\EventConfiguration;
+use App\Models\EventType;
 use App\Models\Mode;
 use App\Models\Section;
 use App\Models\Station;
@@ -357,4 +358,144 @@ test('auto-creates stub user for unknown operator callsign', function () {
     $stubUser = User::where('call_sign', 'N0ACCT')->first();
     expect($stubUser)->not->toBeNull()
         ->and($stubUser->user_role)->toBe('locked');
+});
+
+test('maps YT and MX to TER and DX for a Field Day import', function (string $logged, string $counted) {
+    $countedSection = Section::firstOrCreate(['code' => $counted], ['name' => $counted, 'region' => 'VE', 'is_active' => true]);
+    Section::firstOrCreate(['code' => $logged], ['name' => $logged, 'region' => 'VE', 'is_active' => true]);
+    $import = AdifImport::factory()->create();
+    $record = AdifImportRecord::factory()->create([
+        'adif_import_id' => $import->id,
+        'section_code' => $logged,
+    ]);
+
+    $report = $this->mapper->autoMap($import);
+
+    expect($record->refresh()->section_id)->toBe($countedSection->id)
+        ->and($report['unmapped_sections'])->toBeEmpty();
+})->with([
+    'Yukon' => ['YT', 'TER'],
+    'Mexico' => ['MX', 'DX'],
+]);
+
+test('keeps YT and MX as logged for a Winter Field Day import', function (string $logged, string $counted) {
+    Section::firstOrCreate(['code' => $counted], ['name' => $counted, 'region' => 'VE', 'is_active' => true]);
+    $section = Section::firstOrCreate(['code' => $logged], ['name' => $logged, 'region' => 'VE', 'is_active' => true]);
+    $wfd = EventType::firstOrCreate(['code' => 'WFD'], ['name' => 'Winter Field Day', 'description' => 'Winter Field Day']);
+    $import = AdifImport::factory()->create();
+    $import->eventConfiguration->event->update(['event_type_id' => $wfd->id]);
+    $record = AdifImportRecord::factory()->create([
+        'adif_import_id' => $import->id,
+        'section_code' => $logged,
+    ]);
+
+    $this->mapper->autoMap($import->fresh());
+
+    expect($record->refresh()->section_id)->toBe($section->id);
+})->with([
+    'Yukon' => ['YT', 'TER'],
+    'Mexico' => ['MX', 'DX'],
+]);
+
+test('stores a YT or MX picked by hand as TER or DX for a Field Day import', function (string $picked, string $counted) {
+    $countedSection = Section::firstOrCreate(['code' => $counted], ['name' => $counted, 'region' => 'VE', 'is_active' => true]);
+    $pickedSection = Section::firstOrCreate(['code' => $picked], ['name' => $picked, 'region' => 'VE', 'is_active' => true]);
+    $import = AdifImport::factory()->create();
+    $record = AdifImportRecord::factory()->create([
+        'adif_import_id' => $import->id,
+        'section_code' => 'YUK',
+        'section_id' => null,
+    ]);
+
+    $this->mapper->applyFieldMapping($import, ['sections' => ['YUK' => $pickedSection->id]]);
+
+    expect($record->refresh()->section_id)->toBe($countedSection->id);
+})->with([
+    'Yukon' => ['YT', 'TER'],
+    'Mexico' => ['MX', 'DX'],
+]);
+
+test('keeps a YT or MX picked by hand for a Winter Field Day import', function (string $picked, string $counted) {
+    Section::firstOrCreate(['code' => $counted], ['name' => $counted, 'region' => 'VE', 'is_active' => true]);
+    $pickedSection = Section::firstOrCreate(['code' => $picked], ['name' => $picked, 'region' => 'VE', 'is_active' => true]);
+    $wfd = EventType::firstOrCreate(['code' => 'WFD'], ['name' => 'Winter Field Day', 'description' => 'Winter Field Day']);
+    $import = AdifImport::factory()->create();
+    $import->eventConfiguration->event->update(['event_type_id' => $wfd->id]);
+    $record = AdifImportRecord::factory()->create([
+        'adif_import_id' => $import->id,
+        'section_code' => 'YUK',
+        'section_id' => null,
+    ]);
+
+    $this->mapper->applyFieldMapping($import->fresh(), ['sections' => ['YUK' => $pickedSection->id]]);
+
+    expect($record->refresh()->section_id)->toBe($pickedSection->id);
+})->with([
+    'Yukon' => ['YT', 'TER'],
+    'Mexico' => ['MX', 'DX'],
+]);
+
+test('a section picked to resolve a conflict replaces the auto-mapped section', function () {
+    $import = AdifImport::factory()->create();
+    $ct = AdifImportRecord::factory()->create([
+        'adif_import_id' => $import->id,
+        'callsign' => 'W1AW',
+        'section_code' => 'CT',
+    ]);
+    $nnj = AdifImportRecord::factory()->create([
+        'adif_import_id' => $import->id,
+        'callsign' => 'W1AW',
+        'section_code' => 'NNJ',
+    ]);
+    $this->mapper->autoMap($import);
+
+    $this->mapper->applyResolutions($import, ['W1AW' => ['section_code' => 'NNJ']]);
+
+    expect($ct->refresh()->section_id)->toBe($this->sectionNnj->id)
+        ->and($ct->section_code)->toBe('NNJ')
+        ->and($nnj->refresh()->section_id)->toBe($this->sectionNnj->id);
+});
+
+test('a YT or MX picked to resolve a conflict stores as TER or DX for a Field Day import', function (string $picked, string $counted) {
+    $countedSection = Section::firstOrCreate(['code' => $counted], ['name' => $counted, 'region' => 'VE', 'is_active' => true]);
+    Section::firstOrCreate(['code' => $picked], ['name' => $picked, 'region' => 'VE', 'is_active' => true]);
+    $import = AdifImport::factory()->create();
+    $record = AdifImportRecord::factory()->create([
+        'adif_import_id' => $import->id,
+        'callsign' => 'VE8AA',
+        'section_code' => 'CT',
+    ]);
+    AdifImportRecord::factory()->create([
+        'adif_import_id' => $import->id,
+        'callsign' => 'VE8AA',
+        'section_code' => $picked,
+    ]);
+    $this->mapper->autoMap($import);
+
+    $this->mapper->applyResolutions($import, ['VE8AA' => ['section_code' => $picked]]);
+
+    expect($record->refresh()->section_id)->toBe($countedSection->id);
+})->with([
+    'Yukon' => ['YT', 'TER'],
+    'Mexico' => ['MX', 'DX'],
+]);
+
+test('a picked section that was mapped by hand uses that mapping', function () {
+    $import = AdifImport::factory()->create();
+    $record = AdifImportRecord::factory()->create([
+        'adif_import_id' => $import->id,
+        'callsign' => 'W1AW',
+        'section_code' => 'CT',
+    ]);
+    AdifImportRecord::factory()->create([
+        'adif_import_id' => $import->id,
+        'callsign' => 'W1AW',
+        'section_code' => 'NJN',
+    ]);
+    $this->mapper->autoMap($import);
+    $this->mapper->applyFieldMapping($import, ['sections' => ['NJN' => $this->sectionNnj->id]]);
+
+    $this->mapper->applyResolutions($import, ['W1AW' => ['section_code' => 'NJN']]);
+
+    expect($record->refresh()->section_id)->toBe($this->sectionNnj->id);
 });

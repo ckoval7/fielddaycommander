@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Livewire\Schedule;
@@ -252,6 +252,6 @@ class MyShifts extends Component
 
     public function render(): View
     {
-        return view('livewire.schedule.my-shifts')->layout('layouts.app');
+        return view('livewire.schedule.my-shifts')->layout('layouts.app', ['title' => 'My Shifts']);
     }
 }

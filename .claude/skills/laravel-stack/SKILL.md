@@ -38,7 +38,7 @@ Don't add, remove or upgrade dependencies without asking. Write code for the ins
   ```php
   <?php
 
-  // SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+  // SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
   // SPDX-License-Identifier: GPL-3.0-or-later
   ```
 
@@ -70,6 +70,7 @@ The app runs under Octane, so the application boots once and is reused across re
 - Components are class-based: `app/Livewire/<Area>/Name.php` with its view at `resources/views/livewire/<area>/name.blade.php`. Shared component logic lives in traits under `app/Livewire/Concerns` or an area's `Concerns` folder.
 - Keep state server-side. Validate and authorize inside actions as you would in a controller, since any public method can be called from the browser.
 - Use Mary UI components (`<x-button>`, `<x-card>`, `<x-input>`, `<x-modal>`, no prefix) and Phosphor icons (`icon="phosphor-trash"`) before writing custom markup. Check `resources/views/components` for an existing app component first.
+- `<x-alert>` with a `title` drops its body text without an error: it renders only `title` and `description`, and `description` is `text-xs`, too small for phones. For a title plus a body, leave `title` off and start the body with `<strong class="block">Title</strong>`. Named slots like `<x-slot:actions>` still render. `tests/Unit/MaryAlertUsageTest.php` fails if a view gives an alert both a `title` and body text.
 - Alpine for client-only behavior; no other JS frameworks.
 - Live updates go through Reverb and Echo. Broadcast event names live in `App\Support\BroadcastChannels`.
 - Every screen is used on phones: activate the `mobile-ui` skill for any view change.
@@ -80,7 +81,7 @@ The app runs under Octane, so the application boots once and is reused across re
 - Every change gets a new or updated test. Most are feature tests: `php artisan make:test --pest NameTest` (`--unit` for unit tests; don't include the suite directory in the name).
 - Use model factories and their states; use `fake()` (not `$this->faker`).
 - Tests run on in-memory SQLite (`phpunit.xml`), so avoid MySQL-only SQL in code paths that tests touch, or guard it.
-- Run only the affected file, directory or `--filter`, never the full suite. Don't delete tests without asking.
+- While working, run the affected file, directory or `--filter`. Before merging a branch into `dev`, run the full suite in parallel (about two minutes); the command is in the `branch-workflow` skill. Don't delete tests without asking.
 - Don't write throwaway verification scripts or tinker sessions when a test can prove it.
 
 Commands, and the container to run them in, are in the `branch-workflow` skill (host PHP is too old). In short: `php artisan test --compact <path>`, then `vendor/bin/pint --dirty --format agent` after changing PHP. Don't run Pint with `--test`; just run it to fix.

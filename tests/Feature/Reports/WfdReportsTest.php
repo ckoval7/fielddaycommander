@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use App\Livewire\Reports\ReportsIndex;
@@ -98,7 +98,7 @@ beforeEach(function () {
 });
 
 describe('ADIF export', function () {
-    test('maps bands and modes and measures field lengths in bytes', function () {
+    test('maps bands and modes and writes the header and records', function () {
         $config = makeReportEvent('WFD', '2027');
         logReportContact($config, 'Phone', '20m', ['callsign' => 'W0MET', 'submode' => 'USB', 'qso_time' => '2027-01-23 20:21:20']);
         logReportContact($config, 'Digital', '2200m', ['callsign' => 'W4OPS', 'submode' => 'PSK31', 'qso_time' => '2027-01-23 21:00:00']);
@@ -118,6 +118,64 @@ describe('ADIF export', function () {
         expect(substr_count($adif, '<EOR>'))->toBe(3)
             ->and(strpos($adif, 'W0MET'))->toBeLessThan(strpos($adif, 'W4OPS'))
             ->and(strpos($adif, 'W4OPS'))->toBeLessThan(strpos($adif, 'W4NRR'));
+    });
+
+    test('exports the advanced fields logged with a contact', function () {
+        $config = makeReportEvent('WFD', '2027');
+        logReportContact($config, 'CW', '20m', [
+            'callsign' => 'W0MET',
+            'frequency_hz' => 14_032_400,
+            'rst_sent' => '599',
+            'rst_received' => '579',
+            'grid_square' => 'FN31pr',
+            'contact_name' => 'Bob',
+            'notes' => "Worked on\na dipole",
+        ]);
+        logReportContact($config, 'CW', '40m', ['callsign' => 'W4NRR']);
+
+        $adif = app(AdifExporter::class)->export($config);
+
+        expect($adif)
+            ->toContain('<BAND:3>20M <FREQ:7>14.0324 ')
+            ->toContain('<RST_SENT:3>599 <RST_RCVD:3>579 <GRIDSQUARE:6>FN31pr <NAME:3>Bob <COMMENT:18>Worked on a dipole');
+
+        $plain = substr($adif, strpos($adif, 'W4NRR'));
+        expect($plain)->not->toContain('<FREQ')->not->toContain('<RST_SENT');
+    });
+
+    test('counts field lengths in characters for multibyte text', function () {
+        $config = makeReportEvent('WFD', '2027');
+        logReportContact($config, 'Phone', '20m', ['callsign' => 'W0MET', 'contact_name' => 'José 🎙 Ωμέγα', 'notes' => 'Café ☕']);
+
+        $adif = app(AdifExporter::class)->export($config);
+
+        expect($adif)->toContain('<NAME:12>José 🎙 Ωμέγα ')
+            ->toContain('<COMMENT:6>Café ☕ ');
+
+        $parsed = app(AdifParserService::class)->parse($adif);
+
+        expect($parsed['records'][0])->toMatchArray(['NAME' => 'José 🎙 Ωμέγα', 'COMMENT' => 'Café ☕']);
+    });
+
+    test('defuses tags typed into free text so they cannot add a contact', function () {
+        $config = makeReportEvent('WFD', '2027');
+        logReportContact($config, 'Phone', '20m', [
+            'callsign' => 'W0MET',
+            'contact_name' => '<eor>Bob',
+            'notes' => 'ok <EOR><CALL:4>HACK<BAND:3>20M<EOR> 5 < 6 > 4',
+        ]);
+
+        $adif = app(AdifExporter::class)->export($config);
+
+        expect(substr_count(strtoupper($adif), '<EOR>'))->toBe(1)
+            ->and($adif)->not->toContain('<CALL:4>')
+            ->toContain('<NAME:8>[eor]Bob ')
+            ->toContain('<COMMENT:46>ok [EOR][CALL:4]HACK[BAND:3]20M[EOR] 5 [ 6 ] 4 ');
+
+        $parsed = app(AdifParserService::class)->parse($adif);
+
+        expect($parsed['records'])->toHaveCount(1)
+            ->and($parsed['records'][0]['CALL'])->toBe('W0MET');
     });
 
     test('maps sub-modes to ADIF mode and submode', function (?string $submode, string $category, ?string $mode, ?string $adifSubmode) {
@@ -288,6 +346,27 @@ describe('WFD event summary', function () {
         $response->assertSuccessful()->assertHeader('Content-Type', 'application/pdf');
         expect($response->headers->get('Content-Disposition'))->toStartWith('inline')->toContain('k4sco_p-')->toContain('event-summary.pdf');
     })->with(['2027', '2026']);
+
+    test('titles the summary with the event name and files it under the event year', function () {
+        $config = makeReportEvent('WFD', '2027');
+        $config->event->update([
+            'name' => 'Anytown ARC Winter Field Day 2027',
+            'year' => 2027,
+            'start_time' => '2026-11-27 16:00:00',
+            'end_time' => '2026-11-28 22:00:00',
+        ]);
+
+        $data = app(WfdEventSummaryService::class)->getData($config->fresh());
+
+        expect($data['event_name'])->toBe('Anytown ARC Winter Field Day 2027')
+            ->and($data['event_year'])->toBe(2027);
+
+        $html = view('reports.wfd-event-summary-pdf', $data)->render();
+        expect($html)->toContain('Anytown ARC Winter Field Day 2027 — Event Summary')->not->toContain('2026 —');
+
+        $response = $this->actingAs($this->user)->get(route('reports.wfd-event-summary'));
+        expect($response->headers->get('Content-Disposition'))->toContain('-2027-event-summary.pdf');
+    });
 
     test('includes the saved bulletin copy under its WFD name', function () {
         $config = makeReportEvent('WFD', '2027');

@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Models;
@@ -66,6 +66,52 @@ class Band extends Model
                     ->whereNotNull('band_id')
                     ->select('band_id'));
         });
+    }
+
+    /**
+     * Lowest frequency, in MHz, a free VHF station may operate on (6m and up).
+     */
+    public const VHF_STATION_MIN_MHZ = 50.0;
+
+    /**
+     * Whether a station may log on this band. A free VHF station operates
+     * exclusively above 50 MHz, so it can't use LF or HF bands. Satellite
+     * (no single frequency) stays allowed: its links are VHF and up.
+     */
+    public function isAllowedAtStation(Station $station): bool
+    {
+        if (! $station->is_vhf_only) {
+            return true;
+        }
+
+        return $this->frequency_mhz === null || (float) $this->frequency_mhz >= self::VHF_STATION_MIN_MHZ;
+    }
+
+    /**
+     * Why the station can't log on this band, or null when it can. Only the
+     * free VHF station is limited: it operates exclusively above 50 MHz.
+     */
+    public function restrictionMessageAt(Station $station): ?string
+    {
+        if ($this->isAllowedAtStation($station)) {
+            return null;
+        }
+
+        return "{$station->name} is marked VHF/UHF Only, so it can't log on {$this->name}. Choose 6m or a higher band.";
+    }
+
+    /**
+     * Keep only the bands the station may log on (see isAllowedAtStation()).
+     */
+    public function scopeAllowedAtStation(Builder $query, ?Station $station): Builder
+    {
+        if (! $station?->is_vhf_only) {
+            return $query;
+        }
+
+        return $query->where(fn (Builder $inner): Builder => $inner
+            ->whereNull('frequency_mhz')
+            ->orWhere('frequency_mhz', '>=', self::VHF_STATION_MIN_MHZ));
     }
 
     public function scopeAllowedForFieldDay(Builder $query): Builder

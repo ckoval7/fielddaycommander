@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Http\Middleware;
@@ -16,6 +16,8 @@ use Symfony\Component\HttpFoundation\Response;
 class EnsureAccountNotLocked
 {
     public const string LOCKED_MESSAGE = FortifyServiceProvider::LOCKED_ACCOUNT_MESSAGE;
+
+    public const string IDLE_MESSAGE = 'You were signed out after a period of inactivity. Sign in again to continue.';
 
     /**
      * Query parameter the login page reads to explain why the session ended.
@@ -66,6 +68,7 @@ class EnsureAccountNotLocked
         return match ($reason) {
             'locked' => FortifyServiceProvider::LOCKED_ACCOUNT_MESSAGE,
             'pending' => FortifyServiceProvider::PENDING_APPROVAL_MESSAGE,
+            EnforceIdleTimeout::IDLE_REASON => self::IDLE_MESSAGE,
             default => null,
         };
     }

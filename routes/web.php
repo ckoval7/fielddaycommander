@@ -1,10 +1,11 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use App\Http\Controllers\AlbumExportController;
 use App\Http\Controllers\Auth\InvitationController;
+use App\Http\Controllers\Auth\SignInLinkController;
 use App\Http\Controllers\ContactSyncController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Equipment\EquipmentReportController;
@@ -34,6 +35,7 @@ use App\Livewire\Gallery\GalleryIndex;
 use App\Livewire\Gallery\GalleryShow;
 use App\Livewire\Gallery\GalleryUpload;
 use App\Livewire\Guestbook\GuestbookManager;
+use App\Livewire\Interest\InterestForm;
 use App\Livewire\Logging\LoggingInterface;
 use App\Livewire\Logging\StationSelect;
 use App\Livewire\Logging\TranscribeInterface;
@@ -43,6 +45,7 @@ use App\Livewire\Messages\MessageTrafficIndex;
 use App\Livewire\Messages\W1awBulletinForm;
 use App\Livewire\NetLog\NetLog;
 use App\Livewire\Profile\UserProfile;
+use App\Livewire\Relays\RelayEnrollment;
 use App\Livewire\Reports\ReportsIndex;
 use App\Livewire\Schedule\ManageSchedule;
 use App\Livewire\Schedule\MyShifts;
@@ -72,6 +75,12 @@ Route::prefix('setup')->group(function () {
 // User Invitation Routes
 Route::get('/register/invite/{token}', [InvitationController::class, 'show'])->name('invitation.show');
 Route::post('/register/invite/{token}', [InvitationController::class, 'accept'])->name('invitation.accept');
+
+// One-time sign-in links from `php artisan user:sign-in-link` (or a service
+// holding SIGN_IN_LINK_KEY). See App\Support\SignInLinks.
+Route::get('/sign-in/link', SignInLinkController::class)
+    ->middleware('throttle:10,1')
+    ->name('sign-in-link');
 
 // Station Mode (walk-up logging on an enrolled browser)
 Route::get('/station-mode', StationModeLanding::class)->name('station-mode.landing');
@@ -110,7 +119,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
 // Contact Logging (contest events only; unscored events log traffic in the net log)
 Route::middleware(['auth', 'verified', 'can:log-contacts', 'scored-event'])->group(function () {
     Route::get('/logging', StationSelect::class)->name('logging.station-select');
-    Route::get('/logging/session/{operatingSession}', LoggingInterface::class)->name('logging.session');
+    // A session that ended with no contacts is deleted, so Back to its page goes to Station Select.
+    Route::get('/logging/session/{operatingSession}', LoggingInterface::class)
+        ->name('logging.session')
+        ->missing(fn () => redirect()->route('logging.station-select'));
     Route::get('/logging/transcribe', TranscribeSelect::class)->name('logging.transcribe.select');
     Route::get('/logging/transcribe/{station}', TranscribeInterface::class)->name('logging.transcribe.session');
 });
@@ -121,10 +133,9 @@ Route::middleware(['auth', 'verified', 'can:log-contacts', 'scored-event'])->gro
 });
 
 // Logbook Browser (public)
-Route::middleware('scored-event')->group(function () {
-    Route::get('/logbook', [LogbookController::class, 'index'])->name('logbook.index');
-    Route::get('/logbook/export', [LogbookController::class, 'export'])->name('logbook.export');
-});
+Route::get('/logbook', [LogbookController::class, 'index'])
+    ->middleware('scored-event')
+    ->name('logbook.index');
 
 // Section Map (public)
 Route::get('/section-map', function () {
@@ -146,6 +157,9 @@ Route::get('/guestbook', function () {
 Route::get('/guestbook/kiosk', function () {
     return view('guestbook.kiosk');
 })->name('guestbook.kiosk');
+
+// Public volunteer interest form, for before shift sign-ups open
+Route::get('/interest', InterestForm::class)->name('interest.form');
 
 // Gallery
 Route::get('/gallery', GalleryIndex::class)->name('gallery.index');
@@ -302,8 +316,9 @@ Route::middleware(['auth', 'verified', 'can:view-reports'])->group(function () {
     Route::get('/reports/ics-309', [IcsFormController::class, 'ics309'])->name('reports.ics-309');
 
     Route::middleware('scored-event')->group(function () {
-        Route::get('/reports/adif', [ReportController::class, 'adif'])->name('reports.adif');
         Route::get('/reports/cabrillo', [ReportController::class, 'cabrillo'])->name('reports.cabrillo');
+        Route::get('/reports/adif', [ReportController::class, 'adif'])->name('reports.adif');
+        Route::get('/logbook/export', [LogbookController::class, 'export'])->name('logbook.export');
         Route::get('/reports/wfd-event-summary', [ReportController::class, 'wfdEventSummary'])->name('reports.wfd-event-summary');
         Route::get('/reports/submission-sheet', [ReportController::class, 'submissionSheet'])->name('reports.submission-sheet');
     });
@@ -317,6 +332,10 @@ Route::middleware(['auth', 'verified', 'can:view-security-logs'])->prefix('admin
 Route::middleware(['auth', 'verified', 'can:import-contacts', 'scored-event'])->prefix('admin')->group(function () {
     Route::get('/import/adif', AdifImport::class)->name('admin.import-adif');
     Route::get('/external-loggers', ExternalLoggerManagement::class)->name('admin.external-loggers');
+});
+
+Route::middleware(['auth', 'verified', 'can:enroll-relays'])->group(function () {
+    Route::get('/relays', RelayEnrollment::class)->name('relays.index');
 });
 
 // Developer Tools (only available when DEVELOPER_MODE=true in .env)

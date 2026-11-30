@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Services;
@@ -48,7 +48,8 @@ class WfdEventSummaryService
             'location_name' => $config->section?->name,
             'entry_class' => $config->transmitter_count.$config->operatingClass?->code,
             'club_name' => $config->club_name,
-            'event_year' => $config->event->start_time->year,
+            'event_name' => $config->event->name,
+            'event_year' => $config->event->year,
             'objectives' => $this->objectives($config, $rules->eventTypeCode(), $rules->version(), $rules),
             'objective_multiplier' => $score->value('objective_multiplier'),
             'phone_contacts' => $phone['count'],

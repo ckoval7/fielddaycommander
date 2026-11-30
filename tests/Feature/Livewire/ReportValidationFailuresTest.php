@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use App\Livewire\Hooks\ReportValidationFailures;
@@ -84,4 +84,18 @@ test('the floating summary panel renders as a dismissable top-layer popover', fu
         ->assertSee('x-data="formErrorSummaryPanel"', false)
         ->assertSee('popover="manual"', false)
         ->assertSee('aria-label="Hide error summary"', false);
+});
+
+test('open modals end above the floating summary so it never covers their buttons', function () {
+    $css = file_get_contents(resource_path('css/app.css'));
+    $script = file_get_contents(resource_path('js/components/form-error-summary.js'));
+
+    // The panel publishes the space it takes at the bottom of the screen while it is open...
+    expect($script)
+        ->toContain("root.style.setProperty('--form-error-summary-reserve'")
+        ->toContain("root.dataset.formErrorSummary = 'open'")
+        ->toContain("root.style.removeProperty('--form-error-summary-reserve')");
+
+    // ...and an open modal box shrinks and lifts out of that space.
+    expect($css)->toMatch('/:root\[data-form-error-summary="open"\] \.modal-box \{[^}]*max-height: calc\(100dvh - 2rem - var\(--form-error-summary-reserve, 0px\)\);[^}]*margin-bottom: var\(--form-error-summary-reserve, 0px\);/s');
 });

@@ -1,13 +1,16 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Http\Requests;
 
+use App\Models\Band;
 use App\Models\OperatingClass;
 use App\Models\OperatingSession;
+use App\Services\BandResolverService;
 use App\Services\ExchangeParserService;
+use App\Support\AdvancedContactFields;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -22,6 +25,7 @@ class StoreContactSyncRequest extends FormRequest
     {
         $this->merge([
             'callsign' => strtoupper(trim($this->callsign ?? '')),
+            ...AdvancedContactFields::normalize($this->all()),
         ]);
     }
 
@@ -46,6 +50,7 @@ class StoreContactSyncRequest extends FormRequest
             'gota_operator_last_name' => ['nullable', 'string', 'max:50'],
             'gota_operator_callsign' => ['nullable', 'string', 'max:20', 'regex:/^[A-Z0-9\/]*$/'],
             'gota_operator_user_id' => ['nullable', 'integer', 'exists:users,id'],
+            ...AdvancedContactFields::rules(),
         ];
     }
 
@@ -83,7 +88,8 @@ class StoreContactSyncRequest extends FormRequest
      * field and message, or null when it fits.
      *
      * GOTA contacts are credited to the GOTA operator, so one must be named,
-     * and a session operates on one band and mode, so contacts must match it.
+     * and a session operates on one band and mode, so contacts (and any dial
+     * frequency) must match it. The free VHF station can't log below 50 MHz.
      *
      * @return array{0: string, 1: string}|null
      */
@@ -98,12 +104,31 @@ class StoreContactSyncRequest extends FormRequest
                 'band_id',
                 'The band does not match this operating session.',
             ],
+            $session !== null && ($bandRestriction = $this->bandRestriction($session)) !== null => [
+                'band_id',
+                $bandRestriction,
+            ],
             $session?->mode_id !== null && (int) $this->mode_id !== (int) $session->mode_id => [
                 'mode_id',
                 'The mode does not match this operating session.',
             ],
+            $this->frequency_hz !== null && $session?->band !== null
+                && ! app(BandResolverService::class)->bandContainsFrequencyHz($session->band, (int) $this->frequency_hz) => [
+                    'frequency_hz',
+                    AdvancedContactFields::formatMhz((int) $this->frequency_hz)." MHz is not on {$session->band->name}.",
+                ],
             default => null,
         };
+    }
+
+    /**
+     * Why the session's station can't log on this contact's band, or null.
+     */
+    private function bandRestriction(OperatingSession $session): ?string
+    {
+        $band = Band::find($this->band_id);
+
+        return $band === null ? null : $band->restrictionMessageAt($session->station);
     }
 
     /**
@@ -149,10 +174,12 @@ class StoreContactSyncRequest extends FormRequest
     {
         return [
             'uuid.required' => 'A client UUID is required for idempotent sync',
+            'operating_session_id.exists' => 'This operating session has ended.',
             'callsign.required' => 'A callsign is required',
             'callsign.regex' => 'The callsign must contain only letters, numbers, and forward slashes',
             'exchange_class.required' => 'The exchange class is required',
             'exchange_class.regex' => 'The exchange class must be a number followed by a valid class letter (e.g. 3A, 2M)',
+            ...AdvancedContactFields::messages(),
         ];
     }
 
@@ -175,6 +202,7 @@ class StoreContactSyncRequest extends FormRequest
             'gota_operator_last_name' => 'GOTA operator last name',
             'gota_operator_callsign' => 'GOTA operator callsign',
             'gota_operator_user_id' => 'GOTA operator',
+            ...AdvancedContactFields::attributes(),
         ];
     }
 }

@@ -1,11 +1,11 @@
 {{--
-    SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+    SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
     SPDX-License-Identifier: GPL-3.0-or-later
 --}}
 <div>
     @if($this->isVisible())
         <div class="relative">
-            @foreach($alerts as $alert)
+            @foreach($this->visibleAlerts() as $alert)
                 @php
                     $isManual = ($alert['event'] ?? '') === 'Local Alert';
                     $isRed = $isManual || ($alert['severity_level'] ?? '') === 'red';

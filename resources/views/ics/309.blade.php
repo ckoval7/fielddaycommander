@@ -1,5 +1,5 @@
 {{--
-    SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+    SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
     SPDX-License-Identifier: GPL-3.0-or-later
 --}}
 @php
@@ -76,10 +76,10 @@
             <table>
                 <thead>
                     <tr>
-                        <th>Time</th>
-                        <th>From (Call Sign / ID)</th>
-                        <th>To (Call Sign / ID)</th>
-                        <th>Message</th>
+                        <th scope="col">Time</th>
+                        <th scope="col">From (Call Sign / ID)</th>
+                        <th scope="col">To (Call Sign / ID)</th>
+                        <th scope="col">Message</th>
                     </tr>
                 </thead>
                 <tbody>

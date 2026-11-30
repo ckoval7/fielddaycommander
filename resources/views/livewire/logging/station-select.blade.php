@@ -1,21 +1,31 @@
 {{--
-    SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+    SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
     SPDX-License-Identifier: GPL-3.0-or-later
 --}}
 @php $terms = $this->activeEvent?->nomenclature() ?? new \App\Scoring\Dto\Nomenclature; @endphp
 <div>
-    <x-header title="Select {{ $terms->stationSingular }}" subtitle="Choose a {{ strtolower($terms->stationSingular) }} to begin logging" separator />
+    <x-header use-h1 title="Select {{ $terms->stationSingular }}" subtitle="Choose a {{ strtolower($terms->stationSingular) }} to begin logging" separator />
 
-    @if(! $this->activeEvent)
+    @if($this->operatingPeriodEnded)
+        <x-card>
+            <div class="text-center py-8">
+                <x-icon name="phosphor-clock-countdown" class="w-12 h-12 mx-auto text-base-content/30" />
+                <h3 class="mt-4 text-lg font-semibold">Operating Period Over</h3>
+                <p class="mt-2 text-base-content/70">This event's 24-hour operating period has ended. Use Transcribe Paper Log to enter contacts from paper logs.</p>
+            </div>
+        </x-card>
+    @elseif(! $this->activeEvent)
         <x-card>
             <div class="text-center py-8">
                 <x-icon name="phosphor-cell-signal-slash" class="w-12 h-12 mx-auto text-base-content/30" />
-                <h3 class="mt-4 text-lg font-semibold">No Active Event</h3>
+                <h2 class="mt-4 text-lg font-semibold">No Active Event</h2>
                 <p class="mt-2 text-base-content/70">No event is running. Station setup opens 15 minutes before the next event starts.</p>
             </div>
         </x-card>
     @else
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+        {{-- Columns follow the space beside the sidebar, not the screen width. --}}
+        <div class="@container">
+        <div class="grid grid-cols-1 sm:grid-cols-2 @3xl:grid-cols-3 gap-4 sm:gap-6">
             @forelse($this->stations as $station)
                 @php
                     $status = $station->computed_status;
@@ -32,7 +42,7 @@
                 <x-card class="border {{ $borderClass }}">
                     <div class="flex items-start justify-between">
                         <div class="min-w-0">
-                            <h3 class="font-bold text-base sm:text-lg truncate">{{ $station->name }}</h3>
+                            <h2 class="font-bold text-base sm:text-lg truncate">{{ $station->name }}</h2>
                             @if($station->is_gota)
                                 <x-badge value="GOTA" class="badge-xs badge-info mt-1" />
                             @endif
@@ -76,6 +86,7 @@
                         @if($status === 'available')
                             <x-button
                                 label="Select Station"
+                                aria-label="Select Station {{ $station->name }}"
                                 wire:click="selectStation({{ $station->id }})"
                                 class="btn-success btn-sm w-full"
                                 icon="phosphor-play"
@@ -84,6 +95,7 @@
                         @elseif($status === 'idle')
                             <x-button
                                 label="Take Over"
+                                aria-label="Take Over {{ $station->name }}"
                                 wire:click="selectStation({{ $station->id }})"
                                 class="btn-warning btn-sm w-full"
                                 icon="phosphor-arrow-clockwise"
@@ -92,6 +104,7 @@
                         @elseif($status === 'unavailable')
                             <x-button
                                 label="Select Station"
+                                aria-label="Select Station {{ $station->name }}"
                                 class="btn-sm w-full"
                                 icon="phosphor-play"
                                 disabled
@@ -118,12 +131,13 @@
                     <x-card>
                         <div class="text-center py-8">
                             <x-icon name="phosphor-hard-drives" class="w-12 h-12 mx-auto text-base-content/30" />
-                            <h3 class="mt-4 text-lg font-semibold">No Stations Configured</h3>
+                            <h2 class="mt-4 text-lg font-semibold">No Stations Configured</h2>
                             <p class="mt-2 text-base-content/70">No stations are set up for this event. Contact your event administrator.</p>
                         </div>
                     </x-card>
                 </div>
             @endforelse
+        </div>
         </div>
     @endif
 
@@ -200,13 +214,13 @@
                 wire:model="powerWatts"
                 type="number"
                 min="1"
-                max="1500"
+                :max="$this->maxPowerWatts"
                 suffix="W"
             />
 
             @php $selectedStation = $this->stations?->firstWhere('id', $selectedStationId); @endphp
             @if($selectedStation?->is_gota)
-                <div class="divider text-xs text-base-content/50">GOTA Station Options</div>
+                <div class="divider text-xs text-base-content/70">GOTA Station Options</div>
                 <label class="flex items-center gap-3 cursor-pointer py-2">
                     <input type="checkbox" wire:model="isSupervisedSession" class="toggle toggle-sm toggle-primary" />
                     <div>
@@ -218,18 +232,21 @@
         </div>
 
         <x-slot:actions>
-            <x-button
-                label="Cancel"
-                wire:click="cancelSetup"
-                class="w-full sm:w-auto"
-            />
-            <x-button
-                label="Start Session"
-                wire:click="startSession"
-                class="btn-primary w-full sm:w-auto"
-                icon="phosphor-play"
-                spinner="startSession"
-            />
+            {{-- Stacked on phones: two full-width buttons side by side push Cancel off the left edge --}}
+            <div class="flex flex-col sm:flex-row sm:justify-end gap-2 w-full">
+                <x-button
+                    label="Cancel"
+                    wire:click="cancelSetup"
+                    class="w-full sm:w-auto"
+                />
+                <x-button
+                    label="Start Session"
+                    wire:click="startSession"
+                    class="btn-primary w-full sm:w-auto"
+                    icon="phosphor-play"
+                    spinner="startSession"
+                />
+            </div>
         </x-slot:actions>
     </x-modal>
 

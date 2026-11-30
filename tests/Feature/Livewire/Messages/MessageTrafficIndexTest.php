@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use App\Livewire\Messages\MessageTrafficIndex;
@@ -158,6 +158,20 @@ describe('sent tracking', function () {
         $message->refresh();
         expect($message->sent_at)->toBeNull()
             ->and($message->sent_by_user_id)->toBeNull();
+    });
+
+    test('names the clear sent status button for what it does', function () {
+        $message = Message::factory()->create([
+            'event_configuration_id' => $this->eventConfig->id,
+            'user_id' => $this->operator->id,
+            'message_number' => 42,
+            'sent_at' => now(),
+            'sent_by_user_id' => $this->operator->id,
+        ]);
+
+        Livewire::actingAs($this->operator)
+            ->test(MessageTrafficIndex::class, ['event' => $this->event])
+            ->assertSeeHtml('aria-label="Clear sent status for message 42"');
     });
 
     test('can change who sent a message', function () {

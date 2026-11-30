@@ -1,10 +1,11 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Http\Middleware;
 
+use App\Support\SignInLinks;
 use App\Support\StationMode;
 use Closure;
 use Illuminate\Http\Request;
@@ -38,6 +39,8 @@ class Ensure2FAEnabled
             && $request->user()
             && ! $request->user()->two_factor_confirmed_at
             && ! StationMode::isActive()
+            // A one-time sign-in link is a fresh credential of its own.
+            && ! SignInLinks::openedSession()
             && ! $request->routeIs('profile')
             && ! $request->routeIs('logout', 'logout.get')
             && ! $request->routeIs('two-factor.*')

@@ -1,12 +1,12 @@
 {{--
-    SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+    SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
     SPDX-License-Identifier: GPL-3.0-or-later
 --}}
 <div>
     <x-slot:title>Checklists</x-slot:title>
 
     <div class="p-6 max-sm:px-0">
-        <x-header title="Checklists" :subtitle="$eventConfig?->event?->name" separator>
+        <x-header use-h1 title="Checklists" :subtitle="$eventConfig?->event?->name" separator>
             @can('manage-shifts')
                 @unless(\App\Support\StationMode::isActive())
                     <x-slot:actions class="flex-wrap max-sm:w-full">

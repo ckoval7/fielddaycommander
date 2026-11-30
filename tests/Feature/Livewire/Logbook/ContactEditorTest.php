@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use App\Events\ContactChanged;
@@ -308,4 +308,49 @@ describe('live broadcasts', function () {
         EventFacade::assertDispatched(ContactChanged::class, fn (ContactChanged $event) => $event->broadcastAs() === 'ContactDeleted'
             && collect($event->contactIds)->sort()->values()->all() === collect([$this->contact->id, $second->id])->sort()->values()->all());
     });
+});
+
+describe('sections Field Day folds', function () {
+    beforeEach(function () {
+        $this->ter = Section::firstOrCreate(['code' => 'TER'], ['name' => 'Territories', 'region' => 'VE', 'is_active' => true]);
+        $this->yt = Section::firstOrCreate(['code' => 'YT'], ['name' => 'Yukon', 'region' => 'VE', 'is_active' => true]);
+    });
+
+    test('stores a newly picked YT as TER for a Field Day event', function () {
+        Livewire::test(ContactEditor::class)
+            ->call('openEdit', $this->contact->id)
+            ->set('sectionId', $this->yt->id)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        expect($this->contact->fresh()->section_id)->toBe($this->ter->id);
+    });
+
+    test('leaves a contact already logged as YT alone when its section is unchanged', function () {
+        $this->contact->update(['section_id' => $this->yt->id]);
+
+        Livewire::test(ContactEditor::class)
+            ->call('openEdit', $this->contact->id)
+            ->set('notes', 'Checked')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        expect($this->contact->fresh()->section_id)->toBe($this->yt->id);
+    });
+});
+
+test('edit dialog renders its form only while open', function () {
+    Livewire::test(ContactEditor::class)
+        ->assertDontSeeHtml('wire:model="callsign"')
+        ->call('openEdit', $this->contact->id)
+        ->assertSeeHtml('wire:model="callsign"')
+        ->set('showModal', false)
+        ->assertDontSeeHtml('wire:model="callsign"');
+});
+
+test('change logger dialog renders its picker only while open', function () {
+    Livewire::test(ContactEditor::class)
+        ->assertDontSeeHtml("entangle('bulkLoggerUserId')")
+        ->call('openBulkChangeLogger', [$this->contact->id])
+        ->assertSeeHtml("entangle('bulkLoggerUserId')");
 });

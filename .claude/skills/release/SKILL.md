@@ -13,12 +13,12 @@ One flow takes `dev` from "finished work" to a tagged release on `main`. Run the
 4. Push `dev` and demo, open the `Release vYY.MM.N` PR
 5. SonarCloud on the PR, fixed until clean
 6. Version bump
-7. Ship: fast-forward `main`, SonarCloud on `main`, tag
+7. Ship: fast-forward `main`, SonarCloud on `main`, tag, check the Windows installer
 8. Demo and clean up
 
 **Where to stop:** "promote dev", "PR dev to main" and similar requests stop after step 6, with the PR green and carrying the new version. A request to release, tag or ship runs all the way through. If a promote run already happened (`VERSION` on `dev` is a number with no tag, and the PR is open), a release picks up at step 7, after checking that `dev` hasn't moved since: if it has, re-run steps 1–2 and 5 on the new commits.
 
-Work in the **main checkout**. The `branch-workflow` skill covers the checkouts, merge rules and how to run PHP tooling. Keep test runs targeted, never the full suite.
+Work in the **main checkout**. The `branch-workflow` skill covers the checkouts, merge rules and how to run PHP tooling. Run targeted tests while fixing things, and the full suite in parallel (see `branch-workflow`) before each merge into `dev`.
 
 **Pushing:** invoking this skill is the user's request to push `dev` and `feature/demo-mode`, in steps 4, 5 and 6. Push `main` (step 7) and the tag only when the user asks for it in this session. Never force-push.
 
@@ -45,7 +45,7 @@ Fixes in steps 1–3 and 5 go on short branches off `dev` (`fix/sonar-<topic>`, 
 
 ## 1. Local Sonar scan (iterate until clean)
 
-`sonar-local.sh` runs a throwaway local SonarQube server with SonarCloud's own **"Sonar way comprehensive"** profiles, so local results match SonarCloud's rules:
+`sonar-local.sh` runs a throwaway local SonarQube server with SonarCloud's own **"Sonar way comprehensive"** profiles, so local results match SonarCloud's rules. Never scan with the community image's default profiles. `up` warns if SonarCloud's project uses anything other than comprehensive for a language:
 
 ```bash
 $S up        # ~1 min the first time; reuses the server if it's already running
@@ -121,7 +121,7 @@ npm run build
 ```
 
 - **Major version bumps** change the dependencies, so the user must approve them. List them with what would change, ask, and only bump the ones they approve.
-- **Testing:** run the targeted tests for the areas the updated packages touch. Livewire and maryUI updates need tests that exercise components. Pest and PHPUnit updates need one test directory. Ask before running anything broader.
+- **Testing:** run the targeted tests for the areas the updated packages touch. Livewire and maryUI updates need tests that exercise components. Then run the full suite in parallel before merging the updates into `dev`.
 - **Re-scan:** run Trivy again, and `$S scan` too if updates changed any code, such as published vendor assets or config.
 - **Commit:** `chore(deps): update composer and npm packages`. Merge into `dev` and demo.
 
@@ -162,7 +162,7 @@ Once both PR checks pass (`gh pr checks <number>`):
 3. Check **Unreleased** in `CHANGELOG.md` against `git log --no-merges <last tag>..dev`. Every change a user or self-hoster would notice needs an entry, including this release's own fixes and package updates, following the Changelog section of `CONTRIBUTING.md`. A fix for a bug that never reached a release gets no entry. Write new entries through the `docs-prose` skill. If the section is empty, ask whether there's anything to release.
 4. Change exactly three files:
    - `VERSION`: the new version, without the `v`
-   - `charts/fd-commander/Chart.yaml`: `appVersion: "YY.MM.N"`. Leave the chart's own `version: 0.1.0` alone.
+   - `charts/fd-commander/Chart.yaml`: `appVersion: "YY.MM.N"`. Leave the chart's own `version:` alone: the Docker image workflow publishes the chart at the tag's version, and fails if `appVersion` doesn't match the tag. If this release changes anything hosting relies on (`values-hosted.yaml`, `setup:apply`'s file format, sign-in link signatures, or the `system_config` and `events` columns), raise `fieldday.tools/hosted-contract` in the same file and tell the user, since hosted Field Day Commander won't offer the release until it supports the new number.
    - `CHANGELOG.md`: rename `## Unreleased` to `## YY.MM.N - YYYY-MM-DD` and add a fresh, empty `## Unreleased` above it.
 5. Commit as `chore(release): vYY.MM.N`, merge into `dev` with `--no-ff`, delete the branch, and bring `dev` into demo.
 6. Push both branches, then run `$S pr <number>` again until it passes on the bump commit.
@@ -178,7 +178,15 @@ Never merge the PR with GitHub's buttons. Squash, merge commit and rebase all le
 1. Fast-forward `main` to `dev`: `git switch main && git merge --ff-only dev`, then `git switch dev`. If it doesn't fast-forward, go back to step 0's check.
 2. Push `main` when the user asks for it. Otherwise tell them `main` is ready to push and stop.
 3. Wait for SonarCloud's analysis of the new `origin/main` HEAD. `$S cloud` prints the revision of the last analysis; it must match `origin/main` and show gate `OK` with 0 open issues. If it doesn't, fix on a branch off `dev` and go back to step 4.
-4. Create the annotated tag on `main`'s HEAD: `git tag -a vYY.MM.N -m vYY.MM.N`. Push it (`git push origin vYY.MM.N`) only when the user asks. The tag builds and publishes the Docker image.
+4. Create the annotated tag on `main`'s HEAD: `git tag -a vYY.MM.N -m vYY.MM.N`. Push it (`git push origin vYY.MM.N`) only when the user asks. The tag builds and publishes the Docker image and the Windows installer.
+5. Once the tag is pushed, check the Windows installer reached the release. The `Windows installer` workflow builds it (about 5 minutes) and attaches it to the tag's release, or creates a draft release with the tag's changelog notes if none exists yet:
+
+   ```bash
+   gh run watch --exit-status "$(gh run list --workflow windows-installer.yml --event push --limit 1 --json databaseId --jq '.[0].databaseId')"
+   gh release view vYY.MM.N --json isDraft,assets --jq '{isDraft, assets: [.assets[].name]}'
+   ```
+
+   The assets must be `field-day-commander-server-setup.exe` and `field-day-commander-server-setup.sha256`, with no version in either name: the website's Download page links to them under `releases/latest/download/`, which only works when the names stay the same from release to release. If the run failed, read its log (`gh run view <id> --log-failed`), fix on a branch off `dev`, and tell the user: the installer is missing from this release until a rerun (`gh run rerun <id>`) or the next tag. If it made a draft, tell the user to title and publish that draft rather than creating a new release for the tag, which would leave two.
 
 ## 8. Demo and clean up
 

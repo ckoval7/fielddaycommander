@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Models;
@@ -19,6 +19,7 @@ class AuditLog extends Model
         'user.login.success' => 'Signed in',
         'user.login.failed' => 'Failed sign-in attempt',
         'user.login.2fa_failed' => 'Failed 2FA verification',
+        'user.login.sign_in_link' => 'Signed in with a one-time link',
         'user.2fa.challenge' => '2FA challenge',
         'user.logout' => 'Signed out',
         'user.register' => 'User registered',
@@ -56,6 +57,7 @@ class AuditLog extends Model
 
         // System
         'system.setup.completed' => 'System setup completed',
+        'content.taken_down' => 'Uploaded file removed by hosting staff',
         'config.security.changed' => 'Security config changed',
 
         // Events
@@ -129,6 +131,11 @@ class AuditLog extends Model
         'operational_period.created' => 'Operational period created',
         'operational_period.updated' => 'Operational period updated',
         'operational_period.deleted' => 'Operational period deleted',
+        'interest.form.opened' => 'Interest form opened',
+        'interest.form.closed' => 'Interest form closed',
+        'interest.response.sent' => 'Interest response sent',
+        'interest.response.updated' => 'Interest response updated',
+        'interest.response.deleted' => 'Interest response deleted',
 
         // Bonuses
         'bonus.claimed' => 'Bonus claimed',
@@ -164,6 +171,10 @@ class AuditLog extends Model
         'adif.import.failed' => 'ADIF import failed',
 
         // External Logger
+        'relay.code_issued' => 'Relay enrollment code created',
+        'relay.enrolled' => 'Relay enrolled',
+        'relay.enrollment_failed' => 'Relay enrollment failed',
+        'relay.revoked' => 'Relay revoked',
         'external_logger.enabled' => 'External logger enabled',
         'external_logger.disabled' => 'External logger disabled',
         'external_logger.port.updated' => 'External logger port updated',
@@ -281,7 +292,8 @@ class AuditLog extends Model
         ?Model $auditable = null,
         ?array $oldValues = null,
         ?array $newValues = null,
-        bool $isCritical = false
+        bool $isCritical = false,
+        ?string $ipAddress = null,
     ): void {
         if (! config('auth-security.audit_logging_enabled')) {
             return;
@@ -294,7 +306,7 @@ class AuditLog extends Model
             'auditable_id' => $auditable?->id,
             'old_values' => $oldValues,
             'new_values' => $newValues,
-            'ip_address' => request()->ip() ?? '127.0.0.1',
+            'ip_address' => $ipAddress ?? request()->ip() ?? '127.0.0.1',
             'user_agent' => request()->userAgent(),
             'is_critical' => $isCritical,
         ]);

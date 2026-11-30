@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Services;
@@ -85,6 +85,20 @@ class ActiveEventService
         $event = $this->getGuestbookEvent();
 
         return $event?->eventConfiguration?->guestbook_enabled ? $event : null;
+    }
+
+    /**
+     * Get the event taking interest-form responses: the running or next
+     * upcoming event whose interest form is turned on. Past events never
+     * take responses.
+     */
+    public function getOpenInterestEvent(): ?Event
+    {
+        return Event::where('end_time', '>=', appNow())
+            ->whereHas('eventConfiguration', fn ($query) => $query->where('interest_form_enabled', true))
+            ->orderBy('start_time')
+            ->with('eventConfiguration')
+            ->first();
     }
 
     /**

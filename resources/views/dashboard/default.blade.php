@@ -1,5 +1,5 @@
 {{--
-    SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+    SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
     SPDX-License-Identifier: GPL-3.0-or-later
 --}}
 {{--
@@ -14,6 +14,7 @@ Props from controller:
 --}}
 
 <x-layouts.app>
+    <x-slot:title>Dashboard</x-slot:title>
     {{-- Connection Monitor --}}
     <x-dashboard.connection-monitor />
 

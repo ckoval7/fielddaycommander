@@ -1,10 +1,11 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Livewire\Logging;
 
+use App\Events\StationStatusChanged;
 use App\Models\Band;
 use App\Models\Event;
 use App\Models\Mode;
@@ -22,6 +23,12 @@ use Livewire\Component;
 class StationSelect extends Component
 {
     use AuthorizesRequests;
+
+    /**
+     * Highest session power accepted when the radio has no rating: the US
+     * amateur legal limit.
+     */
+    private const LEGAL_LIMIT_WATTS = 1500;
 
     public bool $showSetupModal = false;
 
@@ -80,11 +87,28 @@ class StationSelect extends Component
             && $contextEvent->start_time->copy()->subMinutes(15)->lte(appNow())
             && $contextEvent->start_time->gt(appNow());
 
-        if ($status !== 'active' && ! $withinPreStartWindow) {
+        if (($status !== 'active' && ! $withinPreStartWindow) || $this->operatingPeriodEnded) {
             return null;
         }
 
         return $contextEvent->load('eventConfiguration.stations.operatingSessions.operator');
+    }
+
+    /**
+     * Whether the event is still running but this Field Day station's 24-hour
+     * operating period (early setup or a class other than A, B or F) is already
+     * over, so no new logging session may start.
+     */
+    #[Computed]
+    public function operatingPeriodEnded(): bool
+    {
+        $event = app(EventContextService::class)->getContextEvent();
+
+        if ($event?->end_time === null || ! $event->isLimitedToTwentyFourHours() || $event->end_time->lt(appNow())) {
+            return false;
+        }
+
+        return $event->operatingEndsAt()->lt(appNow());
     }
 
     #[Computed]
@@ -118,10 +142,16 @@ class StationSelect extends Component
             });
     }
 
+    /**
+     * Bands the selected station can start a session on. A free VHF station
+     * only gets 6m and up.
+     */
     #[Computed]
     public function bands()
     {
-        return Band::query()->allowedForFieldDay()->ordered()->get();
+        $station = $this->selectedStationId ? $this->stations->firstWhere('id', $this->selectedStationId) : null;
+
+        return Band::query()->allowedForFieldDay()->allowedAtStation($station)->ordered()->get();
     }
 
     #[Computed]
@@ -168,7 +198,7 @@ class StationSelect extends Component
 
             return [
                 'type' => 'warning',
-                'message' => "Selected band ({$selectedBand->name}) is not supported by this station's radio ({$radioName}). Supported bands: {$supportedList}.",
+                'message' => "Selected band ({$selectedBand->name}) is outside this radio's coverage. The {$radioName} covers {$supportedList}.",
             ];
         }
 
@@ -238,6 +268,7 @@ class StationSelect extends Component
 
         if ($station->computed_status === 'available') {
             $this->selectedStationId = $stationId;
+            unset($this->bands);
             $this->powerWatts = $this->defaultPowerWattsFor($station);
             $this->showSetupModal = true;
         } elseif ($station->computed_status === 'idle') {
@@ -258,36 +289,62 @@ class StationSelect extends Component
         return 100;
     }
 
+    /**
+     * Rated output of the station's primary radio, or null when it has none
+     * recorded. A session can't run more power than the radio is rated for.
+     */
+    private function radioRatedPowerWatts(?Station $station): ?int
+    {
+        $rating = $station?->primaryRadio?->power_output_watts;
+
+        return $rating !== null && $rating > 0 ? (int) $rating : null;
+    }
+
+    /**
+     * Most power the setup form accepts for the selected station: the radio's
+     * rating, or the legal limit when the radio has no rating.
+     */
+    #[Computed]
+    public function maxPowerWatts(): int
+    {
+        $station = $this->selectedStationId
+            ? $this->stations->firstWhere('id', $this->selectedStationId)
+            : null;
+
+        return $this->radioRatedPowerWatts($station) ?? self::LEGAL_LIMIT_WATTS;
+    }
+
     public function startSession(): void
     {
+        $station = Station::with('primaryRadio')->find($this->selectedStationId);
+        $radioRating = $this->radioRatedPowerWatts($station);
+
         $this->validate([
             'selectedStationId' => 'required|exists:stations,id',
             'selectedBandId' => 'required|exists:bands,id',
             'selectedModeId' => 'required|exists:modes,id',
-            'powerWatts' => 'required|integer|min:1|max:1500',
+            'powerWatts' => 'required|integer|min:1|max:'.($radioRating ?? self::LEGAL_LIMIT_WATTS),
+        ], $radioRating === null ? [] : [
+            'powerWatts.max' => "This station's radio is rated for {$radioRating} W. Enter {$radioRating} W or less.",
         ]);
 
-        $station = Station::find($this->selectedStationId);
+        $problem = $this->sessionStartProblem($station);
 
-        if (StationMode::isActive() && $station?->id !== StationMode::boundStationId()) {
-            $this->addError('selectedStationId', 'This browser can only log for its assigned station.');
-
-            return;
-        }
-
-        if ($station?->isUnavailable()) {
-            $this->addError('selectedStationId', "{$station->name} has been marked unavailable by a station captain.");
+        if ($problem !== null) {
+            $this->addError(...$problem);
 
             return;
         }
 
         // A walk-up operator has left any other station they were running.
         if (StationMode::isActive()) {
-            OperatingSession::query()
+            $leftSessions = OperatingSession::query()
                 ->active()
                 ->forUser(auth()->id())
-                ->whereNull('external_source')
-                ->update(['end_time' => appNow()]);
+                ->whereNull('external_source');
+            $leftStationIds = (clone $leftSessions)->pluck('station_id')->unique();
+            $leftSessions->update(['end_time' => appNow()]);
+            $leftStationIds->each(fn (int $stationId) => StationStatusChanged::notify($stationId));
         }
 
         // Per FD Rule 6.9: no two transmitters on the same band-mode at the same time.
@@ -323,6 +380,27 @@ class StationSelect extends Component
         $this->redirect(route('logging.session', $session), navigate: true);
     }
 
+    /**
+     * Why this browser can't start a session at the station, as the field and
+     * message to show, or null if it can.
+     *
+     * @return array{0: string, 1: string}|null
+     */
+    private function sessionStartProblem(?Station $station): ?array
+    {
+        if (StationMode::isActive() && $station?->id !== StationMode::boundStationId()) {
+            return ['selectedStationId', 'This browser can only log for its assigned station.'];
+        }
+
+        if ($station?->isUnavailable()) {
+            return ['selectedStationId', "{$station->name} has been marked unavailable by a station captain."];
+        }
+
+        $bandRestriction = $station === null ? null : Band::findOrFail($this->selectedBandId)->restrictionMessageAt($station);
+
+        return $bandRestriction === null ? null : ['selectedBandId', $bandRestriction];
+    }
+
     public function confirmTakeover(): void
     {
         $this->validate([
@@ -342,13 +420,18 @@ class StationSelect extends Component
         }
 
         // End the existing session
-        OperatingSession::query()
+        $ended = OperatingSession::query()
             ->active()
             ->forStation($this->takeoverStationId)
             ->update(['end_time' => appNow()]);
 
+        if ($ended > 0) {
+            StationStatusChanged::notify($this->takeoverStationId);
+        }
+
         // Open setup modal for the new session
         $this->selectedStationId = $this->takeoverStationId;
+        unset($this->bands);
         $station = $this->stations->firstWhere('id', $this->takeoverStationId);
         if ($station) {
             $this->powerWatts = $this->defaultPowerWattsFor($station);
@@ -376,7 +459,8 @@ class StationSelect extends Component
     public function render(): View
     {
         return view('livewire.logging.station-select')
-            ->layout('layouts.app');
+            ->layout('layouts.app')
+            ->title('Select Station');
     }
 
     /**

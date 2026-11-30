@@ -1,5 +1,5 @@
 {{--
-    SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+    SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
     SPDX-License-Identifier: GPL-3.0-or-later
 --}}
 <div class="space-y-6">
@@ -32,7 +32,7 @@
     @if($sessions->count() > 1)
         <div class="card bg-base-100 shadow">
             <div class="card-body">
-                <h3 class="card-title">Other Sign-In Sessions</h3>
+                <h2 class="card-title">Other Sign-In Sessions</h2>
                 <p class="text-sm text-gray-500">
                     You have {{ $sessions->count() - 1 }} other {{ str('session')->plural($sessions->count() - 1) }}.
                 </p>
@@ -62,7 +62,7 @@
         {{-- Logout All Other Sessions --}}
         <div class="card bg-base-100 shadow">
             <div class="card-body">
-                <h3 class="card-title">Sign Out Other Sessions</h3>
+                <h2 class="card-title">Sign Out Other Sessions</h2>
                 <p class="text-sm text-gray-500">
                     Sign out of all other browsers and devices. This session will stay signed in.
                 </p>

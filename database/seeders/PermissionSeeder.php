@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace Database\Seeders;
@@ -56,6 +56,7 @@ class PermissionSeeder extends Seeder
 
             // Import
             ['name' => 'import-contacts', 'description' => 'Import ADIF contacts and manage external loggers'],
+            ['name' => 'enroll-relays', 'description' => 'Create Field Day Commander Relay enrollment codes and revoke your relays'],
 
             // Weather
             ['name' => 'manage-weather', 'description' => 'Enter weather manually, post local alerts, and configure weather sources and units'],

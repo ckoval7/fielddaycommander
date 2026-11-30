@@ -1,8 +1,9 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use App\Models\Event;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -17,6 +18,9 @@ Schedule::command('events:activate-by-date')->everyFifteenMinutes();
 // Close operating sessions for events that have ended
 Schedule::command('sessions:close-expired')->everyFifteenMinutes();
 
+// Remove sessions that ended with no contacts once any queued contacts have had time to sync
+Schedule::command('sessions:prune-empty')->hourly();
+
 // Close idle external logger sessions
 Schedule::command('external-logger:close-idle')->everyFiveMinutes();
 
@@ -26,6 +30,9 @@ Schedule::command('reminders:send')->everyMinute();
 // Clean up expired album exports
 Schedule::command('exports:clean')->daily();
 
+// Prune non-critical audit log entries older than AUDIT_RETENTION_DAYS
+Schedule::command('audit:cleanup')->dailyAt('04:00');
+
 // Monitor and restart crashed external logger listeners
 Schedule::command('external-logger:monitor')->everyMinute();
 
@@ -34,3 +41,15 @@ Schedule::command('weather:fetch-forecast')->everyFifteenMinutes();
 
 // Check NWS storm alerts and broadcast changes
 Schedule::command('weather:check-alerts')->everyTwoMinutes();
+
+// Automatic backups on SQLite installs (the Windows server turns these on):
+// hourly while an event is in progress, daily otherwise.
+if (config('backup.automatic')) {
+    Schedule::command('backup:create --automatic')->hourly()
+        ->when(fn (): bool => Event::query()->active()->exists())
+        ->withoutOverlapping();
+
+    Schedule::command('backup:create --automatic')->dailyAt('03:00')
+        ->skip(fn (): bool => Event::query()->active()->exists())
+        ->withoutOverlapping();
+}

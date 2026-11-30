@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Livewire\Guestbook;
@@ -62,6 +62,6 @@ class GuestbookList extends Component
 
     public function render(): View
     {
-        return view('livewire.guestbook.guestbook-list')->layout('layouts.app');
+        return view('livewire.guestbook.guestbook-list')->layout('layouts.app', ['title' => 'Recent Visitors']);
     }
 }

@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Livewire\Dashboard\Widgets;
@@ -173,7 +173,7 @@ class ProgressBar extends Component
     protected function buildBonusProgress(?Event $event): array
     {
         $config = $event?->eventConfiguration;
-        $current = (int) ($config?->bonuses()->sum('calculated_points') ?? 0);
+        $current = $config?->calculateBonusScore() ?? 0;
 
         $target = 0;
 
@@ -193,7 +193,7 @@ class ProgressBar extends Component
             'target' => $target,
             'percentage' => $this->calculatePercentage($current, $target),
             'label' => "{$current}/{$target} bonus points",
-            'unit_label' => 'bonus pts',
+            'unit_label' => 'bonus points',
             'footer_label' => 'Toward maximum bonus points',
             'is_milestone' => false,
         ];

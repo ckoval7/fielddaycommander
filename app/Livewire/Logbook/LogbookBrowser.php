@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Livewire\Logbook;
@@ -91,6 +91,18 @@ class LogbookBrowser extends Component
     {
         $this->reset([...LogbookFilters::FILTER_KEYS, 'selectedIds']);
         $this->resetPage();
+    }
+
+    public function toggleSelectAll(): void
+    {
+        abort_unless(auth()->user()?->can('edit-contacts'), 403);
+
+        $pageIds = $this->contacts->pluck('id')->all();
+        $selectedIds = array_map('intval', $this->selectedIds);
+
+        $this->selectedIds = array_diff($pageIds, $selectedIds) === []
+            ? array_values(array_diff($selectedIds, $pageIds))
+            : array_values(array_unique([...$selectedIds, ...$pageIds]));
     }
 
     public function deselectAll(): void
@@ -269,7 +281,8 @@ class LogbookBrowser extends Component
      * Why each contact on this page earns no credit, keyed by contact id.
      *
      * Empty unless the event's rulebook withholds credit from some contacts
-     * (e.g. WFD 2027 WSJT-mode and satellite contacts). The rules are resolved
+     * (e.g. WFD 2027 WSJT-mode and satellite contacts) or a contact was made
+     * above the operating class's power limit. The rules are resolved
      * once per page; contacts arrive with their band already loaded.
      *
      * @return array<int, string>
@@ -281,16 +294,20 @@ class LogbookBrowser extends Component
             return [];
         }
 
-        $rules = EventConfiguration::query()->find($this->eventConfigurationId)?->contactCreditRules();
+        $config = EventConfiguration::query()->with('operatingClass')->find($this->eventConfigurationId);
+        $rules = $config?->contactCreditRules();
+        $powerCap = $config?->powerCapWatts();
 
-        if ($rules === null) {
+        if ($rules === null && $powerCap === null) {
             return [];
         }
 
         $reasons = [];
 
         foreach ($this->contacts as $contact) {
-            $reason = $rules->noCreditReason($contact);
+            $reason = $config->exceedsPowerCap($contact)
+                ? "Made at {$contact->power_watts} W, over the {$powerCap} W limit for {$config->operatingClass->name}, so it scores 0 points."
+                : $rules?->noCreditReason($contact);
 
             if ($reason !== null) {
                 $reasons[$contact->id] = $reason;
@@ -354,7 +371,7 @@ class LogbookBrowser extends Component
     public function operators()
     {
         return User::orderBy('call_sign')
-            ->get()
+            ->get(['id', 'call_sign', 'first_name'])
             ->map(function (User $user) {
                 $user->display_name = $user->first_name
                     ? "{$user->first_name}, {$user->call_sign}"
@@ -374,13 +391,24 @@ class LogbookBrowser extends Component
         });
     }
 
+    /**
+     * Summary figures for the filtered logbook, counted the way the scoring
+     * page counts them: QSOs and the band and mode tallies leave out dupes,
+     * and QSO points also leave out any contact the rulebook gives no credit.
+     * The dupes and the GOTA bonus the GOTA contacts earn on top of their QSO
+     * points are reported alongside.
+     *
+     * @return array{total_qsos: int, duplicate_count: int, total_points: int, gota_points: int, unique_sections: int, by_band: array<string, int>, by_mode: array<string, int>}
+     */
     #[Computed]
     public function stats(): array
     {
         if (! $this->eventConfigurationId) {
             return [
                 'total_qsos' => 0,
+                'duplicate_count' => 0,
                 'total_points' => 0,
+                'gota_points' => 0,
                 'unique_sections' => 0,
                 'by_band' => [],
                 'by_mode' => [],
@@ -388,15 +416,19 @@ class LogbookBrowser extends Component
         }
 
         $filters = $this->filters();
-        $query = $filters->query($this->eventConfigurationId)->reorder();
+        $counted = fn () => $filters->query($this->eventConfigurationId)->reorder()->notDuplicate();
 
-        // Get aggregated stats
-        $totalQsos = $query->count();
-        $totalPoints = $query->sum('points');
-        $uniqueSections = $query->distinct('section_id')->count('section_id');
+        $totalQsos = $counted()->count();
+        $duplicateCount = $filters->query($this->eventConfigurationId)->reorder()->duplicatesOnly()->count();
+        $uniqueSections = $counted()->distinct('section_id')->count('section_id');
 
-        // Stats by band
-        $byBand = $filters->query($this->eventConfigurationId)->reorder()
+        $config = EventConfiguration::find($this->eventConfigurationId);
+        $pointsQuery = $counted();
+        $config?->contactCreditRules()?->constrainToCreditable($pointsQuery);
+        $totalPoints = (int) $pointsQuery->sum('points');
+        $gotaPoints = $counted()->where('is_gota_contact', true)->count() * ($config?->gotaBonusPointsPerContact() ?? 0);
+
+        $byBand = $counted()
             ->select('band_id', \DB::raw('count(*) as count'))
             ->groupBy('band_id')
             ->with('band')
@@ -406,8 +438,7 @@ class LogbookBrowser extends Component
             })
             ->toArray();
 
-        // Stats by mode
-        $byMode = $filters->query($this->eventConfigurationId)->reorder()
+        $byMode = $counted()
             ->select('mode_id', \DB::raw('count(*) as count'))
             ->groupBy('mode_id')
             ->with('mode')
@@ -419,7 +450,9 @@ class LogbookBrowser extends Component
 
         return [
             'total_qsos' => $totalQsos,
+            'duplicate_count' => $duplicateCount,
             'total_points' => $totalPoints,
+            'gota_points' => $gotaPoints,
             'unique_sections' => $uniqueSections,
             'by_band' => $byBand,
             'by_mode' => $byMode,
@@ -428,6 +461,6 @@ class LogbookBrowser extends Component
 
     public function render(): View
     {
-        return view('livewire.logbook.logbook-browser')->layout('layouts.app');
+        return view('livewire.logbook.logbook-browser')->layout('layouts.app', ['title' => 'Logbook']);
     }
 }

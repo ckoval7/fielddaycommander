@@ -1,5 +1,5 @@
 {{--
-    SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+    SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
     SPDX-License-Identifier: GPL-3.0-or-later
 --}}
 @php
@@ -172,7 +172,7 @@
 
                                 <div class="flex-1 min-w-0">
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <span class="text-sm {{ $item->answer_type === ChecklistAnswerType::Checkbox && $isAnswered ? 'line-through text-base-content/40' : '' }}">
+                                        <span class="text-sm {{ $item->answer_type === ChecklistAnswerType::Checkbox && $isAnswered ? 'line-through text-base-content/70' : '' }}">
                                             {{ $item->label }}
                                         </span>
                                         @if($item->is_required)
@@ -250,7 +250,7 @@
                                     @endif
 
                                     @if($isAnswered && $answer->answered_at)
-                                        <p class="text-xs text-base-content/50 mt-1">
+                                        <p class="text-xs text-base-content/70 mt-1">
                                             {{ $item->answer_type === ChecklistAnswerType::Checkbox ? 'Completed' : 'Answered' }} by {{ $answer->answeredBy?->first_name }} {{ $answer->answeredBy?->last_name }}
                                             on {{ $answer->answered_at->format('M j, g:i A') }}
                                         </p>

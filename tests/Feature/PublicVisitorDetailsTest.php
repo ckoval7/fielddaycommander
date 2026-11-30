@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use App\Models\Event;
@@ -31,7 +31,7 @@ it('shows public visitor details when the site is open to the public', function 
     $this->get('/')
         ->assertOk()
         ->assertSee('Visit Us')
-        ->assertSee('hosted by Test Radio Club')
+        ->assertSee('Hosted by Test Radio Club')
         ->assertSee('Behind the library')
         ->assertSee('Saturday 10am to 4pm')
         ->assertSee('info@example.org')

@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Livewire\Gallery;
@@ -73,6 +73,6 @@ class GalleryShow extends Component
     public function render(): View
     {
         return view('livewire.gallery.gallery-show')
-            ->layout('layouts.app');
+            ->layout('layouts.app', ['title' => 'Photo Gallery']);
     }
 }

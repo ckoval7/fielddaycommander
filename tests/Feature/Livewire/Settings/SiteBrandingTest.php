@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use App\Livewire\Settings\SiteBranding;
@@ -128,7 +128,8 @@ test('footer always shows project info', function () {
 
     $this->get('/')
         ->assertOk()
-        ->assertSee('Field Day Commander v'.config('app.version'))
+        ->assertSee('Field Day Commander')
+        ->assertSeeHtml('<span aria-hidden="true">v'.config('app.version').'</span>')
         ->assertSee('Powered by Laravel');
 });
 

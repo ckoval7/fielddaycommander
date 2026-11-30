@@ -1,26 +1,37 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Livewire\Logging;
 
 use App\Events\ContactChanged;
+use App\Exceptions\BandModeSwitchException;
 use App\Livewire\Logging\Concerns\HasContactForm;
 use App\Livewire\Logging\Concerns\HasDuplicateDetection;
 use App\Livewire\Logging\Concerns\HasParticipantWarning;
 use App\Livewire\Logging\Concerns\HasRecentContactNumbers;
 use App\Models\AuditLog;
+use App\Models\Band;
 use App\Models\Contact;
+use App\Models\Mode;
 use App\Models\OperatingSession;
 use App\Models\User;
+use App\Services\BandModeSwitchService;
+use App\Services\BandResolverService;
 use App\Services\DuplicateCheckService;
+use App\Services\EmptySessionPruner;
 use App\Services\ExchangeParserService;
 use App\Services\LoggingWarningService;
+use App\Support\AdvancedContactFields;
 use App\Support\BroadcastChannels;
+use App\Support\Phonetics;
 use App\Support\StationMode;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Validator;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -67,8 +78,8 @@ class LoggingInterface extends Component
         }
 
         $event = $operatingSession->station->eventConfiguration?->event;
-        if (! $event || Carbon::parse($event->end_time)->lt(appNow())) {
-            $operatingSession->update(['end_time' => $event?->end_time ?? appNow()]);
+        if (! $event || Carbon::parse($event->operatingEndsAt())->lt(appNow())) {
+            $operatingSession->update(['end_time' => $event?->operatingEndsAt() ?? appNow()]);
             $this->redirect(route('logging.station-select'), navigate: true);
 
             return;
@@ -76,6 +87,38 @@ class LoggingInterface extends Component
 
         $this->operatingSession = $operatingSession;
         $this->refreshBandModeWarning();
+        $this->restoreGotaOperator();
+    }
+
+    /**
+     * Refill the GOTA operator panel from the latest contact in this session
+     * or the ones it continues through band/mode switches, so a page reload
+     * or a switch keeps the operator who's at the radio. A fresh session
+     * starts empty.
+     */
+    protected function restoreGotaOperator(): void
+    {
+        if (! $this->operatingSession->station->is_gota) {
+            return;
+        }
+
+        $lastContact = Contact::query()
+            ->whereIn('operating_session_id', [$this->operatingSession->id, ...$this->operatingSession->switchChainIds()])
+            ->where(fn ($query) => $query->whereNotNull('gota_operator_user_id')
+                ->orWhereNotNull('gota_operator_first_name')
+                ->orWhereNotNull('gota_operator_callsign'))
+            ->latest('qso_time')
+            ->latest('id')
+            ->first();
+
+        if (! $lastContact) {
+            return;
+        }
+
+        $this->gotaOperatorUserId = $lastContact->gota_operator_user_id;
+        $this->gotaOperatorFirstName = $lastContact->gota_operator_first_name ?? '';
+        $this->gotaOperatorLastName = $lastContact->gota_operator_last_name ?? '';
+        $this->gotaOperatorCallsign = $lastContact->gota_operator_callsign ?? '';
     }
 
     public function refreshBandModeWarning(): void
@@ -147,7 +190,7 @@ class LoggingInterface extends Component
     {
         $this->operatingSession->refresh();
         $this->refreshBandModeWarning();
-        unset($this->recentContacts);
+        unset($this->recentContacts, $this->earlierContacts);
     }
 
     #[On('contact-discarded')]
@@ -179,9 +222,25 @@ class LoggingInterface extends Component
         $this->dispatch('suggestion-selected');
     }
 
-    public function endSession(): void
+    /**
+     * End this session. With $removeIfEmpty (the browser has no contacts
+     * still queued for it) a session that logged nothing is deleted rather
+     * than left behind.
+     */
+    public function endSession(bool $removeIfEmpty = false): void
     {
-        $this->operatingSession->update(['end_time' => appNow()]);
+        $session = $this->operatingSession;
+
+        app(DuplicateCheckService::class)->locked(
+            $session->station->event_configuration_id,
+            function () use ($session, $removeIfEmpty): void {
+                $session->update(['end_time' => appNow()]);
+
+                if ($removeIfEmpty) {
+                    app(EmptySessionPruner::class)->deleteIfEmpty($session);
+                }
+            },
+        );
 
         if (StationMode::isActive()) {
             StationMode::endSession(request());
@@ -191,6 +250,115 @@ class LoggingInterface extends Component
         }
 
         $this->redirect(route('logging.station-select'), navigate: true);
+    }
+
+    /**
+     * Move to another band and mode: end this session and start a new one
+     * on the same station. Returns the new session's id and logging URL for
+     * the contact queue, which carries unsynced contacts across before it
+     * navigates, or the reason the switch can't happen. With $removeIfEmpty
+     * (no contacts still queued for this session) a session that logged
+     * nothing is deleted rather than left behind.
+     *
+     * @return array{ok: bool, session_id?: int, url?: string, message?: string}
+     */
+    public function switchBandMode(int $bandId, int $modeId, bool $removeIfEmpty = false): array
+    {
+        $this->operatingSession->refresh();
+
+        if ($this->operatingSession->operator_user_id !== auth()->id()
+            || ! StationMode::allowsStation($this->operatingSession->station_id)) {
+            abort(403);
+        }
+
+        try {
+            $session = app(BandModeSwitchService::class)->switchTo($this->operatingSession, $bandId, $modeId, $removeIfEmpty);
+        } catch (BandModeSwitchException $exception) {
+            return ['ok' => false, 'message' => $exception->getMessage()];
+        }
+
+        return [
+            'ok' => true,
+            'session_id' => $session->id,
+            'url' => route('logging.session', $session),
+        ];
+    }
+
+    /**
+     * Bands an operator can switch to, in band-plan order. A free VHF
+     * station only gets 6m and up.
+     *
+     * @return Collection<int, Band>
+     */
+    #[Computed]
+    public function switchBands(): Collection
+    {
+        return Band::query()
+            ->allowedForFieldDay()
+            ->allowedAtStation($this->operatingSession->station)
+            ->ordered()
+            ->get(['id', 'name']);
+    }
+
+    /**
+     * Event bands this station can't use, each with the reason, so a band
+     * typed in the exchange box ("20M" at a VHF/UHF Only station) gets that
+     * reason instead of a parse error.
+     *
+     * @return array<int, array{name: string, message: string}>
+     */
+    #[Computed]
+    public function restrictedSwitchBands(): array
+    {
+        $station = $this->operatingSession->station;
+
+        if (! $station->is_vhf_only) {
+            return [];
+        }
+
+        return Band::query()
+            ->allowedForFieldDay()
+            ->ordered()
+            ->get()
+            ->map(fn (Band $band): array => ['name' => $band->name, 'message' => $band->restrictionMessageAt($station)])
+            ->filter(fn (array $band): bool => $band['message'] !== null)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Band shown in the "type band/mode alone" shortcut hint: 40M, or the
+     * first band the station can use when 40m isn't one of them.
+     */
+    #[Computed]
+    public function switchExampleBand(): string
+    {
+        $name = $this->switchBands->firstWhere('name', '40m')?->name
+            ?? $this->switchBands->first()?->name
+            ?? '40m';
+
+        return strtoupper($name);
+    }
+
+    /**
+     * @return Collection<int, Mode>
+     */
+    #[Computed]
+    public function switchModes(): Collection
+    {
+        return Mode::query()->orderBy('id')->get(['id', 'name', 'category']);
+    }
+
+    /**
+     * Frequency range of each band, so the browser can tell which band a
+     * dial frequency is on before it queues a contact.
+     *
+     * @return array<int, array{name: string, low: float, high: float}>
+     */
+    #[Computed]
+    public function bandRanges(): array
+    {
+        return app(BandResolverService::class)->rangesFor($this->switchBands);
     }
 
     public function deleteContact(int $contactId): void
@@ -227,6 +395,7 @@ class LoggingInterface extends Component
             $this->operatingSession->decrement('qso_count');
         });
         ContactChanged::notify(BroadcastChannels::CONTACT_DELETED, [$contact]);
+        $this->dispatch('announce', message: "{$contact->callsign} deleted");
 
         $this->operatingSession->refresh();
         unset($this->recentContacts);
@@ -271,7 +440,14 @@ class LoggingInterface extends Component
         unset($this->recentContacts);
     }
 
-    public function updateContact(int $contactId, string $exchangeInput): void
+    /**
+     * Save an edit to a recalled contact: its exchange and, when the
+     * Advanced Fields are sent, those too. Returns the error when the edit
+     * is rejected, or null once it is saved.
+     *
+     * @param  array<string, mixed>|null  $advanced
+     */
+    public function updateContact(int $contactId, string $exchangeInput, ?array $advanced = null): ?string
     {
         $this->operatingSession->refresh();
 
@@ -293,14 +469,20 @@ class LoggingInterface extends Component
         if (! $parsed['success']) {
             $this->parseError = $parsed['errors'][0] ?? 'Invalid exchange';
 
-            return;
+            return $this->parseError;
         }
 
-        $oldValues = [
-            'callsign' => $contact->callsign,
-            'exchange_class' => $contact->exchange_class,
-            'section_id' => $contact->section_id,
-        ];
+        $advancedValues = [];
+        if ($advanced !== null) {
+            $advancedValues = $this->validatedAdvancedFields($advanced);
+
+            if ($advancedValues === null) {
+                return $this->parseError;
+            }
+        }
+
+        $auditedFields = ['callsign', 'exchange_class', 'section_id', ...array_keys($advancedValues)];
+        $oldValues = $contact->only($auditedFields);
 
         $dupes = app(DuplicateCheckService::class);
         $previousKey = $dupes->keyFor($contact);
@@ -309,6 +491,7 @@ class LoggingInterface extends Component
             'callsign' => $parsed['callsign'],
             'exchange_class' => $parsed['transmitter_count'].$parsed['class_code'],
             'section_id' => $parsed['section_id'],
+            ...$advancedValues,
         ]);
 
         $dupes->save($contact, $previousKey);
@@ -318,17 +501,55 @@ class LoggingInterface extends Component
             'contact.updated',
             auditable: $contact,
             oldValues: $oldValues,
-            newValues: [
-                'callsign' => $contact->callsign,
-                'exchange_class' => $contact->exchange_class,
-                'section_id' => $contact->section_id,
-            ],
+            newValues: $contact->only($auditedFields),
         );
 
         $this->exchangeInput = '';
         $this->parseError = '';
         $this->clearDuplicateState();
         unset($this->recentContacts);
+        $this->dispatch('announce', message: "{$contact->callsign} saved");
+
+        return null;
+    }
+
+    /**
+     * The Advanced Fields from a recalled-contact edit, normalized, or null
+     * with parseError set when one doesn't pass.
+     *
+     * @param  array<string, mixed>  $advanced
+     * @return array<string, mixed>|null
+     */
+    protected function validatedAdvancedFields(array $advanced): ?array
+    {
+        $values = AdvancedContactFields::normalize(
+            array_intersect_key($advanced, array_flip(AdvancedContactFields::FIELDS))
+        );
+
+        $validator = Validator::make(
+            $values,
+            AdvancedContactFields::rules(),
+            AdvancedContactFields::messages(),
+            AdvancedContactFields::attributes(),
+        );
+
+        if ($validator->fails()) {
+            $this->parseError = $validator->errors()->first();
+
+            return null;
+        }
+
+        $band = $this->operatingSession->band;
+        $frequencyHz = $values['frequency_hz'] ?? null;
+
+        if ($frequencyHz !== null && $band !== null
+            && ! app(BandResolverService::class)->bandContainsFrequencyHz($band, (int) $frequencyHz)) {
+            $this->parseError = AdvancedContactFields::formatMhz((int) $frequencyHz)." MHz is not on {$band->name}.";
+
+            return null;
+        }
+
+        return $validator->validated();
     }
 
     /**
@@ -417,19 +638,6 @@ class LoggingInterface extends Component
     #[Computed]
     public function phoneticExchange(): string
     {
-        $phonetics = [
-            'A' => 'Alpha', 'B' => 'Bravo', 'C' => 'Charlie', 'D' => 'Delta',
-            'E' => 'Echo', 'F' => 'Foxtrot', 'G' => 'Golf', 'H' => 'Hotel',
-            'I' => 'India', 'J' => 'Juliet', 'K' => 'Kilo', 'L' => 'Lima',
-            'M' => 'Mike', 'N' => 'November', 'O' => 'Oscar', 'P' => 'Papa',
-            'Q' => 'Quebec', 'R' => 'Romeo', 'S' => 'Sierra', 'T' => 'Tango',
-            'U' => 'Uniform', 'V' => 'Victor', 'W' => 'Whiskey', 'X' => 'X-ray',
-            'Y' => 'Yankee', 'Z' => 'Zulu',
-            '0' => 'Zero', '1' => 'One', '2' => 'Two', '3' => 'Three',
-            '4' => 'Four', '5' => 'Five', '6' => 'Six', '7' => 'Seven',
-            '8' => 'Eight', '9' => 'Nine',
-        ];
-
         $config = $this->operatingSession->station->eventConfiguration;
 
         $callsign = strtoupper(
@@ -441,14 +649,7 @@ class LoggingInterface extends Component
         $classCode = strtoupper($config->operatingClass->code ?? '');
         $sectionCode = strtoupper($config->section->code ?? '');
 
-        $toPhonetic = function (string $str) use ($phonetics): string {
-            $words = [];
-            foreach (str_split($str) as $char) {
-                $words[] = $phonetics[$char] ?? $char;
-            }
-
-            return implode(' ', $words);
-        };
+        $toPhonetic = Phonetics::spell(...);
 
         $parts = array_filter([
             $toPhonetic($callsign),
@@ -459,6 +660,26 @@ class LoggingInterface extends Component
         return implode(', ', $parts);
     }
 
+    /**
+     * Contacts from the sessions this one continues through band/mode
+     * switches, newest first, so a switch doesn't empty the log. Shown
+     * greyed out and read-only above this session's contacts, under a
+     * divider per session. A session started fresh has none.
+     *
+     * @return EloquentCollection<int, Contact>
+     */
+    #[Computed]
+    public function earlierContacts(): EloquentCollection
+    {
+        return Contact::query()
+            ->whereIn('operating_session_id', $this->operatingSession->switchChainIds())
+            ->with(['section', 'operatingSession:id,band_id,mode_id,start_time', 'operatingSession.band:id,name', 'operatingSession.mode:id,name'])
+            ->latest('qso_time')
+            ->latest('id')
+            ->limit(20)
+            ->get();
+    }
+
     #[Computed]
     public function recentContacts()
     {
@@ -466,8 +687,42 @@ class LoggingInterface extends Component
             ->withTrashed()
             ->with('section')
             ->latest('qso_time')
+            ->latest('id')
             ->limit(50)
             ->get();
+    }
+
+    /**
+     * IDs of this session's contacts that were the event's first contact
+     * with their section, so the log can mark them "New Section!". Worked
+     * out on each render rather than stored, so the mark only shows in the
+     * session that logged it.
+     *
+     * @return array<int, true>
+     */
+    #[Computed]
+    public function newSectionContactIds(): array
+    {
+        $live = $this->recentContacts->filter(fn (Contact $contact): bool => ! $contact->trashed() && $contact->section_id !== null);
+
+        if ($live->isEmpty()) {
+            return [];
+        }
+
+        $firstTimes = Contact::query()
+            ->where('event_configuration_id', $live->first()->event_configuration_id)
+            ->whereIn('section_id', $live->pluck('section_id')->unique())
+            ->groupBy('section_id')
+            ->selectRaw('section_id, MIN(qso_time) as first_time')
+            ->pluck('first_time', 'section_id');
+
+        return $live
+            ->sortBy('id')
+            ->filter(fn (Contact $contact): bool => isset($firstTimes[$contact->section_id])
+                && $contact->qso_time->equalTo(Carbon::parse($firstTimes[$contact->section_id])))
+            ->unique('section_id')
+            ->mapWithKeys(fn (Contact $contact): array => [$contact->id => true])
+            ->all();
     }
 
     protected function activeContactCount(): int
@@ -478,6 +733,7 @@ class LoggingInterface extends Component
     public function render(): View
     {
         return view('livewire.logging.logging-interface')
-            ->layout('layouts.app');
+            ->layout('layouts.app')
+            ->title('Log Contacts: '.($this->operatingSession->station->name ?? 'Station'));
     }
 }

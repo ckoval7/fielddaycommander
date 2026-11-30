@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use App\Livewire\StationMode\Landing;
@@ -48,6 +48,16 @@ test('enrolled browser is sent to the station-mode landing page', function () {
         ->get(route('station-mode.landing'))
         ->assertOk()
         ->assertSee('GOTA');
+});
+
+test('landing page uses the station name as its only heading', function () {
+    $response = $this->withCookie(StationMode::COOKIE, 'device-token')
+        ->get(route('station-mode.landing'))
+        ->assertOk();
+
+    expect(substr_count($response->getContent(), '<h1'))->toBe(1);
+    $response->assertSeeInOrder(['<h1', 'GOTA', '</h1>'], false)
+        ->assertDontSee('>Station Mode</', false);
 });
 
 test('landing page without an enrolled browser redirects to login', function () {

@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Scoring\Contracts;
@@ -19,7 +19,8 @@ use App\Scoring\Dto\PowerContext;
 interface FieldDayRuleSet extends RuleSet
 {
     /**
-     * Flat points for each non-duplicate GOTA contact, ignored by QSO multiplier.
+     * GOTA bonus points for each non-duplicate GOTA contact, on top of its QSO
+     * points and outside the power multiplier.
      */
     public function gotaPointsPerContact(): int;
 

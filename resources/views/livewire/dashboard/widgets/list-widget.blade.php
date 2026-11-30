@@ -1,5 +1,5 @@
 {{--
-    SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+    SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
     SPDX-License-Identifier: GPL-3.0-or-later
 --}}
 {{--
@@ -34,7 +34,7 @@ Size variants:
 <x-card body-class="flex flex-col min-h-0" class="h-full flex flex-col" shadow>
     {{-- Card Title --}}
     <div class="@if($size === 'tv') mb-4 @else mb-3 @endif">
-        <h3 class="{{ $titleSize }} font-bold text-base-content">{{ $title }}</h3>
+        <h2 class="{{ $titleSize }} font-bold text-base-content">{{ $title }}</h2>
     </div>
 
     <div class="flex-1 min-h-0">
@@ -58,15 +58,15 @@ Size variants:
                                         {{ $item['callsign'] }}
                                     </div>
                                     <div class="@if($size === 'tv') text-base @else text-xs @endif text-base-content/70 flex-shrink-0">
-                                        {{ $item['time_ago'] }}
+                                        {{ spoken($item['time_ago'], spokenDuration($item['time_ago'])) }}
                                     </div>
                                 </div>
                                 {{-- Band, Mode, Operator Row --}}
                                 <div class="flex items-center gap-3 @if($size === 'tv') text-lg @else text-sm @endif text-base-content/80">
                                     <span class="font-medium">{{ $item['band'] }}</span>
-                                    <span class="text-base-content/50">•</span>
+                                    <span class="text-base-content/70">•</span>
                                     <span class="font-medium">{{ $item['mode'] }}</span>
-                                    <span class="text-base-content/50">•</span>
+                                    <span class="text-base-content/70">•</span>
                                     <span>{{ $item['operator'] }}</span>
                                 </div>
                             </div>
@@ -86,7 +86,7 @@ Size variants:
                                 {{-- Operator and Band Row --}}
                                 <div class="flex items-center gap-2 @if($size === 'tv') text-lg @else text-sm @endif text-base-content/80">
                                     <span>{{ $item['operator_name'] }}</span>
-                                    <span class="text-base-content/50">operating on</span>
+                                    <span class="text-base-content/70">operating on</span>
                                     <span class="font-medium">{{ $item['band'] }}</span>
                                     <span class="font-medium">{{ $item['mode'] }}</span>
                                 </div>
@@ -109,7 +109,7 @@ Size variants:
                             <div class="flex flex-col gap-1.5">
                                 <div class="flex items-baseline justify-between gap-3">
                                     <div class="@if($size === 'tv') text-2xl @else text-lg @endif font-bold font-mono break-words min-w-0">
-                                        {{ $item['from'] }} <span class="font-normal text-base-content/50">&rarr;</span> {{ $item['to'] }}
+                                        {{ $item['from'] }} <span class="font-normal text-base-content/70" aria-hidden="true">&rarr;</span><span class="sr-only">to</span> {{ $item['to'] }}
                                     </div>
                                     <div class="@if($size === 'tv') text-base @else text-xs @endif text-base-content/70 flex-shrink-0">
                                         {{ $item['time_ago'] }}
@@ -186,7 +186,7 @@ Size variants:
                                             Assigned to {{ $item['assigned_to'] }}
                                         </span>
                                     @else
-                                        <span class="@if($size === 'tv') text-lg @else text-sm @endif text-base-content/50 italic">
+                                        <span class="@if($size === 'tv') text-lg @else text-sm @endif text-base-content/70 italic">
                                             Not assigned
                                         </span>
                                     @endif
@@ -243,7 +243,7 @@ Size variants:
                         {{ $empty['title'] }}
                     </div>
                     @if($empty['message'])
-                        <div class="{{ $messageSize }} text-base-content/50">
+                        <div class="{{ $messageSize }} text-base-content/70">
                             {{ $empty['message'] }}
                         </div>
                     @endif

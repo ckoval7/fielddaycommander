@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 /**
@@ -11,12 +11,131 @@
  * Usage in Blade:
  *   <div x-data="contactQueue(sessionId, csrfToken)">
  */
+import { announce } from './announcer';
+import { spokenAbbreviations } from '../spoken';
+
+/** Where the Advanced Fields panel's open state is kept on this device. */
+const ADVANCED_OPEN_KEY = 'fd-commander-advanced-open';
+
+/** Where a half-typed contact waits while a band/mode switch loads the new session. */
+const SWITCH_DRAFT_KEY = 'fd-commander-switch-draft';
+
+/** RST (59, 599) or a digital-mode dB report (-10, +05). Matches AdvancedContactFields. */
+const RST_PATTERN = /^([1-5][1-9][1-9]?|[+-]\d{1,2})$/;
+
+/** A 4- or 6-character Maidenhead locator. */
+const GRID_PATTERN = /^[A-R]{2}\d{2}([A-X]{2})?$/i;
+
+/** Words that switch mode when typed alone in the exchange box, by mode category. */
+const MODE_COMMANDS = {
+    CW: 'CW',
+    PH: 'Phone',
+    PHONE: 'Phone',
+    SSB: 'Phone',
+    VOICE: 'Phone',
+    DIG: 'Digital',
+    DIGI: 'Digital',
+    DIGITAL: 'Digital',
+    DATA: 'Digital',
+};
+
+function emptyAdvancedFields(frequency = '') {
+    return { frequency, rst_sent: '', rst_received: '', grid_square: '', contact_name: '', notes: '' };
+}
+
+function readStorage(storage, key) {
+    try {
+        return storage.getItem(key);
+    } catch {
+        return null;
+    }
+}
+
+function writeStorage(storage, key, value) {
+    try {
+        if (value === null) {
+            storage.removeItem(key);
+        } else {
+            storage.setItem(key, value);
+        }
+    } catch {
+        // Private windows and blocked storage: the feature still works for this page.
+    }
+}
+
+/** Prefix of the localStorage keys that hold each session's queue. */
+const QUEUE_KEY_PREFIX = 'fd-commander-queue-';
+
+/**
+ * Session ids of the unsynced contacts in the stored queue under this key.
+ * An unreadable queue can't be vouched for, so it keeps its own session.
+ */
+function unsyncedSessionIds(storage, key) {
+    let entries;
+    try {
+        entries = JSON.parse(storage.getItem(key) ?? '[]');
+    } catch {
+        const id = Number.parseInt(key.slice(QUEUE_KEY_PREFIX.length), 10);
+        return Number.isInteger(id) ? [id] : [];
+    }
+    return (Array.isArray(entries) ? entries : [])
+        .filter(c => c?.status !== 'synced' && Number.isInteger(c?.operating_session_id))
+        .map(c => c.operating_session_id);
+}
+
+/**
+ * Ids of every session this browser still holds unsynced contacts for,
+ * across all stored queues (a band/mode switch carries contacts into the
+ * next session's queue). Null when localStorage can't be read.
+ */
+export function queuedSessionIds(storage = localStorage) {
+    try {
+        const ids = new Set();
+        for (let i = 0; i < storage.length; i++) {
+            const key = storage.key(i);
+            if (!key?.startsWith(QUEUE_KEY_PREFIX)) {
+                continue;
+            }
+            for (const id of unsyncedSessionIds(storage, key)) {
+                ids.add(id);
+            }
+        }
+        return [...ids];
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Add the queue report to a sign-out form so the server keeps sessions that
+ * still have contacts waiting here and removes the empty rest. Leaves the
+ * form alone when storage can't be read, and the server then keeps them all.
+ */
+export function stampQueuedSessions(form) {
+    const ids = queuedSessionIds();
+    if (ids === null || !form) {
+        return;
+    }
+    const set = (name, value) => {
+        let input = form.querySelector(`input[name="${name}"]`);
+        if (!input) {
+            input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = name;
+            form.appendChild(input);
+        }
+        input.value = value;
+    };
+    set('queue_checked', '1');
+    set('queued_sessions', ids.join(','));
+}
+
 export default function contactQueue(sessionId, csrfToken, sessionContext) {
     return {
         queue: [],
         isOnline: navigator.onLine,
         syncIntervalId: null,
-        storageKey: `fd-commander-queue-${sessionId}`,
+        storageKey: `${QUEUE_KEY_PREFIX}${sessionId}`,
         // True while the last attempt to save the queue to localStorage failed.
         storageFailing: false,
         recallIndex: -1,
@@ -33,9 +152,20 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
         clockOffsetMs: Number.isFinite(sessionContext?.server_time_ms)
             ? sessionContext.server_time_ms - Date.now()
             : 0,
+        // Advanced Fields. Frequency stays set between contacts; the rest
+        // clear once a contact is queued.
+        advanced: emptyAdvancedFields(),
+        advancedOpen: readStorage(localStorage, ADVANCED_OPEN_KEY) === '1',
+        // The fields as they were before a recall loaded a contact's own.
+        advancedBeforeRecall: null,
+        // {band_id, name} when a dial frequency is on another band.
+        offBandSuggestion: null,
+        switching: false,
+        switchError: '',
 
         init() {
             this.loadQueue();
+            this.restoreSwitchDraft();
 
             globalThis.addEventListener('online', () => {
                 this.isOnline = true;
@@ -46,6 +176,23 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
             });
 
             this.syncIntervalId = setInterval(() => this.syncNext(), 3000);
+
+            // Screen readers hear what sighted operators see change.
+            this.$watch('parseError', (message) => {
+                if (message) {
+                    announce(spokenAbbreviations(message), { assertive: true });
+                }
+            });
+            this.$watch('isOnline', (online) => {
+                announce(online
+                    ? 'Online. Syncing contacts'
+                    : 'Offline. Saving contacts on this device', { assertive: !online });
+            });
+            this.$watch('recalledExchange', (exchange) => {
+                if (exchange) {
+                    announce(`${exchange}, editing. Enter saves, Delete deletes, Escape cancels`);
+                }
+            });
 
             // Drop queued copies once the server-rendered row for the same
             // contact lands, so the log never shows both or neither.
@@ -123,6 +270,23 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
                 && this.queue.some(c => c.status !== 'synced');
         },
 
+        /**
+         * Queued contacts that belong to this session. Contacts carried over
+         * from a band/mode switch count toward the session they were made in.
+         */
+        get sessionQueueCount() {
+            return this.queue.filter(c => c.operating_session_id === sessionId).length;
+        },
+
+        /**
+         * True while a contact made in this session hasn't synced yet. Ending
+         * or switching away then keeps the session even if the server has no
+         * contacts for it, so the queued ones still have somewhere to land.
+         */
+        get hasUnsyncedSessionContacts() {
+            return this.queue.some(c => c.operating_session_id === sessionId && c.status !== 'synced');
+        },
+
         get failedCount() {
             return this.failedContacts.length;
         },
@@ -183,6 +347,7 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
                 gota_operator_last_name: contactData.gota_operator_last_name || null,
                 gota_operator_callsign: contactData.gota_operator_callsign || null,
                 gota_operator_user_id: contactData.gota_operator_user_id || null,
+                ...this.emptyToNull(contactData.advanced ?? {}),
                 qso_time: new Date(this.serverNow()).toISOString(),
                 clock_offset_ms: this.clockOffsetMs,
                 status: 'pending',
@@ -194,6 +359,8 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
             this.queue.unshift(entry);
             this.saveQueue();
             void this.syncNext();
+
+            return entry;
         },
 
         /**
@@ -207,6 +374,18 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
                 return;
             }
 
+            const command = this.parseSwitchCommand(rawInput);
+            if (command) {
+                void this.switchBandMode(command.band_id, command.mode_id, { keepDraft: false });
+                return;
+            }
+
+            const restriction = this.restrictedBandCommand(rawInput);
+            if (restriction) {
+                this.parseError = restriction;
+                return;
+            }
+
             if (sessionContext.is_gota && !this.hasGotaOperator()) {
                 this.parseError = 'Enter the GOTA operator in the GOTA Operator panel before logging.';
                 return;
@@ -215,7 +394,12 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
             const parsed = this.parseExchange(rawInput);
             if (!parsed) return; // parseError already set
 
-            this.enqueue({
+            const advanced = this.parseAdvancedFields();
+            if (!advanced) return; // parseError already set
+
+            const dupeHint = this.liveDupeHint(rawInput);
+
+            const entry = this.enqueue({
                 band_id: sessionContext.band_id,
                 mode_id: sessionContext.mode_id,
                 submode: sessionContext.submode || null,
@@ -229,11 +413,15 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
                 gota_operator_last_name: sessionContext.gota_operator_last_name || null,
                 gota_operator_callsign: sessionContext.gota_operator_callsign || null,
                 gota_operator_user_id: sessionContext.gota_operator_user_id || null,
+                advanced,
             });
+
+            this.announceLogged(entry, dupeHint);
 
             // Clear input and refocus
             inputEl.value = '';
             this.parseError = '';
+            this.advanced = emptyAdvancedFields(this.advanced.frequency);
             // Sync Livewire state so wire:model.live stays in sync
             const wire = globalThis.Livewire?.find(inputEl.closest(String.raw`[wire\:id]`)?.getAttribute('wire:id'));
             if (wire) {
@@ -250,6 +438,77 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
         parseError: '',
 
         /**
+         * How long to wait for the server's answer before confirming a logged
+         * contact without it.
+         */
+        announceFallbackMs: 3000,
+
+        /** Confirmations waiting on the server's dupe verdict, keyed by uuid. */
+        pendingAnnouncements: {},
+
+        /**
+         * Whether the live dupe check already flagged exactly this exchange.
+         * It lags fast typing, so it is only a fallback for the server's answer.
+         */
+        liveDupeHint(rawInput) {
+            const wire = this.$wire;
+            return Boolean(wire?.isDuplicate)
+                && String(wire?.exchangeInput ?? '').trim().toUpperCase() === rawInput.toUpperCase();
+        },
+
+        /**
+         * Confirm a logged contact to screen readers. Online, wait for the sync
+         * response so the dupe flag is the one the contact was stored with;
+         * offline, or if the server is slow, fall back to the live dupe check.
+         */
+        announceLogged(entry, dupeHint) {
+            if (!this.isOnline) {
+                this.speakLogged(entry.callsign, dupeHint, true);
+                return;
+            }
+
+            this.pendingAnnouncements[entry.uuid] = {
+                callsign: entry.callsign,
+                dupeHint,
+                timer: setTimeout(() => this.settleAnnouncement(entry.uuid), this.announceFallbackMs),
+            };
+        },
+
+        /**
+         * Speak a waiting confirmation once, with the server's dupe verdict
+         * when there is one and the live check's otherwise.
+         */
+        settleAnnouncement(uuid, isDupe = null, savedLocally = false) {
+            const pending = this.takeAnnouncement(uuid);
+            if (pending) {
+                this.speakLogged(pending.callsign, isDupe ?? pending.dupeHint, savedLocally);
+            }
+        },
+
+        /** Drop a waiting confirmation, e.g. when a sync failure is announced instead. */
+        takeAnnouncement(uuid) {
+            const pending = this.pendingAnnouncements[uuid];
+            if (pending) {
+                clearTimeout(pending.timer);
+                delete this.pendingAnnouncements[uuid];
+            }
+            return pending ?? null;
+        },
+
+        speakLogged(callsign, isDupe, savedLocally) {
+            const parts = [`${callsign} logged`];
+
+            if (isDupe) {
+                parts.push('dupe');
+            }
+            if (savedLocally) {
+                parts.push('saved on this device');
+            }
+
+            announce(parts.join(', '));
+        },
+
+        /**
          * GOTA contacts are credited to the GOTA operator: a linked user, or a first and last name.
          */
         hasGotaOperator() {
@@ -263,7 +522,7 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
          * Format: CALLSIGN CLASS SECTION (e.g. "W1AW 3A CT")
          */
         parseExchange(input) {
-            const tokens = input.toUpperCase().trim().split(/\s+/);
+            const tokens = input.toUpperCase().replaceAll('Ø', '0').trim().split(/\s+/);
 
             if (tokens.length < 3) {
                 this.parseError = 'Enter callsign, class, and section (e.g. W1AW 3A CT)';
@@ -275,7 +534,7 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
             }
 
             const callsign = tokens[0];
-            if (callsign.length < 3 || callsign.length > 10 ||
+            if (callsign.length < 3 || callsign.length > 20 ||
                 !/\d/.test(callsign) || !/[A-Z]/.test(callsign) ||
                 !/^[A-Z0-9/]+$/.test(callsign)) {
                 this.parseError = `Invalid callsign: ${callsign}`;
@@ -313,6 +572,301 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
         },
 
         /**
+         * Check and convert the Advanced Fields for queuing, or return null
+         * with parseError set. A frequency on another band offers a switch.
+         */
+        parseAdvancedFields() {
+            this.offBandSuggestion = null;
+            const fields = this.advanced;
+            const result = {};
+
+            const frequency = String(fields.frequency ?? '').trim();
+            if (frequency !== '') {
+                const frequencyHz = this.parseFrequency(frequency);
+                if (frequencyHz === null) {
+                    return null;
+                }
+                result.frequency_hz = frequencyHz;
+            }
+
+            for (const [field, label] of [['rst_sent', 'sent'], ['rst_received', 'received']]) {
+                const value = String(fields[field] ?? '').trim().toUpperCase();
+                if (value !== '' && !RST_PATTERN.test(value)) {
+                    this.parseError = `Invalid ${label} report: ${value} (e.g. 59, 599, or -10)`;
+                    return null;
+                }
+                result[field] = value;
+            }
+
+            const grid = String(fields.grid_square ?? '').trim();
+            if (grid !== '' && !GRID_PATTERN.test(grid)) {
+                this.parseError = `Invalid grid square: ${grid} (e.g. FN31 or FN31pr)`;
+                return null;
+            }
+            result.grid_square = grid === '' ? '' : grid.slice(0, 4).toUpperCase() + grid.slice(4).toLowerCase();
+            result.contact_name = String(fields.contact_name ?? '').trim().slice(0, 50);
+            result.notes = String(fields.notes ?? '').trim().slice(0, 500);
+
+            return result;
+        },
+
+        /**
+         * Convert a frequency in MHz to Hz, or return null with parseError
+         * set. A frequency on another band offers a switch.
+         */
+        parseFrequency(frequency) {
+            const mhz = Number(frequency.replace(',', '.'));
+            if (!Number.isFinite(mhz) || mhz <= 0) {
+                this.parseError = `Invalid frequency: ${frequency} (enter MHz, e.g. 14.074)`;
+                return null;
+            }
+            const bandId = this.bandIdForMhz(mhz);
+            const range = sessionContext.band_ranges?.[sessionContext.band_id];
+            if (range && bandId !== sessionContext.band_id) {
+                if (bandId) {
+                    this.offBandSuggestion = { band_id: bandId, name: sessionContext.band_ranges[bandId].name };
+                    this.parseError = `${frequency} MHz is on ${this.offBandSuggestion.name}, not ${range.name}.`;
+                } else {
+                    this.parseError = `${frequency} MHz is not on ${range.name}.`;
+                }
+                return null;
+            }
+            return Math.round(mhz * 1_000_000);
+        },
+
+        /**
+         * The band a frequency in MHz falls on, or null.
+         */
+        bandIdForMhz(mhz) {
+            for (const [id, range] of Object.entries(sessionContext.band_ranges ?? {})) {
+                if (mhz >= range.low && mhz <= range.high) {
+                    return Number(id);
+                }
+            }
+            return null;
+        },
+
+        /**
+         * Blank strings as null, so the server stores nothing rather than ''.
+         */
+        emptyToNull(fields) {
+            return Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, value === '' ? null : value]));
+        },
+
+        get frequencyPlaceholder() {
+            return String(sessionContext.band_ranges?.[sessionContext.band_id]?.low ?? '');
+        },
+
+        get reportPlaceholder() {
+            return { CW: '599', Phone: '59', Digital: '-10' }[sessionContext.mode_category] ?? '59';
+        },
+
+        /** Digital reports need a minus sign, which phone number pads don't have. */
+        get reportInputMode() {
+            return sessionContext.mode_category === 'Digital' ? 'text' : 'numeric';
+        },
+
+        /**
+         * Clear what was typed for this contact. The frequency stays.
+         */
+        clearAdvanced() {
+            this.advanced = emptyAdvancedFields(this.advanced.frequency);
+            this.offBandSuggestion = null;
+            this.parseError = '';
+        },
+
+        toggleAdvanced(focusFirst = false) {
+            this.advancedOpen = !this.advancedOpen;
+            writeStorage(localStorage, ADVANCED_OPEN_KEY, this.advancedOpen ? '1' : '0');
+            if (this.advancedOpen && focusFirst) {
+                // After x-show has displayed the panel; a hidden field can't take focus.
+                this.$nextTick(() => requestAnimationFrame(() => document.getElementById('log-frequency')?.focus()));
+            } else if (!this.advancedOpen) {
+                document.getElementById('exchange-input')?.focus();
+            }
+        },
+
+        /**
+         * A band and/or mode typed alone in the exchange box ("40M", "40",
+         * "CW", "20M CW"), as the session it switches to, or null when the
+         * input is anything else.
+         */
+        parseSwitchCommand(input) {
+            const tokens = input.toUpperCase().trim().split(/\s+/);
+            if (tokens.length === 0 || tokens.length > 2) {
+                return null;
+            }
+
+            let bandId = null;
+            let modeId = null;
+            for (const token of tokens) {
+                const band = (sessionContext.bands ?? []).find(b =>
+                    b.name.toUpperCase() === token || b.name.toUpperCase() === `${token}M`
+                );
+                const category = MODE_COMMANDS[token];
+                const mode = category ? (sessionContext.modes ?? []).find(m => m.category === category) : null;
+
+                if (band && bandId === null) {
+                    bandId = band.id;
+                } else if (mode && modeId === null) {
+                    modeId = mode.id;
+                } else {
+                    return null;
+                }
+            }
+
+            return {
+                band_id: bandId ?? sessionContext.band_id,
+                mode_id: modeId ?? sessionContext.mode_id,
+            };
+        },
+
+        /**
+         * Why a band typed alone ("20M", "20M CW") can't be used at this
+         * station, or null when the input isn't such a band.
+         */
+        restrictedBandCommand(input) {
+            const tokens = input.toUpperCase().trim().split(/\s+/);
+            if (tokens.length === 0 || tokens.length > 2) {
+                return null;
+            }
+
+            let restricted = null;
+            for (const token of tokens) {
+                const band = (sessionContext.restricted_bands ?? []).find(b =>
+                    b.name.toUpperCase() === token || b.name.toUpperCase() === `${token}M`
+                );
+
+                if (band && restricted === null) {
+                    restricted = band;
+                } else if (!MODE_COMMANDS[token]) {
+                    return null;
+                }
+            }
+
+            return restricted?.message ?? null;
+        },
+
+        /**
+         * End this session and continue on another band and mode. Contacts
+         * still waiting to sync move to the new session's queue (they keep
+         * their own session, band and mode), the frequency comes along when
+         * it's on the new band, and with keepDraft so does the half-typed
+         * contact. With logOnArrival that contact is logged on the new
+         * session as soon as it loads (the off-band frequency offer).
+         */
+        async switchBandMode(bandId, modeId, { keepDraft = true, logOnArrival = false } = {}) {
+            bandId = Number(bandId);
+            modeId = Number(modeId);
+            this.switchError = '';
+
+            if (this.switching || (bandId === sessionContext.band_id && modeId === sessionContext.mode_id)) {
+                return;
+            }
+            if (!navigator.onLine) {
+                this.switchError = 'You are offline. Reconnect to change band or mode.';
+                return;
+            }
+
+            this.switching = true;
+            let result;
+            try {
+                result = await this.$wire.switchBandMode(bandId, modeId, !this.hasUnsyncedSessionContacts);
+            } catch (e) {
+                console.warn('Band/mode switch failed:', e);
+                result = null;
+            }
+
+            if (!result?.ok) {
+                this.switching = false;
+                this.switchError = result?.message ?? 'Band and mode could not be changed. Try again.';
+                return;
+            }
+
+            this.carryQueueTo(result.session_id);
+
+            // The frequency rides along when it's on the new band. With
+            // keepDraft, so does the contact being typed.
+            const input = document.getElementById('exchange-input');
+            const range = sessionContext.band_ranges?.[bandId];
+            const mhz = Number(String(this.advanced.frequency ?? '').replace(',', '.'));
+            const keepFrequency = range && Number.isFinite(mhz) && mhz >= range.low && mhz <= range.high;
+            writeStorage(sessionStorage, SWITCH_DRAFT_KEY, JSON.stringify({
+                session_id: result.session_id,
+                exchange: keepDraft ? (input?.value ?? '') : '',
+                log_on_arrival: keepDraft && logOnArrival,
+                advanced: {
+                    ...(keepDraft ? this.advanced : emptyAdvancedFields()),
+                    frequency: keepFrequency ? this.advanced.frequency : '',
+                },
+            }));
+
+            if (globalThis.Livewire?.navigate) {
+                globalThis.Livewire.navigate(result.url);
+            } else {
+                globalThis.location.assign(result.url);
+            }
+        },
+
+        /**
+         * Move every unsynced contact into another session's stored queue.
+         */
+        carryQueueTo(newSessionId) {
+            const waiting = this.queue.filter(c => c.status !== 'synced');
+            if (waiting.length === 0) {
+                return;
+            }
+            const key = `${QUEUE_KEY_PREFIX}${newSessionId}`;
+            let existing = [];
+            try {
+                existing = JSON.parse(readStorage(localStorage, key) ?? '[]');
+            } catch {
+                existing = [];
+            }
+            const known = new Set(existing.map(c => c.uuid));
+            writeStorage(localStorage, key, JSON.stringify([...waiting.filter(c => !known.has(c.uuid)), ...existing]));
+            this.queue = [];
+            writeStorage(localStorage, this.storageKey, null);
+        },
+
+        /**
+         * Refill the composer with what was being typed when the band or
+         * mode was switched.
+         */
+        restoreSwitchDraft() {
+            const raw = readStorage(sessionStorage, SWITCH_DRAFT_KEY);
+            if (!raw) {
+                return;
+            }
+            writeStorage(sessionStorage, SWITCH_DRAFT_KEY, null);
+            try {
+                const draft = JSON.parse(raw);
+                if (draft.session_id !== sessionId) {
+                    return;
+                }
+                this.advanced = { ...emptyAdvancedFields(), ...draft.advanced };
+                if (draft.exchange) {
+                    this.$nextTick(() => {
+                        const input = document.getElementById('exchange-input');
+                        if (!input) {
+                            return;
+                        }
+                        input.value = draft.exchange;
+                        input.focus();
+                        if (draft.log_on_arrival) {
+                            // Anything that doesn't pass stays in the box with its error.
+                            this.logContact(input);
+                        } else {
+                            input.dispatchEvent(new Event('input', { bubbles: true }));
+                        }
+                    });
+                }
+            } catch {
+                // A malformed draft is dropped; the operator retypes.
+            }
+        },
+
+        /**
          * Current time on the server's clock, in epoch ms.
          */
         serverNow() {
@@ -346,6 +900,41 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
         isFutureTimeError(entry) {
             return entry.last_error_code === 'qso_time_in_future'
                 || (entry.last_error ?? '').includes('dated in the future');
+        },
+
+        /**
+         * The server turned a queued contact down (422): re-date it once if it
+         * was stamped in the future, otherwise mark it failed.
+         */
+        handleRejectedSync(candidate, errorData) {
+            if (errorData.code === 'qso_time_in_future' && !candidate.restamped) {
+                // Stamped with a wrong clock offset (or before offsets
+                // were measured): re-date it on the server clock once
+                // and send it again.
+                if (Number.isFinite(errorData.server_time)) {
+                    this.clockOffsetMs = errorData.server_time - Date.now();
+                }
+                this.restamp(candidate);
+                candidate.restamped = true;
+                candidate.status = 'pending';
+                this.saveQueue();
+                return;
+            }
+            candidate.status = 'failed';
+            candidate.attempts++;
+            candidate.lastAttemptTime = Date.now();
+            candidate.last_error = errorData.message || 'Contact could not be synced. Check its details.';
+            candidate.last_error_code = errorData.code ?? null;
+            this.saveQueue();
+            this.takeAnnouncement(candidate.uuid);
+            // Retries fail the same way; say it once.
+            if (candidate.attempts === 1) {
+                this.announceSyncFailure(candidate);
+            }
+        },
+
+        announceSyncFailure(candidate) {
+            announce(`${candidate.callsign} sync failed. ${candidate.last_error}`, { assertive: true });
         },
 
         async syncNext() {
@@ -398,13 +987,20 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
                         gota_operator_last_name: candidate.gota_operator_last_name || null,
                         gota_operator_callsign: candidate.gota_operator_callsign || null,
                         gota_operator_user_id: candidate.gota_operator_user_id || null,
+                        frequency_hz: candidate.frequency_hz ?? null,
+                        rst_sent: candidate.rst_sent ?? null,
+                        rst_received: candidate.rst_received ?? null,
+                        grid_square: candidate.grid_square ?? null,
+                        contact_name: candidate.contact_name ?? null,
+                        notes: candidate.notes ?? null,
                     }),
                 });
 
                 this.measureClockOffset(response, sentAt);
 
                 if (response.ok) {
-                    await response.json();
+                    const result = await response.json();
+                    this.settleAnnouncement(candidate.uuid, Boolean(result?.is_duplicate));
 
                     // Keep the entry on screen as 'synced' until the refreshed
                     // server row replaces it (see pruneConfirmed), so the log
@@ -424,38 +1020,22 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
                     // reliable after wire:navigate SPA transitions.
                     globalThis.Livewire?.dispatch('contact-synced');
                 } else if (response.status === 422) {
-                    const errorData = await response.json();
-                    if (errorData.code === 'qso_time_in_future' && !candidate.restamped) {
-                        // Stamped with a wrong clock offset (or before offsets
-                        // were measured): re-date it on the server clock once
-                        // and send it again.
-                        if (Number.isFinite(errorData.server_time)) {
-                            this.clockOffsetMs = errorData.server_time - Date.now();
-                        }
-                        this.restamp(candidate);
-                        candidate.restamped = true;
-                        candidate.status = 'pending';
-                        this.saveQueue();
-                        return;
-                    }
-                    candidate.status = 'failed';
-                    candidate.attempts++;
-                    candidate.lastAttemptTime = Date.now();
-                    candidate.last_error = errorData.message || 'Contact could not be synced. Check its details.';
-                    candidate.last_error_code = errorData.code ?? null;
-                    this.saveQueue();
+                    this.handleRejectedSync(candidate, await response.json());
                 } else if (response.status === 401 || response.status === 419) {
                     // Session or CSRF expired - stop retrying, user must refresh
                     candidate.status = 'failed';
                     candidate.attempts = 999;
                     candidate.last_error = 'Session expired. Please refresh the page, then retry.';
                     this.saveQueue();
+                    this.takeAnnouncement(candidate.uuid);
+                    this.announceSyncFailure(candidate);
                 } else {
                     // Transient server error - retry
                     candidate.status = 'pending';
                     candidate.attempts++;
                     candidate.lastAttemptTime = Date.now();
                     this.saveQueue();
+                    this.settleAnnouncement(candidate.uuid, null, true);
                 }
             } catch (e) {
                 // Network error (fetch threw) - queue contact for retry with backoff
@@ -464,6 +1044,7 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
                 candidate.attempts++;
                 candidate.lastAttemptTime = Date.now();
                 this.saveQueue();
+                this.settleAnnouncement(candidate.uuid, null, true);
             }
         },
 
@@ -511,6 +1092,7 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
                     exchangeClass: entry.exchange_class,
                     section: entry.section_code || '',
                     fullExchange: `${entry.callsign} ${entry.exchange_class} ${entry.section_code || ''}`.trim(),
+                    advanced: this.advancedFromStored(entry),
                 });
             }
 
@@ -518,8 +1100,9 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
             // table renders oldest → newest, so walk it backwards.
             const rows = [...document.querySelectorAll(String.raw`tr[wire\:key^="contact-"]`)].reverse();
             rows.forEach(row => {
-                // Skip deleted rows (they have line-through class)
-                if (row.classList.contains('line-through')) return;
+                // Skip deleted rows (they have line-through class) and
+                // read-only rows from earlier sessions.
+                if (row.classList.contains('line-through') || row.dataset.earlierSession !== undefined) return;
                 const callsignCell = row.querySelector('td:nth-child(3)');
                 const exchangeClassCell = row.querySelector('td:nth-child(4)');
                 const sectionCell = row.querySelector('td:nth-child(5)');
@@ -537,6 +1120,7 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
                         exchangeClass,
                         section,
                         fullExchange: `${callsign} ${exchangeClass} ${section}`,
+                        advanced: this.advancedFromStored(JSON.parse(row.dataset.advanced || '{}')),
                     });
                 }
             });
@@ -613,6 +1197,8 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
 
             inputEl.value = contact.fullExchange;
             this.recalledExchange = contact.fullExchange;
+            this.advancedBeforeRecall ??= { ...this.advanced };
+            this.advanced = contact.advanced ?? emptyAdvancedFields();
 
             if (contact.source === 'queue') {
                 this.recalledUuid = contact.uuid;
@@ -649,6 +1235,10 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
             this.recalledContactId = null;
             this.recalledUuid = null;
             this.recalledExchange = '';
+            if (this.advancedBeforeRecall) {
+                this.advanced = this.advancedBeforeRecall;
+                this.advancedBeforeRecall = null;
+            }
             if (inputEl) {
                 inputEl.value = '';
                 const wire = globalThis.Livewire?.find(inputEl.closest(String.raw`[wire\:id]`)?.getAttribute('wire:id'));
@@ -669,6 +1259,7 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
                 this.recalledUuid = null;
                 this.queue = this.queue.filter(c => c.uuid !== uuid);
                 this.saveQueue();
+                announce(`${this.recalledExchange} deleted`);
                 globalThis.Livewire?.dispatch('contact-discarded');
                 this.exitRecall(inputEl);
                 return;
@@ -685,54 +1276,130 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
             }
         },
 
-        saveRecalled(inputEl) {
+        async saveRecalled(inputEl) {
             if (!this.isRecalling) return;
 
             const exchange = inputEl.value.trim();
             if (!exchange) return;
 
-            // Queue-sourced edit: parse client-side, mutate queue entry in place,
-            // clear the sync lock back to 'pending' and kick sync.
             if (this.recalledUuid) {
-                const parsed = this.parseExchange(exchange);
-                if (!parsed) {
-                    // parseError is already set by parseExchange; stay in recall mode.
-                    return;
-                }
-
-                const entry = this.queue.find(c => c.uuid === this.recalledUuid);
-                if (entry) {
-                    entry.callsign = parsed.callsign;
-                    entry.section_id = parsed.section_id;
-                    entry.section_code = parsed.section_code;
-                    entry.exchange_class = (parsed.transmitter_count + parsed.class_code).toUpperCase();
-                    entry.status = 'pending';
-                    entry.attempts = 0;
-                    entry.last_error = null;
-                    entry.lastAttemptTime = 0;
-                    delete entry._prevStatus;
-                    this.schedulePendingIndicator(entry);
-                    this.saveQueue();
-                }
-
-                // exitRecall would try to release the lock, but we've already
-                // transitioned the entry to 'pending'. Clear recalledUuid first
-                // so _releaseRecallLock is a no-op.
-                this.recalledUuid = null;
-                this.exitRecall(inputEl);
-                void this.syncNext();
+                this._saveQueuedEdit(inputEl, exchange);
                 return;
             }
 
-            // Server-sourced edit: delegate to Livewire.
             if (this.recalledContactId) {
-                const contactId = this.recalledContactId;
-                const wire = globalThis.Livewire?.find(inputEl.closest(String.raw`[wire\:id]`)?.getAttribute('wire:id'));
-                if (wire) {
-                    wire.call('updateContact', contactId, exchange);
-                }
-                this.exitRecall(inputEl);
+                await this._saveServerEdit(inputEl, exchange);
             }
+        },
+
+        /**
+         * Queue-sourced edit: parse client-side, mutate the queue entry in
+         * place, clear the sync lock back to 'pending' and kick sync.
+         */
+        _saveQueuedEdit(inputEl, exchange) {
+            const parsed = this.parseExchange(exchange);
+            if (!parsed) {
+                // parseError is already set by parseExchange; stay in recall mode.
+                return;
+            }
+            const advanced = this.parseAdvancedFields();
+            if (!advanced) {
+                return;
+            }
+
+            const entry = this.queue.find(c => c.uuid === this.recalledUuid);
+            if (entry) {
+                Object.assign(entry, this.emptyToNull(advanced));
+                entry.callsign = parsed.callsign;
+                entry.section_id = parsed.section_id;
+                entry.section_code = parsed.section_code;
+                entry.exchange_class = (parsed.transmitter_count + parsed.class_code).toUpperCase();
+                entry.status = 'pending';
+                entry.attempts = 0;
+                entry.last_error = null;
+                entry.lastAttemptTime = 0;
+                delete entry._prevStatus;
+                this.schedulePendingIndicator(entry);
+                this.saveQueue();
+                announce(`${entry.callsign} saved`);
+            }
+
+            // exitRecall would try to release the lock, but we've already
+            // transitioned the entry to 'pending'. Clear recalledUuid first
+            // so _releaseRecallLock is a no-op.
+            this.recalledUuid = null;
+            this.exitRecall(inputEl);
+            void this.syncNext();
+        },
+
+        /**
+         * Server-sourced edit: delegate to Livewire.
+         */
+        async _saveServerEdit(inputEl, exchange) {
+            const advanced = this.parseAdvancedFields();
+            if (!advanced) {
+                return;
+            }
+            const contactId = this.recalledContactId;
+            const wire = globalThis.Livewire?.find(inputEl.closest(String.raw`[wire\:id]`)?.getAttribute('wire:id'));
+            if (!wire) {
+                return;
+            }
+            // Stay in edit mode until the server accepts the edit, so a
+            // rejected one keeps its text and shows why.
+            let error;
+            try {
+                error = await wire.call('updateContact', contactId, exchange, this.emptyToNull(advanced));
+            } catch {
+                error = 'The edit wasn\'t saved. Check the connection and try again.';
+            }
+            if (error) {
+                this.parseError = error;
+                return;
+            }
+            this.parseError = '';
+            this.exitRecall(inputEl);
+        },
+
+        /**
+         * The QSO log's details line for a queued contact. Mirrors
+         * AdvancedContactFields::summary().
+         */
+        queuedSummary(contact) {
+            const reports = contact.rst_sent || contact.rst_received
+                ? `${contact.rst_sent || '–'}/${contact.rst_received || '–'}`
+                : null;
+            return [
+                contact.frequency_hz ? String(contact.frequency_hz / 1_000_000) : null,
+                reports,
+                contact.grid_square,
+                contact.contact_name,
+            ].filter(Boolean).join(' · ');
+        },
+
+        /**
+         * A short note of what's filled in, shown on the Advanced Fields
+         * toggle while the panel is closed.
+         */
+        get advancedSummary() {
+            const a = this.advanced;
+            const reports = a.rst_sent || a.rst_received ? `${a.rst_sent || '–'}/${a.rst_received || '–'}` : null;
+            return [a.frequency ? `${a.frequency} MHz` : null, reports, a.grid_square, a.contact_name, a.notes ? 'note' : null]
+                .filter(Boolean).join(' · ');
+        },
+
+        /**
+         * Advanced Fields form values from a queued or server contact.
+         */
+        advancedFromStored(stored) {
+            return {
+                frequency: stored.frequency_hz ? String(stored.frequency_hz / 1_000_000) : '',
+                rst_sent: stored.rst_sent ?? '',
+                rst_received: stored.rst_received ?? '',
+                grid_square: stored.grid_square ?? '',
+                contact_name: stored.contact_name ?? '',
+                notes: stored.notes ?? '',
+            };
         },
 
         loadQueue() {

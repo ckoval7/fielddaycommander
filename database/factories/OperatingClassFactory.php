@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace Database\Factories;
@@ -38,7 +38,6 @@ class OperatingClassFactory extends Factory
             'description' => 'Test Operating Class',
             'allows_gota' => true,
             'allows_free_vhf' => false,
-            'max_power_watts' => 150,
             'requires_emergency_power' => false,
         ];
     }

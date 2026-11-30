@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use App\Livewire\Stations\StationForm;
@@ -45,7 +45,6 @@ beforeEach(function () {
         'code' => '2A',
         'name' => 'Class 2A',
         'allows_gota' => true,
-        'max_power_watts' => 150,
         'requires_emergency_power' => false,
     ]);
 
@@ -110,7 +109,7 @@ test('sessions computed property returns sessions for the station ordered newest
         ->and($sessions->last()->id)->toBe($older->id);
 });
 
-test('totalQsoCount sums qso_count across all sessions for the station', function () {
+test('activity tab totals qso_count across all sessions for the station', function () {
     $band = Band::factory()->create();
     $mode = Mode::factory()->create();
     $op = User::factory()->create();
@@ -126,9 +125,9 @@ test('totalQsoCount sums qso_count across all sessions for the station', functio
         'mode_id' => $mode->id,
     ]);
 
-    $component = Livewire::test(StationForm::class, ['station' => $this->station]);
-
-    expect($component->instance()->totalQsoCount)->toBe(20);
+    Livewire::test(StationForm::class, ['station' => $this->station])
+        ->set('activeTab', 'activity')
+        ->assertSeeHtml('<div class="text-3xl font-bold">20</div>');
 });
 
 test('activity tab shows empty state when station has no sessions', function () {

@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use App\Livewire\Schedule\ScheduleTimeline;
@@ -348,7 +348,7 @@ describe('assigning', function () {
         $this->actingAs($this->manager);
 
         Livewire::test(ShiftDashboard::class)
-            ->assertSeeHtmlInOrder(['data-testid="gaps-card"', 'title="Assign a volunteer"', 'wire:click="openAssignModal('.$shift->id.')"']);
+            ->assertSeeHtmlInOrder(['data-testid="gaps-card"', 'aria-label="Assign a volunteer:', 'wire:click="openAssignModal('.$shift->id.')"']);
     });
 
     test('full shifts are not clickable', function () {

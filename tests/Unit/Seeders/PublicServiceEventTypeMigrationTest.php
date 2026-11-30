@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use App\Models\EventType;
@@ -8,7 +8,7 @@ use Database\Seeders\EventTypeSeeder;
 
 function publicServiceMigration(): object
 {
-    return require database_path('migrations/2026_10_19_212133_add_public_service_event_type.php');
+    return require database_path('migrations/2026_11_30_000000_add_public_service_event_type.php');
 }
 
 test('the migration adds the Public Service type to an already seeded install', function () {

@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Services;
@@ -12,7 +12,6 @@ use App\Models\Event;
 use App\Models\EventConfiguration;
 use App\Models\Station;
 use App\Models\User;
-use App\Notifications\Equipment\EquipmentCommitted;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -311,11 +310,20 @@ class StationCloneService
                 );
             }
 
+            // A past event's primary radio may have been deleted since; don't carry it over
+            $radioEquipmentId = $sourceStation->primaryRadio?->id;
+            if ($sourceStation->radio_equipment_id && ! $radioEquipmentId) {
+                $result['warnings'][] = sprintf(
+                    'The primary radio for station "%s" was deleted. Assign a radio to the cloned station before logging.',
+                    $sourceStation->name
+                );
+            }
+
             // Create the cloned station
             $clonedStation = Station::create([
                 'event_configuration_id' => $targetEventId,
                 'name' => $newName,
-                'radio_equipment_id' => $sourceStation->radio_equipment_id,
+                'radio_equipment_id' => $radioEquipmentId,
                 'is_gota' => $targetIsScored && $isGota,
                 'is_vhf_only' => $targetIsScored && $sourceStation->is_vhf_only,
                 'is_satellite' => $targetIsScored && $sourceStation->is_satellite,
@@ -394,14 +402,9 @@ class StationCloneService
                     $user
                 );
 
+                // EquipmentEventObserver emails the owner and managers.
                 if ($newEquipmentEvent) {
                     $result['equipment_assigned']++;
-
-                    // Send notification to equipment owner
-                    $this->sendEquipmentCommittedNotification(
-                        $newEquipmentEvent,
-                        $user
-                    );
                 }
             } else {
                 // Equipment is not available
@@ -625,46 +628,6 @@ class StationCloneService
             ]);
 
             return null;
-        }
-    }
-
-    /**
-     * Send equipment committed notification to the equipment owner.
-     *
-     * @param  EquipmentEvent  $equipmentEvent  The equipment event record
-     * @param  User  $user  The user who performed the clone
-     */
-    protected function sendEquipmentCommittedNotification(
-        EquipmentEvent $equipmentEvent,
-        User $user
-    ): void {
-        // Load equipment with owner relationship
-        $equipmentEvent->load('equipment.owner');
-        $equipment = $equipmentEvent->equipment;
-
-        if (! $equipment) {
-            return;
-        }
-
-        // Only notify the equipment owner (not the user doing the clone)
-        $owner = $equipment->owner;
-
-        if ($owner && $owner->id !== $user->id) {
-            try {
-                $owner->notify(new EquipmentCommitted($equipmentEvent, 'operator'));
-
-                Log::debug('Equipment committed notification sent', [
-                    'equipment_event_id' => $equipmentEvent->id,
-                    'owner_id' => $owner->id,
-                ]);
-            } catch (\Exception $e) {
-                // Log but don't fail the clone operation
-                Log::warning('Failed to send equipment committed notification', [
-                    'equipment_event_id' => $equipmentEvent->id,
-                    'owner_id' => $owner->id,
-                    'error' => $e->getMessage(),
-                ]);
-            }
         }
     }
 

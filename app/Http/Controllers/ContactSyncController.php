@@ -1,6 +1,6 @@
 <?php
 
-// SPDX-FileCopyrightText: 2026 Corey Koval <ckoval7@gmail.com>
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace App\Http\Controllers;
@@ -10,6 +10,8 @@ use App\Http\Requests\StoreContactSyncRequest;
 use App\Models\Contact;
 use App\Models\OperatingSession;
 use App\Services\DuplicateCheckService;
+use App\Support\AdvancedContactFields;
+use App\Support\EventSections;
 use App\Support\StationMode;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -73,9 +75,10 @@ class ContactSyncController extends Controller
             'submode' => $request->submode,
             'qso_time' => $request->qso_time,
             'callsign' => $request->callsign,
-            'section_id' => $request->section_id,
+            'section_id' => EventSections::countedSectionId((int) $request->section_id, $session->station->eventConfiguration?->event),
             'exchange_class' => $request->exchange_class,
             'power_watts' => $request->power_watts,
+            ...$request->safe()->only(AdvancedContactFields::FIELDS),
             'is_gota_contact' => $isGotaContact,
             'gota_operator_first_name' => $isGotaContact ? $request->gota_operator_first_name : null,
             'gota_operator_last_name' => $isGotaContact ? $request->gota_operator_last_name : null,
@@ -141,6 +144,10 @@ class ContactSyncController extends Controller
         $event = $session->station->eventConfiguration?->event;
         if (! $event || Carbon::parse($event->end_time)->lt($qsoTime)) {
             return response()->json(['message' => 'This event has ended. Use Transcribe Paper Log to enter contacts from paper logs.'], 422);
+        }
+
+        if ($event->operatingEndsAt()?->lt($qsoTime)) {
+            return response()->json(['message' => 'Your 24-hour operating period has ended. Use Transcribe Paper Log to enter contacts from paper logs.'], 422);
         }
 
         if (Carbon::parse($event->start_time)->gt($qsoTime)) {
