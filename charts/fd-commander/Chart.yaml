@@ -19,6 +19,11 @@ keywords:
 maintainers:
   - name: Corey Koval
 annotations:
+  # Raised whenever hosted Field Day Commander has to change with it:
+  # values-hosted.yaml, the values hosting sets, the setup:apply file format,
+  # sign-in link signatures, or the system_config and events columns it reads.
+  # Hosting never installs a contract it doesn't know.
+  fieldday.tools/hosted-contract: "1"
   catalog.cattle.io/certified: partner
   catalog.cattle.io/display-name: Field Day Commander
   catalog.cattle.io/release-name: fd-commander

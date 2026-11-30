@@ -162,7 +162,7 @@ Once both PR checks pass (`gh pr checks <number>`):
 3. Check **Unreleased** in `CHANGELOG.md` against `git log --no-merges <last tag>..dev`. Every change a user or self-hoster would notice needs an entry, including this release's own fixes and package updates, following the Changelog section of `CONTRIBUTING.md`. A fix for a bug that never reached a release gets no entry. Write new entries through the `docs-prose` skill. If the section is empty, ask whether there's anything to release.
 4. Change exactly three files:
    - `VERSION`: the new version, without the `v`
-   - `charts/fd-commander/Chart.yaml`: `appVersion: "YY.MM.N"`. Leave the chart's own `version: 0.1.0` alone.
+   - `charts/fd-commander/Chart.yaml`: `appVersion: "YY.MM.N"`. Leave the chart's own `version:` alone: the Docker image workflow publishes the chart at the tag's version, and fails if `appVersion` doesn't match the tag. If this release changes anything hosting relies on (`values-hosted.yaml`, `setup:apply`'s file format, sign-in link signatures, or the `system_config` and `events` columns), raise `fieldday.tools/hosted-contract` in the same file and tell the user, since hosted Field Day Commander won't offer the release until it supports the new number.
    - `CHANGELOG.md`: rename `## Unreleased` to `## YY.MM.N - YYYY-MM-DD` and add a fresh, empty `## Unreleased` above it.
 5. Commit as `chore(release): vYY.MM.N`, merge into `dev` with `--no-ff`, delete the branch, and bring `dev` into demo.
 6. Push both branches, then run `$S pr <number>` again until it passes on the bump commit.
