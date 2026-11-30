@@ -46,6 +46,7 @@ use App\Livewire\Messages\W1awBulletinForm;
 use App\Livewire\NetLog\NetLog;
 use App\Livewire\Profile\UserProfile;
 use App\Livewire\Relays\RelayEnrollment;
+use App\Livewire\Reports\ActivityLog;
 use App\Livewire\Reports\ReportsIndex;
 use App\Livewire\Schedule\ManageSchedule;
 use App\Livewire\Schedule\MyShifts;
@@ -313,6 +314,8 @@ Route::middleware(['auth', 'verified', 'can:view-reports'])->group(function () {
     Route::get('/reports/ics-205', [IcsFormController::class, 'ics205'])->name('reports.ics-205');
     Route::get('/reports/ics-205a', [IcsFormController::class, 'ics205a'])->name('reports.ics-205a');
     Route::get('/reports/ics-211', [IcsFormController::class, 'ics211'])->name('reports.ics-211');
+    Route::get('/reports/ics-214', [IcsFormController::class, 'ics214'])->name('reports.ics-214');
+    Route::get('/reports/activity-log', ActivityLog::class)->name('reports.activity-log');
     Route::get('/reports/ics-309', [IcsFormController::class, 'ics309'])->name('reports.ics-309');
 
     Route::middleware('scored-event')->group(function () {

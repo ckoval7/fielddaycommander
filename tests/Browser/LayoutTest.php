@@ -62,8 +62,9 @@ dataset('screens', [
     'reports' => '/reports',
     'weather' => '/weather',
     'manage weather' => '/weather/manage',
-    'site safety' => '/site-safety',
-    'manage site safety' => '/site-safety/manage',
+    'checklists' => '/checklists',
+    'manage checklists' => '/checklists/manage',
+    'activity log' => '/reports/activity-log?for=station:{station}',
     'section map' => '/section-map',
     'w1aw bulletin' => '/w1aw-bulletin',
 ]);

@@ -131,6 +131,8 @@ class AuditLog extends Model
         'operational_period.created' => 'Operational period created',
         'operational_period.updated' => 'Operational period updated',
         'operational_period.deleted' => 'Operational period deleted',
+        'activity_log_note.created' => 'Activity log note added',
+        'activity_log_note.deleted' => 'Activity log note deleted',
         'interest.form.opened' => 'Interest form opened',
         'interest.form.closed' => 'Interest form closed',
         'interest.response.sent' => 'Interest response sent',

@@ -229,7 +229,12 @@ test('a backup from before checklist records restores and moves its safety check
     $item = ['id' => 1, 'event_configuration_id' => $config->id, 'checklist_type' => 'safety_officer', 'label' => 'Fire extinguisher on site', 'help_text' => null, 'is_required' => true, 'is_default' => true, 'sort_order' => 1, 'created_at' => '2026-06-01 12:00:00', 'updated_at' => '2026-06-01 12:00:00', 'deleted_at' => null];
     $entry = ['id' => 1, 'safety_checklist_item_id' => 1, 'is_completed' => true, 'completed_by_user_id' => null, 'completed_at' => '2026-06-27 18:30:00', 'notes' => null, 'created_at' => '2026-06-27 18:30:00', 'updated_at' => '2026-06-27 18:30:00'];
 
+    // Tables created after that schema can't be in a backup made at it.
+    $newer = ['activity_log_notes'];
+    $manifest['tables'] = array_diff_key($manifest['tables'], array_flip($newer));
+
     rewriteBackup($backup, ['backup.json' => json_encode([...$manifest, 'schema' => $schema])]);
+    rewriteBackup($backup, array_fill_keys(array_map(fn (string $table) => "data/{$table}.jsonl", $newer), null));
     rewriteBackup($backup, [
         'data/safety_checklist_items.jsonl' => json_encode($item)."\n",
         'data/safety_checklist_entries.jsonl' => json_encode($entry)."\n",

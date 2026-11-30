@@ -316,15 +316,16 @@
             </div>
         @endif
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
             @foreach ([
                 ['form' => 'ics-205', 'icon' => 'phosphor-cell-signal-high', 'title' => 'ICS-205 Radio Plan', 'subtitle' => 'Channels from stations and talk-in · FEMA PDF'],
                 ['form' => 'ics-205a', 'icon' => 'phosphor-address-book', 'title' => 'ICS-205A Comms List', 'subtitle' => 'Volunteers from shift sign-ups · FEMA PDF'],
                 ['form' => 'ics-211', 'icon' => 'phosphor-users-three', 'title' => 'ICS-211 Check-In List', 'subtitle' => 'Volunteers from shift check-ins · FEMA PDF'],
                 ['form' => 'ics-309', 'icon' => 'phosphor-list-checks', 'title' => 'ICS-309 Comms Log', 'subtitle' => 'Net log entries · print page'],
+                ['form' => 'activity-log', 'icon' => 'phosphor-notebook', 'title' => 'ICS-214 Activity Log', 'subtitle' => 'Activity by person or station · FEMA PDF'],
             ] as $card)
-                {{-- FEMA PDFs are filled in the browser; the ICS-309 is a print page --}}
-                @php($isPdf = $card['form'] !== 'ics-309')
+                {{-- FEMA PDFs are filled in the browser; the ICS-309 is a print page and the ICS-214 has its own page --}}
+                @php($isPdf = ! in_array($card['form'], ['ics-309', 'activity-log'], true))
                 @php($formUrl = route('reports.'.$card['form'], $this->icsQuery))
                 {{-- Keyed on the URL so Alpine starts over with the new period --}}
                 <{{ $isPdf ? 'button' : 'a' }}
@@ -335,7 +336,8 @@
                        x-on:click="openPdf()"
                        x-bind:disabled="busy"
                    @else
-                       href="{{ $formUrl }}" target="_blank" rel="noopener"
+                       href="{{ $formUrl }}"
+                       @if ($card['form'] === 'activity-log') wire:navigate @else target="_blank" rel="noopener" @endif
                    @endif
                    data-testid="{{ $card['form'] }}"
                    class="group no-underline block w-full text-left rounded-lg p-4 sm:p-5 transition-shadow hover:shadow-md active:shadow-sm disabled:opacity-60"

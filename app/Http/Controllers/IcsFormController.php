@@ -12,6 +12,7 @@ use App\Models\Message;
 use App\Models\Net;
 use App\Models\NetLogEntry;
 use App\Models\OperationalPeriod;
+use App\Models\User;
 use App\Services\EventContextService;
 use App\Services\IcsFormBuilder;
 use App\Services\OperationalPeriodService;
@@ -22,7 +23,7 @@ use Illuminate\View\View;
 /**
  * ICS forms for the event in context.
  *
- * The ICS-205, 211 and 213 endpoints return JSON that the browser uses to
+ * The ICS-205, 205A, 211, 213 and 214 endpoints return JSON that the browser uses to
  * fill FEMA's own fillable PDFs. FEMA does not publish an ICS-309, so the
  * communications log is a print page laid out like the standard form.
  *
@@ -56,6 +57,22 @@ class IcsFormController extends Controller
         $config = $this->configuration();
 
         return response()->json($this->builder->ics211($config, $request->user(), $this->period($request, $config)));
+    }
+
+    /**
+     * The ICS-214 for one person (?user=id) or one station (?station=id).
+     */
+    public function ics214(Request $request): JsonResponse
+    {
+        $config = $this->configuration();
+
+        $subject = match (true) {
+            $request->filled('station') => $config->stations()->findOrFail($request->integer('station')),
+            $request->filled('user') => User::query()->findOrFail($request->integer('user')),
+            default => abort(404),
+        };
+
+        return response()->json($this->builder->ics214($config, $subject, $request->user(), $this->period($request, $config)));
     }
 
     public function ics213(Event $event, Message $message): JsonResponse

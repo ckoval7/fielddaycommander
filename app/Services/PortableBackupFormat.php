@@ -84,6 +84,7 @@ final class PortableBackupFormat
      * @var list<string>
      */
     public const array CARRIED_TABLES = [
+        'activity_log_notes',
         'adif_import_records',
         'adif_imports',
         'audit_logs',
