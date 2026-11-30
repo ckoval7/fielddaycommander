@@ -3,6 +3,8 @@
 // SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use App\Support\CloudflareNetwork;
+
 return [
 
     /*
@@ -22,9 +24,14 @@ return [
     | Trusting every private range would let anyone on the field LAN fake
     | their IP and get around login and station-mode rate limits.
     |
+    | The entry "cloudflare" stands for Cloudflare's edge ranges, for a site
+    | proxied through Cloudflare's DNS (see App\Support\CloudflareNetwork).
+    | A Cloudflare Tunnel needs no entry when cloudflared runs on the same
+    | host or Docker network, which the defaults already trust.
+    |
     */
 
-    'proxies' => env('TRUSTED_PROXIES', '127.0.0.1,::1'),
+    'proxies' => CloudflareNetwork::expandTrustedProxies(env('TRUSTED_PROXIES', '127.0.0.1,::1')),
 
     /*
     |--------------------------------------------------------------------------

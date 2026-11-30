@@ -116,7 +116,8 @@ Optional:
   --trusted-proxies <list>
                           Reverse proxies in front of Field Day Commander whose
                           X-Forwarded-For headers to believe, as IPs or CIDRs,
-                          comma-separated (e.g. 192.168.1.10). Default: none
+                          comma-separated (e.g. 192.168.1.10). Use "cloudflare"
+                          when Cloudflare proxies the site's DNS. Default: none
                           besides this machine (127.0.0.1, ::1).
   --no-seeders            Skip database seeders
   --setup-file <path>     Complete first-time setup from this JSON file instead
@@ -269,14 +270,15 @@ validate_args() {
         errors=$((errors + 1))
     fi
 
-    # Written into .env unquoted: IPv4/IPv6 addresses or CIDRs, or "*".
+    # Written into .env unquoted: IPv4/IPv6 addresses or CIDRs, "cloudflare"
+    # (Cloudflare's edge ranges), or "*".
     if [[ -n "$TRUSTED_PROXIES" ]]; then
         local proxy
         local -a proxies=()
         IFS=',' read -r -a proxies <<< "$TRUSTED_PROXIES"
         for proxy in "${proxies[@]}"; do
-            if [[ ! "$proxy" =~ ^([0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?|[0-9A-Fa-f]*:[0-9A-Fa-f:.]*(/[0-9]{1,3})?|\*)$ ]]; then
-                log_error "--trusted-proxies must be a comma-separated list of IP addresses or CIDRs (got '${proxy}')"
+            if [[ ! "$proxy" =~ ^([0-9]{1,3}(\.[0-9]{1,3}){3}(/[0-9]{1,2})?|[0-9A-Fa-f]*:[0-9A-Fa-f:.]*(/[0-9]{1,3})?|\*|[Cc]loudflare)$ ]]; then
+                log_error "--trusted-proxies must be a comma-separated list of IP addresses, CIDRs or \"cloudflare\" (got '${proxy}')"
                 errors=$((errors + 1))
                 break
             fi
