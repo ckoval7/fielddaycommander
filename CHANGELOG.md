@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Field Day Commander now works behind Cloudflare. Add `cloudflare` to `TRUSTED_PROXIES` (or use `--trusted-proxies` with `deploy.sh` or `app.trustedProxies` with Helm) so login limits and the audit log use each visitor's real IP when Cloudflare proxies your site. Pages now opt out of Rocket Loader and Email Address Obfuscation, which could break buttons and live updates. See [DOCKER.md](DOCKER.md#cloudflare).
+
 ## 26.11.6 - 2026-11-29
 
 ### Added

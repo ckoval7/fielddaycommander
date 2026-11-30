@@ -40,6 +40,7 @@ use App\Services\ActiveEventService;
 use App\Services\EventContextService;
 use App\Services\ListenerProcessRunner;
 use App\Support\AuthSecurity;
+use App\Support\CloudflareNetwork;
 use App\Support\IconSprite;
 use App\Support\StationMode;
 use App\Support\WindowsCertificateStore;
@@ -67,6 +68,7 @@ use App\View\Components\Tabs;
 use App\View\Components\Textarea;
 use App\View\Components\Toggle;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Blade;
@@ -150,6 +152,12 @@ class AppServiceProvider extends ServiceProvider
         if (PHP_OS_FAMILY === 'Windows') {
             WindowsViewRace::register((string) config('view.compiled'));
         }
+
+        // Keep Cloudflare from rewriting pages. Registered once every provider
+        // has booted, so it runs after Livewire injects its own script tag.
+        $this->app->booted(function (): void {
+            $this->app->make('events')->listen(RequestHandled::class, fn (RequestHandled $handled) => CloudflareNetwork::protectHtml($handled->response));
+        });
 
         // Override Mary UI's <x-icon> component with a prefix-aware version
         // so names like `phosphor-house` resolve via Blade Icons' prefix

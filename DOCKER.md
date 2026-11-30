@@ -226,6 +226,36 @@ Set `APP_URL` to the address people use to reach the app so forgot password emai
 
 `SESSION_SECURE_COOKIE=true` keeps the session cookie off plain HTTP. The container's Caddy sets `X-Content-Type-Options` and `Referrer-Policy`. For HSTS, set `SECURITY_HSTS_MAX_AGE=31536000` once the proxy has a certificate browsers trust (Let's Encrypt, for example), or add `Strict-Transport-Security` at the proxy. The app only sends it when the proxy forwards `X-Forwarded-Proto: https`. If people also reach the site by a name other than `your-domain.com`, list it in `TRUSTED_HOSTS`.
 
+## Cloudflare
+
+You can put Field Day Commander behind a Cloudflare Tunnel or use Cloudflare's DNS proxy (the orange cloud) with your server's public address.
+
+### Cloudflare Tunnel
+
+Run `cloudflared` on the Docker host or in a container on the same Compose network. Point the tunnel's public hostname at `http://app:8000` if `cloudflared` runs on the Compose network. `app` is the Compose service name. If it runs on the host, use `http://localhost:${APP_PORT}`, replacing `${APP_PORT}` with your host port (80 by default).
+
+The default `TRUSTED_PROXIES` already trusts those connections, so the app gets each visitor's real IP. If `cloudflared` runs on another machine, add that machine's IP to `TRUSTED_PROXIES`.
+
+### Proxied DNS
+
+Your server must listen on a port Cloudflare proxies, such as 443 or 8443 for HTTPS, or 80 or 8080 for HTTP. Set Cloudflare's SSL/TLS mode to Full (strict) when the server has a certificate browsers trust. Flexible also works, but traffic between Cloudflare and your server isn't encrypted.
+
+Add `cloudflare` to `TRUSTED_PROXIES` in `.env`. To keep the Docker defaults, use `TRUSTED_PROXIES=127.0.0.1,::1,172.16.0.0/12,cloudflare`.
+
+`cloudflare` stands for Cloudflare's published proxy address ranges. The app has the list built in, so your server doesn't need to fetch it. Without this entry, login limits see visitors coming from the same Cloudflare address as sharing an IP, and the audit log records Cloudflare's addresses.
+
+For other installs, use `--trusted-proxies cloudflare` with `deploy.sh`, adding any other entries to the same comma-separated list. With Helm, add `cloudflare` to `app.trustedProxies`.
+
+### Settings for Either Setup
+
+Use the `.env` block in [Reverse Proxy (HTTPS)](#reverse-proxy-https). Set `APP_URL` to your HTTPS address and set `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME`, and `SESSION_SECURE_COOKIE` as shown there. If you use a different hostname for Cloudflare, add it to `TRUSTED_HOSTS`.
+
+Live updates use a WebSocket at `/app` on the same address the browser used to open the page. You can use the Cloudflare HTTPS address for relays, too.
+
+Rocket Loader and Email Address Obfuscation could leave buttons and live updates broken. Field Day Commander opts its pages out of both, so you can leave those settings alone. Keep HTML pages out of any cache rules you add.
+
+If the field site loses internet, people on your LAN can still reach the server at its LAN address. With `SESSION_SECURE_COOKIE=true`, use HTTPS on the LAN for sign-in.
+
 ## Adding Redis
 
 Uncomment the `redis` service in `docker-compose.yml`, then update `.env`:
