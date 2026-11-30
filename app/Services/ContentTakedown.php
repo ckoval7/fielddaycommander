@@ -5,6 +5,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\ContentTakedownException;
 use App\Models\AuditLog;
 use App\Models\Equipment;
 use App\Models\Image;
@@ -15,7 +16,6 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
 use Livewire\Features\SupportFileUploads\FileUploadConfiguration;
-use RuntimeException;
 use ZipArchive;
 
 /**
@@ -61,7 +61,7 @@ class ContentTakedown
         $in = Storage::disk($item['disk'])->readStream($item['path']);
 
         if (! is_resource($in)) {
-            throw new RuntimeException('The file could not be read.');
+            throw new ContentTakedownException('The file could not be read.');
         }
 
         try {
@@ -71,7 +71,7 @@ class ContentTakedown
         }
 
         if ($bytes === false) {
-            throw new RuntimeException('The file could not be sent.');
+            throw new ContentTakedownException('The file could not be sent.');
         }
 
         return $bytes;

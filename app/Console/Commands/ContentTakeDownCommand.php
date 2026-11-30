@@ -54,31 +54,47 @@ class ContentTakeDownCommand extends Command
             return $this->report(['ok' => false, 'code' => 'invalid', 'error' => 'Give one kind, an id where it needs one, and one of --show, --stream or --remove.'], self::INVALID);
         }
 
+        [$result, $exitCode] = $this->perform($takedown, $kind, $id === null ? null : (int) $id, $streaming);
+
+        return $this->report($result, $exitCode);
+    }
+
+    /**
+     * Run the chosen mode and return its result with the exit code.
+     *
+     * @return array{0: array<string, mixed>, 1: int}
+     */
+    private function perform(ContentTakedown $takedown, string $kind, ?int $id, bool $streaming): array
+    {
         try {
-            $item = $takedown->find($kind, $id === null ? null : (int) $id);
+            $item = $takedown->find($kind, $id);
 
             if ($item === null || (! $this->option('remove') && ! $item['exists'])) {
-                return $this->report(['ok' => false, 'code' => 'not_found', 'error' => 'Nothing is stored for that item.'], self::FAILURE);
+                return [['ok' => false, 'code' => 'not_found', 'error' => 'Nothing is stored for that item.'], self::FAILURE];
             }
 
-            if ($this->option('show')) {
-                return $this->report(['ok' => true, 'item' => $item], self::SUCCESS);
-            }
-
-            if ($streaming) {
-                $stdout = fopen('php://stdout', 'wb');
-                $bytes = $takedown->stream($item, $stdout);
-                fflush($stdout);
-
-                return $this->report(['ok' => true, 'bytes' => $bytes], self::SUCCESS);
-            }
-
-            return $this->report(['ok' => true, 'removed' => $takedown->remove($item)], self::SUCCESS);
+            return [match (true) {
+                (bool) $this->option('show') => ['ok' => true, 'item' => $item],
+                $streaming => ['ok' => true, 'bytes' => $this->streamToStdout($takedown, $item)],
+                default => ['ok' => true, 'removed' => $takedown->remove($item)],
+            }, self::SUCCESS];
         } catch (Throwable $e) {
             report($e);
 
-            return $this->report(['ok' => false, 'code' => 'failed', 'error' => $e->getMessage()], self::FAILURE);
+            return [['ok' => false, 'code' => 'failed', 'error' => $e->getMessage()], self::FAILURE];
         }
+    }
+
+    /**
+     * @param  array{disk: string, path: string}  $item
+     */
+    private function streamToStdout(ContentTakedown $takedown, array $item): int
+    {
+        $stdout = fopen('php://stdout', 'wb');
+        $bytes = $takedown->stream($item, $stdout);
+        fflush($stdout);
+
+        return $bytes;
     }
 
     /**
@@ -86,9 +102,10 @@ class ContentTakeDownCommand extends Command
      */
     private function report(array $result, int $exitCode): int
     {
+        $plain = $result['ok'] ? 'Done.' : $result['error'];
         $line = $this->option('json')
             ? (string) json_encode($result, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)
-            : ($result['ok'] ? 'Done.' : $result['error']);
+            : $plain;
 
         if ($this->option('stream')) {
             $output = $this->output->getOutput();
