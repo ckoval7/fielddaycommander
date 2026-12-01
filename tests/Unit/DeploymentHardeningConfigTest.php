@@ -532,7 +532,7 @@ test('deploy.sh writes TRUSTED_PROXIES only when given and update.sh keeps an ex
 
     preg_match('/\$proxy" =~ (.+) \]\]; then/', $deploy, $match);
 
-    foreach (['192.168.1.10' => 0, '10.0.0.0/8' => 0, '::1' => 0, 'fd00::/8' => 0, '*' => 0, '10.0.0.5;rm' => 1, 'proxy.lan' => 1, '10.0.0.1 x' => 1] as $proxy => $expected) {
+    foreach (['192.168.1.10' => 0, '10.0.0.0/8' => 0, '::1' => 0, 'fd00::/8' => 0, '*' => 0, 'cloudflare' => 0, 'Cloudflare' => 0, 'cloudflare.com' => 1, '10.0.0.5;rm' => 1, 'proxy.lan' => 1, '10.0.0.1 x' => 1] as $proxy => $expected) {
         exec('bash -c '.escapeshellarg('proxy=$1; [[ "$proxy" =~ '.$match[1].' ]]').' _ '.escapeshellarg($proxy), $output, $status);
 
         expect($status)->toBe($expected, $proxy);
