@@ -30,6 +30,18 @@ Images are published for `amd64` and `arm64`, so the same commands work on a Ras
 |-----|------------|
 | `latest` | The newest release |
 | `26.10.8`, `26.10` | A specific release, or the newest release in that month |
+| `next` | The newest image, whether it's a release or a pre-release |
+| `26.12.1-rc.1` | A specific pre-release. You may also see tags like `26.12.1-beta.1` or `26.12.1-alpha.1`. |
+
+### Try a pre-release
+
+To try the next version of Field Day Commander early, [back up your install](#backups) first. Use pre-releases for testing. Don't run your Field Day on one.
+
+Set `FDC_TAG=26.12.1-rc.1` in `.env` to try that version, or set `FDC_TAG=next` to follow the newest image. Then run `docker compose pull && docker compose up -d`. Image tags drop the leading `v` from version tags like `v26.12.1-rc.1`. Pre-releases leave `latest` and monthly tags like `26.12` alone.
+
+To go back, set `FDC_TAG` to a release or remove it to use the image tag from setup, then run the same commands. If the pre-release migrated your database, you must restore your backup to go back to an older release.
+
+Pre-releases ship without a Helm chart or Windows installer. With Helm, you can try the image on the current chart with `--set image.tag=26.12.1-rc.1`. Hosted Field Day Commander doesn't offer pre-releases.
 
 ## Quick Start (build from source)
 

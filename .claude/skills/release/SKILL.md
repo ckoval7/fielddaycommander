@@ -1,6 +1,6 @@
 ---
 name: release
-description: Use this skill to release Field Day Commander or to get dev ready for main. Triggers include a version bump, a release, tagging (vYY.MM.N), "ship it", "promote dev", "PR dev to main", "scan dev and open a PR into main", or a request to run Sonar on dev and watch SonarCloud on the PR. It runs a local Sonar scan and Trivy until clean, updates packages, opens the "Release vYY.MM.N" PR from dev into main and fixes what SonarCloud reports on it, bumps the version, and then fast-forwards main and tags. Never bump or tag without completing the earlier steps.
+description: Use this skill to release Field Day Commander or to get dev ready for main. Triggers include a version bump, a release, tagging (vYY.MM.N), "ship it", "promote dev", "PR dev to main", "scan dev and open a PR into main", a request to run Sonar on dev and watch SonarCloud on the PR, or a pre-release, release candidate or "rc" image (vYY.MM.N-rc.K). It runs a local Sonar scan and Trivy until clean, updates packages, opens the "Release vYY.MM.N" PR from dev into main and fixes what SonarCloud reports on it, bumps the version, and then fast-forwards main and tags. Never bump or tag without completing the earlier steps.
 ---
 
 # Release
@@ -15,6 +15,8 @@ One flow takes `dev` from "finished work" to a tagged release on `main`. Run the
 6. Version bump
 7. Ship: fast-forward `main`, SonarCloud on `main`, tag, check the Windows installer
 8. Demo and clean up
+
+A **pre-release** (release candidate) skips all of this: see "Pre-release" at the end.
 
 **Where to stop:** "promote dev", "PR dev to main" and similar requests stop after step 6, with the PR green and carrying the new version. A request to release, tag or ship runs all the way through. If a promote run already happened (`VERSION` on `dev` is a number with no tag, and the PR is open), a release picks up at step 7, after checking that `dev` hasn't moved since: if it has, re-run steps 1–2 and 5 on the new commits.
 
@@ -194,4 +196,18 @@ Bring `dev` into `feature/demo-mode` and rebuild, following the `branch-workflow
 
 ```bash
 $S down
+```
+
+## Pre-release
+
+A pre-release tag on `dev` publishes a Docker image for testing the next release early. It's a tag only: no Sonar or Trivy run, no package updates, no PR, no version bump and no changelog change.
+
+1. Run step 0's first two commands, so `dev` is clean and matches `origin/dev`. The tag must be on `origin/dev` (or `origin/main`), or the image workflow fails.
+2. Work out the number the next release will get (step 0's rule), then `K`: one more than the highest existing `vYY.MM.N-rc.K` for that number (`git tag -l 'vYY.MM.N-*'`), starting at 1. `-beta.K` and `-alpha.K` also work, but use `-rc.K` unless the user asks.
+3. `git tag -a vYY.MM.N-rc.K -m vYY.MM.N-rc.K` on `dev`'s HEAD. Push it (`git push origin vYY.MM.N-rc.K`) only when the user asks.
+
+The `Docker image` workflow publishes `:YY.MM.N-rc.K` and moves `:next`, stamping the tag's version into the image's `VERSION`. It never moves `:latest` or `:YY.MM`, and publishes no Helm chart, so hosted Field Day Commander never sees it. The `Windows installer` workflow ignores pre-release tags. Check the run with:
+
+```bash
+gh run watch --exit-status "$(gh run list --workflow docker-image.yml --event push --limit 1 --json databaseId --jq '.[0].databaseId')"
 ```
