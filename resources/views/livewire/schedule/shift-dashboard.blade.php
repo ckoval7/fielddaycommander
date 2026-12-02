@@ -34,7 +34,7 @@
 
         @php $coverage = $this->coverage; @endphp
 
-        @if(!$eventConfig)
+        @if(!$scheduleConfig)
             <x-alert icon="phosphor-info" class="alert-info">
                 Please select an event to view the shift dashboard.
             </x-alert>

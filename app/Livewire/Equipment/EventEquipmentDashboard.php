@@ -9,9 +9,9 @@ use App\Models\Equipment;
 use App\Models\EquipmentEvent;
 use App\Models\Event;
 use App\Models\Station;
+use App\Services\EquipmentCommitmentGuard;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Collection;
@@ -588,24 +588,10 @@ class EventEquipmentDashboard extends Component
             ],
         ]);
 
-        // Check for overlapping commitments
-        $hasOverlap = EquipmentEvent::query()
-            ->where('equipment_id', $this->commitEquipmentId)
-            ->whereNotIn('status', ['cancelled', 'returned'])
-            ->whereHas('event', function (Builder $query) {
-                $query->where(function (Builder $q) {
-                    $q->whereBetween('start_time', [$this->event->start_time, $this->event->end_time])
-                        ->orWhereBetween('end_time', [$this->event->start_time, $this->event->end_time])
-                        ->orWhere(function (Builder $q2) {
-                            $q2->where('start_time', '<=', $this->event->start_time)
-                                ->where('end_time', '>=', $this->event->end_time);
-                        });
-                });
-            })
-            ->exists();
+        $guard = app(EquipmentCommitmentGuard::class);
 
-        if ($hasOverlap) {
-            $this->addError('commitEquipmentId', 'This equipment is already committed to an overlapping event.');
+        if ($overlap = $guard->overlapMessage($this->commitEquipmentId, $this->event)) {
+            $this->addError('commitEquipmentId', $overlap);
 
             return;
         }
@@ -629,6 +615,12 @@ class EventEquipmentDashboard extends Component
         );
 
         $this->dispatch('notify', title: 'Success', description: 'Club equipment committed to event.', type: 'success');
+
+        $siblingWarning = $guard->siblingCommitmentWarning([$this->commitEquipmentId], $this->event);
+
+        if ($siblingWarning !== null) {
+            $this->dispatch('notify', title: 'Heads up', description: $siblingWarning, type: 'warning');
+        }
 
         // Close modal and reset
         $this->showCommitModal = false;

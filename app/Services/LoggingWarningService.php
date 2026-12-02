@@ -55,9 +55,10 @@ class LoggingWarningService
     }
 
     /**
-     * Base callsigns of everyone taking part in this event: the event and GOTA
-     * callsigns, operators of its sessions, scheduled (not no-show) shift
-     * signups, and guest GOTA operator callsigns. Cached briefly so it is not
+     * Base callsigns of everyone taking part in this event or a linked event at
+     * the same site: the events' and GOTA callsigns, operators of their
+     * sessions, scheduled (not no-show) shift signups, and guest GOTA operator
+     * callsigns. Cached briefly so it is not
      * rebuilt on every keystroke.
      *
      * @return array<int, string>
@@ -83,7 +84,15 @@ class LoggingWarningService
             return null;
         }
 
-        return strtoupper(trim($callsign)).' is a participant in this event. Contacts with your own participants earn no QSO credit.';
+        $isSharedSite = Cache::remember(
+            "logging-shared-site.{$eventConfigurationId}",
+            self::PARTICIPANT_CACHE_SECONDS,
+            fn (): bool => count(EventConfiguration::query()->with('event')->find($eventConfigurationId)?->event?->siblingEventIds() ?? []) > 1
+        );
+
+        return $isSharedSite
+            ? strtoupper(trim($callsign)).' is taking part at your site. Contacts with anyone at your site, including the other callsign, earn no QSO credit.'
+            : strtoupper(trim($callsign)).' is a participant in this event. Contacts with your own participants earn no QSO credit.';
     }
 
     /**
@@ -123,20 +132,35 @@ class LoggingWarningService
     }
 
     /**
+     * Every event at the site counts: a contact with the other call of a
+     * linked event, or anyone operating or volunteering there, earns no credit
+     * under either rule set. Shifts are read from the site's primary event,
+     * which owns the shared schedule.
+     *
      * @return array<int, string>
      */
     private function buildParticipantCallsigns(int $eventConfigurationId): array
     {
-        $config = EventConfiguration::query()->find($eventConfigurationId);
-        $callsigns = [$config?->callsign, $config?->gota_callsign];
+        $config = EventConfiguration::query()->with('event')->find($eventConfigurationId);
+        $event = $config?->event;
+
+        $siteConfigs = $event !== null
+            ? EventConfiguration::query()->whereIn('event_id', $event->siblingEventIds())->get()
+            : collect([$config])->filter();
+        $siteConfigIds = $siteConfigs->pluck('id')->push($eventConfigurationId)->unique()->values()->all();
+        $scheduleConfigId = $event?->scheduleConfiguration()?->id ?? $eventConfigurationId;
+
+        $callsigns = $siteConfigs
+            ->flatMap(fn (EventConfiguration $siteConfig): array => [$siteConfig->callsign, $siteConfig->gota_callsign])
+            ->all();
 
         $sessionOperatorIds = OperatingSession::query()
-            ->whereHas('station', fn ($query) => $query->where('event_configuration_id', $eventConfigurationId))
+            ->whereHas('station', fn ($query) => $query->whereIn('event_configuration_id', $siteConfigIds))
             ->pluck('operator_user_id');
 
         $shiftUserIds = ShiftAssignment::query()
             ->where('status', '!=', ShiftAssignment::STATUS_NO_SHOW)
-            ->whereIn('shift_id', Shift::query()->where('event_configuration_id', $eventConfigurationId)->select('id'))
+            ->whereIn('shift_id', Shift::query()->where('event_configuration_id', $scheduleConfigId)->select('id'))
             ->pluck('user_id');
 
         $userCallsigns = User::query()
@@ -146,7 +170,7 @@ class LoggingWarningService
             ->all();
 
         $gotaOperatorCallsigns = Contact::query()
-            ->where('event_configuration_id', $eventConfigurationId)
+            ->whereIn('event_configuration_id', $siteConfigIds)
             ->whereNotNull('gota_operator_callsign')
             ->distinct()
             ->pluck('gota_operator_callsign')

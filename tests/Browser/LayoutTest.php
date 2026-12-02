@@ -29,6 +29,7 @@ dataset('screens', [
     'events' => '/events',
     'event' => '/events/{event}',
     'create event' => '/events/create',
+    'saved locations' => '/events/locations',
     'edit event' => '/events/{event}/edit',
     'event equipment' => '/events/{event}/equipment',
     'event guestbook' => '/events/{event}/guestbook',

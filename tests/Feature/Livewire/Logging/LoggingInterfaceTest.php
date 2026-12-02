@@ -10,6 +10,7 @@ use App\Models\Band;
 use App\Models\Contact;
 use App\Models\Event;
 use App\Models\EventConfiguration;
+use App\Models\EventType;
 use App\Models\Mode;
 use App\Models\OperatingSession;
 use App\Models\Section;
@@ -1464,4 +1465,23 @@ test('no contacts means no New Section marks', function () {
 
     Livewire::test(LoggingInterface::class, ['operatingSession' => $this->session])
         ->assertDontSee('New Section!');
+});
+
+test('exchange example follows the event type', function () {
+    $this->actingAs($this->user);
+
+    Livewire::test(LoggingInterface::class, ['operatingSession' => $this->session])
+        ->assertSeeHtml('placeholder="W1AW 3A CT"')
+        ->assertSeeHtml("exchange_example: 'W1AW 3A CT'");
+
+    $wfd = EventType::firstOrCreate(
+        ['code' => 'WFD'],
+        ['name' => 'Winter Field Day', 'is_active' => true],
+    );
+    $this->event->update(['event_type_id' => $wfd->id]);
+
+    Livewire::test(LoggingInterface::class, ['operatingSession' => $this->session->fresh()])
+        ->assertSeeHtml('placeholder="W1AW 1H CT"')
+        ->assertSeeHtml("exchange_example: 'W1AW 1H CT'")
+        ->assertDontSeeHtml('W1AW 3A CT');
 });

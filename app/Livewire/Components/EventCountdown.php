@@ -7,6 +7,7 @@ namespace App\Livewire\Components;
 
 use App\Models\Event;
 use App\Models\Setting;
+use App\Services\EventContextService;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
 
@@ -55,18 +56,30 @@ class EventCountdown extends Component
     }
 
     /**
-     * Deliberately ignores EventContextService: the header countdown always
-     * points at the real current or next event, even while someone browses a
-     * past event, so a screen left on the dashboard never counts toward an
-     * event that's over.
+     * Deliberately ignores a browsed past event: the header countdown always
+     * points at the real current or next event, so a screen left on the
+     * dashboard never counts toward an event that's over. The one exception
+     * is a linked event running alongside the active one at the same site.
      */
     protected function getRelevantEvent(): ?Event
     {
-        // Priority 1: Active event (currently in date range)
-        $activeEvent = Event::active()->first();
+        // Priority 1: Active event (currently in date range). While linked
+        // events at one site run together, show the call this browser is
+        // working; otherwise the site's primary.
+        $service = app(EventContextService::class);
+        // Fresh copy: the shared instance memoizes its first contact time,
+        // and the countdown's 24-hour end must follow a contact just logged.
+        $activeEvent = $service->getActiveEvent()?->fresh();
 
         if ($activeEvent) {
-            return $activeEvent;
+            $contextEvent = $service->getContextEvent();
+
+            return $contextEvent !== null
+                && $contextEvent->id !== $activeEvent->id
+                && $contextEvent->status === 'active'
+                && $contextEvent->isSiblingOf($activeEvent)
+                ? $contextEvent
+                : $activeEvent;
         }
 
         // Priority 2: Compare recently completed vs upcoming events

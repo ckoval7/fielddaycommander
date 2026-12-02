@@ -26,12 +26,16 @@ class MyShifts extends Component
 
     public ?Event $event = null;
 
-    public ?EventConfiguration $eventConfig = null;
+    /**
+     * The configuration that owns the schedule: the site's primary event, so a
+     * linked event shows and edits the shifts it shares with its primary.
+     */
+    public ?EventConfiguration $scheduleConfig = null;
 
     public function mount(): void
     {
         $this->event = $this->getDefaultEvent();
-        $this->eventConfig = $this->event?->eventConfiguration;
+        $this->scheduleConfig = $this->event?->scheduleConfiguration();
     }
 
     /**
@@ -42,14 +46,14 @@ class MyShifts extends Component
     #[Computed]
     public function currentShifts(): Collection
     {
-        if (! $this->eventConfig) {
+        if (! $this->scheduleConfig) {
             return new Collection;
         }
 
         $query = ShiftAssignment::query()
             ->forUser(Auth::id())
             ->whereHas('shift', function ($query) {
-                $query->where('event_configuration_id', $this->eventConfig->id)
+                $query->where('event_configuration_id', $this->scheduleConfig->id)
                     ->where('start_time', '<=', appNow())
                     ->where('end_time', '>=', appNow());
             })
@@ -69,14 +73,14 @@ class MyShifts extends Component
     #[Computed]
     public function upcomingShifts(): Collection
     {
-        if (! $this->eventConfig) {
+        if (! $this->scheduleConfig) {
             return new Collection;
         }
 
         $query = ShiftAssignment::query()
             ->forUser(Auth::id())
             ->whereHas('shift', function ($query) {
-                $query->where('event_configuration_id', $this->eventConfig->id)
+                $query->where('event_configuration_id', $this->scheduleConfig->id)
                     ->where('start_time', '>', appNow());
             })
             ->with(['shift.shiftRole']);
@@ -95,14 +99,14 @@ class MyShifts extends Component
     #[Computed]
     public function pastShifts(): Collection
     {
-        if (! $this->eventConfig) {
+        if (! $this->scheduleConfig) {
             return new Collection;
         }
 
         $query = ShiftAssignment::query()
             ->forUser(Auth::id())
             ->whereHas('shift', function ($query) {
-                $query->where('event_configuration_id', $this->eventConfig->id)
+                $query->where('event_configuration_id', $this->scheduleConfig->id)
                     ->where('end_time', '<', appNow());
             })
             ->with(['shift.shiftRole']);
@@ -123,13 +127,13 @@ class MyShifts extends Component
     #[Computed]
     public function eventAssignments(): Collection
     {
-        if (! $this->eventConfig) {
+        if (! $this->scheduleConfig) {
             return new Collection;
         }
 
         return ShiftAssignment::query()
             ->forUser(Auth::id())
-            ->whereHas('shift', fn ($q) => $q->where('event_configuration_id', $this->eventConfig->id))
+            ->whereHas('shift', fn ($q) => $q->where('event_configuration_id', $this->scheduleConfig->id))
             ->with('shift')
             ->get();
     }
@@ -147,7 +151,7 @@ class MyShifts extends Component
     #[Computed]
     public function eventHoursSummary(): array
     {
-        if (! $this->eventConfig) {
+        if (! $this->scheduleConfig) {
             return [
                 'worked_sum' => 0.0,
                 'worked_wall_clock' => 0.0,

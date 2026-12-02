@@ -10,6 +10,7 @@
         server_time_ms: {{ appNow()->getTimestampMs() }},
         get submode() { return document.querySelector('[data-submode-input]')?.value?.trim() || null },
         is_gota: {{ $operatingSession->station->is_gota ? 'true' : 'false' }},
+        exchange_example: @js($this->exchangeExample),
         get gota_operator_first_name() { return document.querySelector('[wire\\:model=gotaOperatorFirstName]')?.value || null },
         get gota_operator_last_name() { return document.querySelector('[wire\\:model=gotaOperatorLastName]')?.value || null },
         get gota_operator_callsign() { return document.querySelector('[wire\\:model=gotaOperatorCallsign]')?.value || null },
@@ -254,6 +255,7 @@
         {{-- Log: QSO history (oldest → newest) with the exchange input docked underneath, chat-style --}}
         <x-logging.qso-log
             title="Recent QSOs"
+            :example="$this->exchangeExample"
             :subtitle="$this->earlierContacts->isNotEmpty() ? 'Earlier sessions greyed out' : 'Current session'"
         >
             <x-slot:cards>
@@ -378,6 +380,7 @@
 
             <x-logging.exchange-composer
                 :advanced="true"
+                :placeholder="$this->exchangeExample"
                 :suggestions="$suggestions"
                 :duplicate-warning="$isDuplicate ? $dupeWarning : null"
                 :participant-warning="$participantWarning ?: null"

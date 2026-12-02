@@ -239,6 +239,22 @@ numbers under `externalLoggers.service.nodePorts`, or set them to `""` to let
 Kubernetes pick free ports, which `kubectl get svc <release>-fd-commander-udp`
 then shows.
 
+#### Running two callsigns
+
+When two events share one site (a second callsign, such as a WFDA entry),
+each callsign's loggers need their own ports, set in that event's **External
+Loggers** settings. Publish the second callsign's ports with
+`externalLoggers.extraUdpPorts` (N1MM, WSJT-X and UDP ADIF listeners) and
+`externalLoggers.extraN3fjpPorts` (N3FJP, published as hostPorts):
+
+```yaml
+externalLoggers:
+  extraUdpPorts: [12061, 2239, 2240]
+  extraN3fjpPorts: [1001]
+```
+
+Both lists are empty by default, so single-callsign installs don't change.
+
 ### Real-time updates
 
 Reverb backs the live scoreboard and dashboard. Browsers connect to `/app`, which

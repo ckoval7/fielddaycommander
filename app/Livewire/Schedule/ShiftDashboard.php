@@ -22,12 +22,16 @@ class ShiftDashboard extends Component
 
     public ?Event $event = null;
 
-    public ?EventConfiguration $eventConfig = null;
+    /**
+     * The configuration that owns the schedule: the site's primary event, so a
+     * linked event shows and edits the shifts it shares with its primary.
+     */
+    public ?EventConfiguration $scheduleConfig = null;
 
     public function mount(): void
     {
         $this->event = $this->getDefaultEvent();
-        $this->eventConfig = $this->event?->eventConfiguration;
+        $this->scheduleConfig = $this->event?->scheduleConfiguration();
     }
 
     /**
@@ -36,12 +40,12 @@ class ShiftDashboard extends Component
     #[Computed]
     public function coverage(): ?ShiftCoverage
     {
-        if (! $this->eventConfig) {
+        if (! $this->scheduleConfig) {
             return null;
         }
 
         $shifts = Shift::query()
-            ->forEvent($this->eventConfig->id)
+            ->forEvent($this->scheduleConfig->id)
             ->with(['shiftRole', 'assignments.user'])
             ->orderBy('start_time')
             ->get();
@@ -51,7 +55,7 @@ class ShiftDashboard extends Component
         }
 
         $roles = ShiftRole::query()
-            ->forEvent($this->eventConfig->id)
+            ->forEvent($this->scheduleConfig->id)
             ->ordered()
             ->get();
 

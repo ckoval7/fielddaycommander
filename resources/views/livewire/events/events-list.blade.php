@@ -9,6 +9,7 @@
     <x-header use-h1 title="Events" subtitle="Manage Field Day and Winter Field Day events" separator progress-indicator>
         <x-slot:actions class="flex-wrap max-sm:w-full">
             @can('create-events')
+                <x-button label="Saved Locations" icon="phosphor-map-pin" class="btn-ghost" link="{{ route('saved-locations.index') }}" wire:navigate />
                 <x-button label="Create Event" icon="phosphor-plus" class="btn-primary" link="{{ route('events.create') }}" wire:navigate responsive />
             @endcan
         </x-slot:actions>

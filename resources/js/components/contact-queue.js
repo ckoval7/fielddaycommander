@@ -525,7 +525,7 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
             const tokens = input.toUpperCase().replaceAll('Ø', '0').trim().split(/\s+/);
 
             if (tokens.length < 3) {
-                this.parseError = 'Enter callsign, class, and section (e.g. W1AW 3A CT)';
+                this.parseError = `Enter callsign, class, and section (e.g. ${sessionContext.exchange_example || 'W1AW 3A CT'})`;
                 return null;
             }
             if (tokens.length > 3) {

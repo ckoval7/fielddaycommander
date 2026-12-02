@@ -64,6 +64,27 @@ The app will be available at `http://localhost` (or whichever port you set with 
 
 ## Configuration
 
+### Running two callsigns
+
+If two events share one site (for example a second callsign at the same
+setup), each callsign's loggers need their own ports, set in that event's
+**External Loggers** settings. The compose file publishes only the first
+callsign's ports, so publish the second set with a `docker-compose.override.yml`
+next to `docker-compose.yml`:
+
+```yaml
+services:
+  app:
+    ports:
+      - "12061:12061/udp"   # N1MM Logger+, second callsign
+      - "2239:2239/udp"     # WSJT-X / JTDX, second callsign
+      - "2240:2240/udp"     # Plain UDP ADIF, second callsign
+      - "1001:1001/tcp"     # N3FJP, second callsign
+```
+
+Use the same port numbers you enter in the second event's settings, then run
+`docker compose up -d`. Installs with one callsign need nothing here.
+
 ### Environment Variables
 
 These variables in `.env` are used by `docker-compose.yml`:

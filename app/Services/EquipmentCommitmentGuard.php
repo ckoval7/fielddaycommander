@@ -1,0 +1,134 @@
+<?php
+
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+namespace App\Services;
+
+use App\Models\EquipmentEvent;
+use App\Models\Event;
+use Illuminate\Database\Eloquent\Builder;
+
+/**
+ * Overlap checks and sibling warnings for committing equipment to events.
+ *
+ * Equipment can't be committed to two events that overlap in time, except
+ * events at the same site (linked events), which only produce a warning.
+ */
+class EquipmentCommitmentGuard
+{
+    /**
+     * Whether the equipment has an active commitment to another event that
+     * overlaps the given one. Commitments to sibling events don't count.
+     */
+    public function hasOverlappingCommitment(int $equipmentId, Event $event): bool
+    {
+        $siblingIds = $this->otherSiblingIds($event);
+
+        return EquipmentEvent::query()
+            ->where('equipment_id', $equipmentId)
+            ->whereNotIn('status', ['cancelled', 'returned'])
+            ->when($siblingIds !== [], fn (Builder $query) => $query->whereNotIn('event_id', $siblingIds))
+            ->whereHas('event', function (Builder $query) use ($event) {
+                $query->where(function (Builder $q) use ($event) {
+                    $q->whereBetween('start_time', [$event->start_time, $event->end_time])
+                        ->orWhereBetween('end_time', [$event->start_time, $event->end_time])
+                        ->orWhere(function (Builder $q2) use ($event) {
+                            $q2->where('start_time', '<=', $event->start_time)
+                                ->where('end_time', '>=', $event->end_time);
+                        });
+                });
+            })
+            ->exists();
+    }
+
+    /**
+     * Whether the equipment already has an active commitment to this event.
+     */
+    public function isCommittedTo(int $equipmentId, Event $event): bool
+    {
+        return EquipmentEvent::query()
+            ->where('equipment_id', $equipmentId)
+            ->where('event_id', $event->id)
+            ->whereNotIn('status', ['cancelled', 'returned'])
+            ->exists();
+    }
+
+    /**
+     * Why the equipment can't be committed to the event, for an error
+     * message, or null when nothing overlaps.
+     */
+    public function overlapMessage(int $equipmentId, Event $event): ?string
+    {
+        if (! $this->hasOverlappingCommitment($equipmentId, $event)) {
+            return null;
+        }
+
+        return $this->isCommittedTo($equipmentId, $event)
+            ? 'This equipment is already committed to this event.'
+            : 'This equipment is already committed to another event at the same time.';
+    }
+
+    /**
+     * The warning to show when any of the equipment is also committed to a
+     * sibling event, or null when none is.
+     *
+     * @param  array<int, int>  $equipmentIds
+     */
+    public function siblingCommitmentWarning(array $equipmentIds, Event $event): ?string
+    {
+        $siblingIds = $this->otherSiblingIds($event);
+
+        if ($siblingIds === [] || $equipmentIds === []) {
+            return null;
+        }
+
+        $siblingEventIds = EquipmentEvent::query()
+            ->whereIn('equipment_id', $equipmentIds)
+            ->whereIn('event_id', $siblingIds)
+            ->whereNotIn('status', ['cancelled', 'returned'])
+            ->pluck('event_id')
+            ->unique();
+
+        if ($siblingEventIds->isEmpty()) {
+            return null;
+        }
+
+        $callsigns = Event::query()
+            ->with('eventConfiguration')
+            ->whereIn('id', $siblingEventIds)
+            ->get()
+            ->map(fn (Event $sibling) => $sibling->eventConfiguration?->callsign ?: $sibling->name)
+            ->implode(', ');
+
+        $message = "Also committed to {$callsigns}'s event.";
+
+        if ($event->eventType?->code === 'FD') {
+            $message .= " ARRL rule 6.2 doesn't allow a radio to be used under two callsigns. Site gear like generators and tents is fine.";
+        }
+
+        return $message;
+    }
+
+    /**
+     * The label for an event in a commit picker: callsign, name and start date,
+     * so two events at one site with similar names can be told apart.
+     */
+    public function eventLabel(Event $event): string
+    {
+        $callsign = $event->eventConfiguration?->callsign;
+        $label = $event->name.' ('.$event->start_time->format('M j, Y').')';
+
+        return $callsign ? "{$callsign} · {$label}" : $label;
+    }
+
+    /**
+     * IDs of the other events at the same site.
+     *
+     * @return array<int, int>
+     */
+    private function otherSiblingIds(Event $event): array
+    {
+        return array_values(array_diff($event->siblingEventIds(), [$event->id]));
+    }
+}

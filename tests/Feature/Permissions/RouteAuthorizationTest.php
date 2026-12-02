@@ -68,6 +68,7 @@ $gatedPages = [
     'equipment.edit' => ['equipment.edit', 'manage-own-equipment', fn () => ['equipment' => $this->equipment]],
     'events.index' => ['events.index', 'view-events', fn () => []],
     'events.create' => ['events.create', 'create-events', fn () => []],
+    'saved-locations.index' => ['saved-locations.index', 'create-events', fn () => []],
     'events.edit' => ['events.edit', 'edit-events', fn () => ['eventId' => $this->event->id]],
     'events.clone' => ['events.clone', 'create-events', fn () => ['eventId' => $this->event->id]],
     'events.show' => ['events.show', 'view-events', fn () => ['event' => $this->event]],

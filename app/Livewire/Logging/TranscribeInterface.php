@@ -669,9 +669,7 @@ class TranscribeInterface extends Component
     #[Computed]
     public function exchangeExample(): string
     {
-        $code = $this->station->eventConfiguration?->event?->eventType?->code;
-
-        return $code === 'WFD' ? 'W1AW 1H CT' : 'W1AW 3A CT';
+        return Event::exchangeExampleFor($this->station->eventConfiguration?->event?->eventType?->code);
     }
 
     protected function extractCallsign(): ?string

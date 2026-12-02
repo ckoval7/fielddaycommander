@@ -8,8 +8,8 @@
     <!-- Header Section -->
     <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <div class="flex-1">
-            <div class="flex items-center gap-3 mb-2">
-                <h1 class="text-3xl font-bold">{{ $event->name }}</h1>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mb-2">
+                <h1 class="text-3xl font-bold min-w-0 break-words">{{ $event->name }}</h1>
                 <x-badge value="{{ $event->eventType->name ?? 'N/A' }}" class="badge-outline" />
                 @if($event->status === 'active')
                     <x-badge value="Active" class="badge-success" />
