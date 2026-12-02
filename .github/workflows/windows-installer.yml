@@ -10,7 +10,8 @@ name: Windows installer
 
 on:
   push:
-    tags: ['v*']
+    # Pre-release tags (vYY.MM.N-rc.K) only publish a Docker image.
+    tags: ['v*', '!v*-*']
 
 # Each job grants only what it needs.
 permissions: {}
