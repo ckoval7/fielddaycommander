@@ -41,7 +41,7 @@ Set `FDC_TAG=26.12.1-rc.1` in `.env` to try that version, or set `FDC_TAG=next` 
 
 To go back, set `FDC_TAG` to a release or remove it to use the image tag from setup, then run the same commands. If the pre-release migrated your database, you must restore your backup to go back to an older release.
 
-Pre-releases ship without a Helm chart or Windows installer. With Helm, you can try the image on the current chart with `--set image.tag=26.12.1-rc.1`. Hosted Field Day Commander doesn't offer pre-releases.
+Pre-releases ship without a Windows installer. Each one has a Helm chart with the same version, and Helm only installs it when you ask for that version (`--version 26.12.1-rc.1`) or pass `--devel`.
 
 ## Quick Start (build from source)
 

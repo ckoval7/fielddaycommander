@@ -206,7 +206,7 @@ A pre-release tag on `dev` publishes a Docker image for testing the next release
 2. Work out the number the next release will get (step 0's rule), then `K`: one more than the highest existing `vYY.MM.N-rc.K` for that number (`git tag -l 'vYY.MM.N-*'`), starting at 1. `-beta.K` and `-alpha.K` also work, but use `-rc.K` unless the user asks.
 3. `git tag -a vYY.MM.N-rc.K -m vYY.MM.N-rc.K` on `dev`'s HEAD. Push it (`git push origin vYY.MM.N-rc.K`) only when the user asks.
 
-The `Docker image` workflow publishes `:YY.MM.N-rc.K` and moves `:next`, stamping the tag's version into the image's `VERSION`. It never moves `:latest` or `:YY.MM`, and publishes no Helm chart, so hosted Field Day Commander never sees it. The `Windows installer` workflow ignores pre-release tags. Check the run with:
+The `Docker image` workflow publishes `:YY.MM.N-rc.K` and moves `:next`, stamping the tag's version into the image's `VERSION`. It never moves `:latest` or `:YY.MM`. It also pushes the Helm chart at `YY.MM.N-rc.K` (appVersion set to the tag), which Helm skips unless asked for by version or with `--devel`. Hosted Field Day Commander records it, and offers it to staff only while its Release candidates setting is on. The `Windows installer` workflow ignores pre-release tags. Check the run with:
 
 ```bash
 gh run watch --exit-status "$(gh run list --workflow docker-image.yml --event push --limit 1 --json databaseId --jq '.[0].databaseId')"
