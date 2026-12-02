@@ -371,6 +371,7 @@
       <a class="sidebar-link" href="#user-roles">User Roles</a>
       <a class="sidebar-link" href="#stations">Stations</a>
       <a class="sidebar-link" href="#station-mode">Station Mode</a>
+      <a class="sidebar-link" href="#linked-events">Two Callsigns at One Site</a>
       <a class="sidebar-link" href="#scheduling">Volunteer Scheduling</a>
       <a class="sidebar-link" href="#equipment">Equipment Tracking</a>
       <a class="sidebar-link" href="#safety">Safety Checklists</a>
@@ -569,6 +570,11 @@
     <p>Click <strong>Create Event</strong> on the dashboard. The form is split into cards. Under <strong>Event Information</strong>, give the event a name and pick the event type. For Field Day, the start and end times fill in from the ARRL schedule (fourth full weekend of June, 1800 UTC Saturday to 2059 UTC Sunday). For Winter Field Day, they come from the WFDA schedule (fourth full weekend of January, 1600 UTC Saturday to 2159 UTC Sunday). The form also shows when the setup window opens. For Winter Field Day that's 24 hours before the start, Friday at 1600 UTC. The <strong>Scoring Rules</strong> dropdown lets you pick which rule year to score by. It defaults to the event's year and locks once the event starts.</p>
 
     <p>Under <strong>Event Location</strong>, the fields are technically optional, but latitude and longitude are required for the weather widget and NWS severe weather alerts to function. Fill them in if your site has internet access and you want weather data. City and state appear in auto-filled Section Manager messages, grid square is shown as a reference for operators, and talk-in frequency lets visitors know what frequency to tune to for directions to your site.</p>
+
+    <h3>Saved Locations</h3>
+    <p>Use <strong>Saved location</strong> at the top of <strong>Event Location</strong> when your club returns to the same park or sets up a second callsign at the site. It copies the grid square, coordinates, city, state, section, talk-in frequency, public directions, guestbook detection radius, and local subnets into the form. You can change the copied values for this event. Later edits to the saved location leave past events as they were.</p>
+
+    <p>If you enter a location that doesn't match a saved one, the form offers to save it for next time, using the city as the default name. If you edit a location you picked, you can update the saved location, save a new one, or keep the changes for this event only. You need permission to create events to use and manage saved locations. Open <strong>Saved Locations</strong> from the events list or follow <strong>Manage saved locations</strong> in the form. Names must be unique, ignoring case and extra spaces.</p>
 
     <p>Under <strong>Station Configuration</strong>, fill in your station callsign, club name, section, operating class, and number of transmitters. Field Day uses classes A through F. Winter Field Day uses H (Home), I (Indoor), O (Outdoor), and M (Mobile), and a collapsible <strong>WFD rules: class, category and location</strong> panel explains how to pick one. Under <strong>Power Configuration</strong>, enter your maximum wattage and select your power sources (Commercial Power, Generator, Battery, or Alternate Power). On Field Day events the form shows the applicable power multiplier as you go. Winter Field Day doesn't use a power multiplier, so that part is hidden.</p>
 
@@ -995,6 +1001,19 @@
     <p>To take a browser out of station mode from anywhere, click <strong>Remove Browser</strong> next to it on the Stations page. Any operator session on it ends at the next click, and the browser can't start new sessions. At the laptop itself, click <strong>Station captain: exit station mode</strong> at the bottom of the callsign screen and enter the email and password of someone with Manage Stations permission. This exits station mode without signing that person in. A captain who signs in normally on an enrolled browser also gets a <strong>Station Mode Browser</strong> link in the user menu, with <strong>Sign Out</strong> and <strong>Exit Station Mode</strong> buttons.</p>
 
     <p>If a station is <a href="#stations">marked unavailable</a>, the station-mode screen shows a warning. Operators can still sign in to view the log, but they can't start a session until the station is marked ready.</p>
+
+    <h2 id="linked-events">Two Callsigns at One Site</h2>
+    <p>Field Day Commander gives each callsign its own event when your club runs more than one from the same site, such as two Winter Field Day entries. In the second event's form, pick the first event under <strong>Event Information &gt; Runs at the same site as</strong>. The event you pick becomes the site's primary event. Only events of the same type with overlapping dates are eligible. Links go one level deep, so an event that others link to can't itself be linked. Choose <strong>No other event</strong> to unlink.</p>
+
+    <p>Both events are current at the same time. A row of callsign buttons in the sidebar's event menu switches between them without a past-event banner. Opening or resuming a logging session at the other callsign switches your browser to it, and the header countdown names the callsign you're working. A browser in Station Mode always works its own station's callsign and hides the switcher.</p>
+
+    <p>Shift roles, shifts, sign-ups, check-in, <strong>My Shifts</strong>, and shift reminders all use the primary event's schedule. Each event's participant count includes the shared volunteers. If the second event already has shifts, the form asks before deleting them. If anyone is signed up, you have to move or remove those sign-ups before linking. Each event keeps its own stations, log, score, bonuses, guestbook, photos, safety checklist, and NTS messages.</p>
+
+    <p>Field Day Commander lets both callsigns log on the same band and mode at the same time. The band and mode conflict check only looks at stations in the same event. If you enter the other callsign or the callsign of someone taking part at your site, the logger warns that the contact earns no QSO credit.</p>
+
+    <p>To commit gear to both events, use <strong>Commit to Another Event</strong> in the item's actions menu. Committing it to both events shows a warning. On ARRL Field Day, the warning says rule 6.2 bars using a radio under two callsigns. Site gear such as generators and tents can be shared.</p>
+
+    <p>You can't delete a primary event while others are linked to it or change its type or dates in a way that would break a link. Cloning an event for next year drops the link. On Docker or Helm, publish extra ports if you run external logger listeners for the second callsign. See <a href="#docker">Docker</a> and <a href="https://github.com/ckoval7/fielddaycommander/blob/main/DOCKER.md#running-two-callsigns">Running two callsigns in DOCKER.md</a>.</p>
 
     <!-- ═══════════════════════════════════════════ -->
     <!--  SCHEDULING                                -->
