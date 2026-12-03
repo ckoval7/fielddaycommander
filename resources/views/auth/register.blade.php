@@ -5,7 +5,11 @@
 <x-layouts.guest>
     <x-slot:title>Register</x-slot:title>
 
-    <form method="POST" action="{{ route('register') }}">
+    <form
+        method="POST"
+        action="{{ route('register') }}"
+        x-data="callsignPrefill({ url: @js(route('callsign-lookup')), enabled: @js(\App\Services\CallsignLookupService::isEnabled()) })"
+    >
         @csrf
         @php($prefill = \App\Livewire\Interest\InterestForm::registrationPrefill())
         @if(! empty($prefill['license_class']))
@@ -20,9 +24,10 @@
         @endif
 
         <div class="space-y-4">
-            <x-input label="Call Sign" type="text" name="call_sign" :value="old('call_sign', $prefill['call_sign'] ?? '')" required autofocus autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" icon="phosphor-megaphone" errorField="call_sign" />
+            <x-input label="Call Sign" type="text" name="call_sign" :value="old('call_sign', $prefill['call_sign'] ?? '')" required autofocus autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" icon="phosphor-megaphone" errorField="call_sign" x-on:blur="lookup($event.target.value)" />
             <x-input label="First Name" type="text" name="first_name" :value="old('first_name', $prefill['first_name'] ?? '')" required autocomplete="given-name" icon="phosphor-user" errorField="first_name" autocapitalize="words" />
             <x-input label="Last Name" type="text" name="last_name" :value="old('last_name', $prefill['last_name'] ?? '')" required autocomplete="family-name" icon="phosphor-user" errorField="last_name" autocapitalize="words" />
+            <x-callsign-prefill-hint field="first_name" class="-mt-3">From your license. Use the name you go by.</x-callsign-prefill-hint>
             <x-input label="Email" type="email" name="email" :value="old('email', $prefill['email'] ?? '')" required autocomplete="email" icon="phosphor-envelope" errorField="email" />
             <x-input label="Password" type="password" name="password" required autocomplete="new-password" icon="phosphor-lock" errorField="password" />
             <x-input label="Confirm Password" type="password" name="password_confirmation" required autocomplete="new-password" icon="phosphor-lock" errorField="password_confirmation" />

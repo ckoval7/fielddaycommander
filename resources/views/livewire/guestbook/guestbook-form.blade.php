@@ -150,8 +150,23 @@
                         />
                     @enderror
 
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4" x-data="callsignPrefill({ enabled: @js(\App\Services\CallsignLookupService::isEnabled()) })">
+                        {{-- Callsign first, so a lookup can fill in the name --}}
+                        <x-input
+                            label="Radio call sign (optional)"
+                            wire:model="callsign"
+                            x-on:blur="lookup($event.target.value)"
+                            autocomplete="off"
+                            autocapitalize="characters"
+                            autocorrect="off"
+                            spellcheck="false"
+                            icon="phosphor-cell-signal-high"
+                            placeholder="For example, W1AW"
+                            hint="Leave blank if you do not have a radio call sign."
+                        />
+
                         {{-- Name --}}
+                        <div>
                         <x-input
                             label="Name"
                             wire:model="name"
@@ -161,19 +176,8 @@
                             placeholder="Your full name"
                             required
                         />
-
-                        {{-- Callsign --}}
-                        <x-input
-                            label="Radio call sign (optional)"
-                            wire:model="callsign"
-                            autocomplete="off"
-                            autocapitalize="characters"
-                            autocorrect="off"
-                            spellcheck="false"
-                            icon="phosphor-cell-signal-high"
-                            placeholder="For example, W1AW"
-                            hint="Leave blank if you do not have a radio call sign."
-                        />
+                        <x-callsign-prefill-hint field="name">From your license. Use the name you go by.</x-callsign-prefill-hint>
+                        </div>
                     </div>
 
                     {{-- Email --}}

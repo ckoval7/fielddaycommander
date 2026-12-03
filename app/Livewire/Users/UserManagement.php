@@ -6,6 +6,7 @@
 namespace App\Livewire\Users;
 
 use App\Listeners\ClaimInterestResponses;
+use App\Livewire\Concerns\PrefillsFromCallsign;
 use App\Models\AuditLog;
 use App\Models\User;
 use App\Models\UserInvitation;
@@ -48,6 +49,7 @@ class UserManagement extends Component
 
     private const EMAIL_TAKEN = 'This email address is already registered.';
 
+    use PrefillsFromCallsign;
     use WithPagination;
 
     // Search and filters
@@ -239,6 +241,26 @@ class UserManagement extends Component
         $this->role_id = $user->roles->first()?->id ?? $this->assignableRoles->first()?->id;
 
         $this->showModal = true;
+    }
+
+    /**
+     * Only new users get suggestions; an existing user's name is already set.
+     */
+    protected function shouldLookUpCallsign(): bool
+    {
+        return $this->editingUserId === null && Gate::allows('manage-users');
+    }
+
+    /**
+     * @return array<string, 'first_name'|'last_name'|'license_class'>
+     */
+    protected function callsignPrefillFields(): array
+    {
+        return [
+            'first_name' => 'first_name',
+            'last_name' => 'last_name',
+            'license_class' => 'license_class',
+        ];
     }
 
     public function saveUser(): void

@@ -77,28 +77,12 @@
             <x-card class="mb-6">
                 <x-slot:title>About You</x-slot:title>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <x-input
-                        label="First Name"
-                        wire:model="firstName"
-                        autocomplete="given-name"
-                        autocapitalize="words"
-                        icon="phosphor-user"
-                        required
-                    />
-
-                    <x-input
-                        label="Last Name"
-                        wire:model="lastName"
-                        autocomplete="family-name"
-                        autocapitalize="words"
-                        icon="phosphor-user"
-                        required
-                    />
-
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4" x-data="callsignPrefill({ enabled: @js(\App\Services\CallsignLookupService::isEnabled()) })">
+                    {{-- Call sign first, so a lookup can fill in the rest --}}
                     <x-input
                         label="Call Sign"
                         wire:model="callsign"
+                        x-on:blur="lookup($event.target.value)"
                         autocomplete="off"
                         autocapitalize="characters"
                         autocorrect="off"
@@ -117,6 +101,26 @@
                         icon="phosphor-identification-card"
                     />
 
+                    <div>
+                    <x-input
+                        label="First Name"
+                        wire:model="firstName"
+                        autocomplete="given-name"
+                        autocapitalize="words"
+                        icon="phosphor-user"
+                        required
+                    />
+                    <x-callsign-prefill-hint field="firstName">From your license. Use the name you go by.</x-callsign-prefill-hint>
+                    </div>
+
+                    <x-input
+                        label="Last Name"
+                        wire:model="lastName"
+                        autocomplete="family-name"
+                        autocapitalize="words"
+                        icon="phosphor-user"
+                        required
+                    />
                     <div class="md:col-span-2">
                         <x-input
                             label="Email"

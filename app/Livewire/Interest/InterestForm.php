@@ -7,6 +7,7 @@ namespace App\Livewire\Interest;
 
 use App\Enums\InterestAvailability;
 use App\Enums\LicenseClass;
+use App\Livewire\Concerns\PrefillsFromCallsign;
 use App\Models\AuditLog;
 use App\Models\Event;
 use App\Models\EventInterest;
@@ -28,6 +29,8 @@ use Livewire\Component;
  */
 class InterestForm extends Component
 {
+    use PrefillsFromCallsign;
+
     /**
      * Responses per IP per hour.
      */
@@ -102,6 +105,18 @@ class InterestForm extends Component
             $this->availability = $existing->availability->map(fn (InterestAvailability $block): string => $block->value)->all();
             $this->notes = $existing->notes ?? '';
         }
+    }
+
+    /**
+     * @return array<string, 'first_name'|'last_name'|'license_class'>
+     */
+    protected function callsignPrefillFields(): array
+    {
+        return [
+            'firstName' => 'first_name',
+            'lastName' => 'last_name',
+            'licenseClass' => 'license_class',
+        ];
     }
 
     #[Computed]
