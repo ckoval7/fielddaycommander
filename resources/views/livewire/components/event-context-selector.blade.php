@@ -44,7 +44,8 @@
 
     {{-- One-tap switch between the callsigns running at this site --}}
     @if($siteEvents->isNotEmpty())
-        <div class="flex flex-wrap gap-1 mt-1" role="group" aria-label="Callsigns at this site">
+        <fieldset class="flex flex-wrap gap-1 mt-1 min-w-0">
+            <legend class="sr-only">Callsigns at this site</legend>
             @foreach($siteEvents as $siteEvent)
                 <button
                     type="button"
@@ -60,7 +61,7 @@
                     <span class="truncate">{{ $siteEvent->eventConfiguration->callsign }}</span>
                 </button>
             @endforeach
-        </div>
+        </fieldset>
     @endif
 
     {{-- Return to active event button --}}

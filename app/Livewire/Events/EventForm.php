@@ -916,13 +916,7 @@ class EventForm extends Component
             }
         }
 
-        if ($property === 'newLocationName') {
-            $this->locationNameEdited = true;
-        }
-
-        if (in_array($property, ['city', 'saveNewLocation', 'changedLocationChoice'], true) && ! $this->locationNameEdited) {
-            $this->newLocationName = filled($this->city) ? trim($this->city) : null;
-        }
+        $this->syncNewLocationName($property);
 
         // Sync alternate power checkbox with individual fields
         if ($property === 'uses_alternate_power') {
@@ -930,6 +924,21 @@ class EventForm extends Component
             $this->uses_wind = $this->uses_alternate_power;
             $this->uses_water = $this->uses_alternate_power;
             $this->uses_methane = $this->uses_alternate_power;
+        }
+    }
+
+    /**
+     * Suggest the city as the saved location's name until the user types
+     * their own name.
+     */
+    private function syncNewLocationName(string $property): void
+    {
+        if ($property === 'newLocationName') {
+            $this->locationNameEdited = true;
+        }
+
+        if (in_array($property, ['city', 'saveNewLocation', 'changedLocationChoice'], true) && ! $this->locationNameEdited) {
+            $this->newLocationName = filled($this->city) ? trim($this->city) : null;
         }
     }
 

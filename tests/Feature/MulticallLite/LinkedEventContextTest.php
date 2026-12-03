@@ -83,7 +83,7 @@ test('viewing an unrelated past event still shows as past', function () {
 test('the selector offers a one-tap switch between the site callsigns', function () {
     Livewire::actingAs($this->user)
         ->test(EventContextSelector::class)
-        ->assertSeeHtml('aria-label="Callsigns at this site"')
+        ->assertSeeHtml('<legend class="sr-only">Callsigns at this site</legend>')
         ->assertSee('W1AW')
         ->assertSee('K1ABC');
 });
@@ -93,7 +93,7 @@ test('the selector shows no callsign switch for an unlinked event', function () 
 
     Livewire::actingAs($this->user)
         ->test(EventContextSelector::class)
-        ->assertDontSeeHtml('aria-label="Callsigns at this site"');
+        ->assertDontSeeHtml('<legend class="sr-only">Callsigns at this site</legend>');
 });
 
 test('station mode logs to the event of the station it is enrolled to', function () {
@@ -148,7 +148,7 @@ test('the callsign switcher leaves out a sibling with no configuration', functio
 
     Livewire::actingAs($this->user)
         ->test(EventContextSelector::class)
-        ->assertSeeHtml('aria-label="Callsigns at this site"')
+        ->assertSeeHtml('<legend class="sr-only">Callsigns at this site</legend>')
         ->assertDontSeeHtml('title="Unconfigured Third"');
 });
 
@@ -209,7 +209,7 @@ test('station mode hides the callsign switcher', function () {
     StationMode::startSession($device, $this->user->id);
 
     Livewire::test(EventContextSelector::class)
-        ->assertDontSeeHtml('aria-label="Callsigns at this site"');
+        ->assertDontSeeHtml('<legend class="sr-only">Callsigns at this site</legend>');
 });
 
 test('the other call can start a session on a band and mode the first call is using', function () {
@@ -288,7 +288,7 @@ test('a call that ended early drops out of the switcher and reads as past', func
 
     Livewire::actingAs($this->user)
         ->test(EventContextSelector::class)
-        ->assertDontSeeHtml('aria-label="Callsigns at this site"');
+        ->assertDontSeeHtml('<legend class="sr-only">Callsigns at this site</legend>');
 
     $service = app(EventContextService::class);
     $service->setViewingEvent($this->primary->id);

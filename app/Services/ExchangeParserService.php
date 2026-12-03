@@ -90,8 +90,9 @@ class ExchangeParserService
         $tokens = preg_split('/\s+/', self::normalize($input));
 
         if (count($tokens) !== 3) {
+            $eventTypeCode = $eventTypeId === null ? null : $this->eventTypeCode($eventTypeId);
             $errors[] = count($tokens) < 3
-                ? 'Enter callsign, class, and section (e.g. '.Event::exchangeExampleFor($eventTypeId === null ? null : $this->eventTypeCode($eventTypeId)).')'
+                ? 'Enter callsign, class, and section (e.g. '.Event::exchangeExampleFor($eventTypeCode).')'
                 : 'Use only callsign, class, and section';
 
             return null;
