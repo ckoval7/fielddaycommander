@@ -381,23 +381,10 @@ trait ManagesEquipmentCommitments
 
         $equipmentItems = $this->scopeSelectedEquipment($this->selectedIds);
 
-        $guard = app(EquipmentCommitmentGuard::class);
-        $alreadyHere = [];
-        $conflicting = [];
+        $refusal = $this->bulkCommitRefusal($equipmentItems, $event);
 
-        foreach ($equipmentItems as $equipment) {
-            if ($this->hasOverlappingCommitment($equipment->id, $event)) {
-                $name = trim("{$equipment->make} {$equipment->model}");
-                $guard->isCommittedTo($equipment->id, $event) ? $alreadyHere[] = $name : $conflicting[] = $name;
-            }
-        }
-
-        if ($alreadyHere !== [] || $conflicting !== []) {
-            $reasons = array_filter([
-                $alreadyHere !== [] ? 'already committed to this event: '.implode(', ', $alreadyHere) : null,
-                $conflicting !== [] ? 'already committed to another event at the same time: '.implode(', ', $conflicting) : null,
-            ]);
-            $this->addError('bulkCommit', 'Nothing was committed. These items are '.implode('; and these are ', $reasons).'. Clear them from the selection and try again.');
+        if ($refusal !== null) {
+            $this->addError('bulkCommit', $refusal);
 
             return;
         }
@@ -430,6 +417,46 @@ trait ManagesEquipmentCommitments
         $this->selectedIds = [];
 
         unset($this->equipment);
+    }
+
+    /**
+     * Explain why a bulk commit is refused, or null when every item is free.
+     *
+     * Names the items already committed to this event and those committed to
+     * another event at the same time.
+     *
+     * @param  iterable<int, Equipment>  $equipmentItems
+     */
+    private function bulkCommitRefusal(iterable $equipmentItems, Event $event): ?string
+    {
+        $guard = app(EquipmentCommitmentGuard::class);
+        $alreadyHere = [];
+        $conflicting = [];
+
+        foreach ($equipmentItems as $equipment) {
+            if (! $this->hasOverlappingCommitment($equipment->id, $event)) {
+                continue;
+            }
+
+            $name = trim("{$equipment->make} {$equipment->model}");
+
+            if ($guard->isCommittedTo($equipment->id, $event)) {
+                $alreadyHere[] = $name;
+            } else {
+                $conflicting[] = $name;
+            }
+        }
+
+        $reasons = array_filter([
+            $alreadyHere !== [] ? 'already committed to this event: '.implode(', ', $alreadyHere) : null,
+            $conflicting !== [] ? 'already committed to another event at the same time: '.implode(', ', $conflicting) : null,
+        ]);
+
+        if ($reasons === []) {
+            return null;
+        }
+
+        return 'Nothing was committed. These items are '.implode('; and these are ', $reasons).'. Clear them from the selection and try again.';
     }
 
     /**
