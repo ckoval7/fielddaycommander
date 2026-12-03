@@ -466,6 +466,13 @@ class EventDashboard extends Component
         $this->authorize('delete-events');
 
         $event = $this->event;
+
+        if ($blocker = $event->linkedEventsDeleteBlocker()) {
+            $this->dispatch('notify', title: 'Event Not Deleted', description: $blocker, type: 'error');
+
+            return;
+        }
+
         $hasContacts = $event->eventConfiguration?->hasContacts() ?? false;
 
         AuditLog::log('event.deleted', auditable: $event, oldValues: [

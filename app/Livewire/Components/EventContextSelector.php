@@ -7,7 +7,9 @@ namespace App\Livewire\Components;
 
 use App\Models\Event;
 use App\Services\EventContextService;
+use App\Support\StationMode;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection;
 use Livewire\Component;
 
 class EventContextSelector extends Component
@@ -36,6 +38,26 @@ class EventContextSelector extends Component
         $service->clearViewingEvent();
 
         $this->redirect(request()->header('Referer', '/'), navigate: true);
+    }
+
+    /**
+     * The events running at the context event's site, for the one-tap
+     * callsign switcher. Empty unless the event is linked to another.
+     *
+     * @return Collection<int, Event>
+     */
+    private function siteEvents(?Event $contextEvent): Collection
+    {
+        if ($contextEvent === null || StationMode::isActive()) {
+            return new Collection;
+        }
+
+        $siblings = $contextEvent->siblingEvents()
+            ->filter(fn (Event $event): bool => $event->eventConfiguration !== null
+                && ($event->id === $contextEvent->id || $event->status !== 'completed'))
+            ->values();
+
+        return $siblings->count() > 1 ? $siblings : new Collection;
     }
 
     public function render(): View
@@ -71,6 +93,7 @@ class EventContextSelector extends Component
             'isViewingPast' => $isViewingPast,
             'gracePeriodStatus' => $gracePeriodStatus,
             'grouped' => $grouped,
+            'siteEvents' => $this->siteEvents($contextEvent),
         ]);
     }
 }

@@ -8,9 +8,10 @@ namespace App\Livewire\Equipment\Concerns;
 use App\Models\Equipment;
 use App\Models\EquipmentEvent;
 use App\Models\Event;
+use App\Services\EquipmentCommitmentGuard;
+use App\Services\EventContextService;
 use Carbon\Carbon;
 use Closure;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
@@ -103,20 +104,45 @@ trait ManagesEquipmentCommitments
     public function upcomingEvents(): Collection
     {
         return Event::query()
+            ->with('eventConfiguration')
             ->notEnded()
             ->orderBy('start_time')
             ->get();
     }
 
     /**
+     * Event options for the commit modals, labelled with the callsign so
+     * events at the same site can be told apart.
+     *
+     * @return array<int, array{value: int, label: string}>
+     */
+    #[Computed]
+    public function commitEventOptions(): array
+    {
+        $guard = app(EquipmentCommitmentGuard::class);
+
+        return $this->upcomingEvents
+            ->map(fn (Event $event) => ['value' => $event->id, 'label' => $guard->eventLabel($event)])
+            ->values()
+            ->all();
+    }
+
+    /**
      * Pick the default event for the commit modals.
      *
-     * Prefers a currently active event (now falls within its start/end
-     * window); otherwise falls back to the next upcoming event.
+     * Prefers the event the user is working with when it can still be
+     * committed to; otherwise a currently active event (now falls within
+     * its start/end window), then the next upcoming event.
      */
     private function defaultCommitEventId(): ?int
     {
         $events = $this->upcomingEvents;
+
+        $contextEventId = app(EventContextService::class)->getContextEvent()?->id;
+
+        if ($contextEventId !== null && $events->contains('id', $contextEventId)) {
+            return $contextEventId;
+        }
 
         $active = $events->first(fn (Event $e) => $e->start_time <= appNow() && $e->end_time >= appNow());
 
@@ -168,8 +194,8 @@ trait ManagesEquipmentCommitments
             ],
         ]);
 
-        if ($this->hasOverlappingCommitment($this->commitEquipmentId, $event)) {
-            $this->addError('commitEquipmentId', 'This equipment is already committed to an overlapping event.');
+        if ($overlap = app(EquipmentCommitmentGuard::class)->overlapMessage($this->commitEquipmentId, $event)) {
+            $this->addError('commitEquipmentId', $overlap);
 
             return;
         }
@@ -190,6 +216,7 @@ trait ManagesEquipmentCommitments
         );
 
         $this->dispatch('notify', title: 'Success', description: 'Equipment committed to event.', type: 'success');
+        $this->warnAboutSiblingCommitments([$this->commitEquipmentId], $event);
 
         $this->showCommitModal = false;
         $this->commitEquipmentId = null;
@@ -332,7 +359,9 @@ trait ManagesEquipmentCommitments
     /**
      * Bulk commit selected equipment items to an event.
      *
-     * Aborts entirely if any item has an overlapping commitment.
+     * Aborts entirely if any item has an overlapping commitment, naming the
+     * refused items. Commitments to sibling events at the same site are
+     * allowed and only produce a warning.
      */
     public function bulkCommitEquipment(): void
     {
@@ -352,17 +381,23 @@ trait ManagesEquipmentCommitments
 
         $equipmentItems = $this->scopeSelectedEquipment($this->selectedIds);
 
+        $guard = app(EquipmentCommitmentGuard::class);
+        $alreadyHere = [];
         $conflicting = [];
 
         foreach ($equipmentItems as $equipment) {
             if ($this->hasOverlappingCommitment($equipment->id, $event)) {
-                $conflicting[] = trim("{$equipment->make} {$equipment->model}");
+                $name = trim("{$equipment->make} {$equipment->model}");
+                $guard->isCommittedTo($equipment->id, $event) ? $alreadyHere[] = $name : $conflicting[] = $name;
             }
         }
 
-        if (! empty($conflicting)) {
-            $names = implode(', ', $conflicting);
-            $this->addError('bulkCommit', "The following items have overlapping commitments: {$names}.");
+        if ($alreadyHere !== [] || $conflicting !== []) {
+            $reasons = array_filter([
+                $alreadyHere !== [] ? 'already committed to this event: '.implode(', ', $alreadyHere) : null,
+                $conflicting !== [] ? 'already committed to another event at the same time: '.implode(', ', $conflicting) : null,
+            ]);
+            $this->addError('bulkCommit', 'Nothing was committed. These items are '.implode('; and these are ', $reasons).'. Clear them from the selection and try again.');
 
             return;
         }
@@ -386,6 +421,7 @@ trait ManagesEquipmentCommitments
 
         $count = $equipmentItems->count();
         $this->dispatch('notify', title: 'Success', description: $count.' '.str('item')->plural($count).' committed to event.', type: 'success');
+        $this->warnAboutSiblingCommitments($equipmentItems->pluck('id')->all(), $event);
 
         $this->showBulkCommitModal = false;
         $this->bulkCommitEventId = null;
@@ -398,23 +434,27 @@ trait ManagesEquipmentCommitments
 
     /**
      * Check if equipment has an overlapping commitment for the given event.
+     *
+     * Commitments to events at the same site (linked events) don't count;
+     * those only produce a warning.
      */
     private function hasOverlappingCommitment(int $equipmentId, Event $event): bool
     {
-        return EquipmentEvent::query()
-            ->where('equipment_id', $equipmentId)
-            ->whereNotIn('status', ['cancelled', 'returned'])
-            ->whereHas('event', function (Builder $query) use ($event) {
-                $query->where(function (Builder $q) use ($event) {
-                    $q->whereBetween('start_time', [$event->start_time, $event->end_time])
-                        ->orWhereBetween('end_time', [$event->start_time, $event->end_time])
-                        ->orWhere(function (Builder $q2) use ($event) {
-                            $q2->where('start_time', '<=', $event->start_time)
-                                ->where('end_time', '>=', $event->end_time);
-                        });
-                });
-            })
-            ->exists();
+        return app(EquipmentCommitmentGuard::class)->hasOverlappingCommitment($equipmentId, $event);
+    }
+
+    /**
+     * Warn when committed equipment is also committed to a sibling event.
+     *
+     * @param  array<int, int>  $equipmentIds
+     */
+    private function warnAboutSiblingCommitments(array $equipmentIds, ?Event $event): void
+    {
+        $message = $event ? app(EquipmentCommitmentGuard::class)->siblingCommitmentWarning($equipmentIds, $event) : null;
+
+        if ($message !== null) {
+            $this->dispatch('notify', title: 'Heads up', description: $message, type: 'warning');
+        }
     }
 
     /**

@@ -9,8 +9,15 @@
     $siteLogoPath = \App\Models\Setting::get('site_logo_path');
     $welcomeMessage = \App\Models\Setting::get('site_welcome_message');
 
-    $activeEvent = \App\Models\Event::active()->with('eventConfiguration')->first()
-        ?? \App\Models\Event::inSetupWindow()->orderBy('start_time')->with('eventConfiguration')->first();
+    // The site's primary for guests; a signed-in visitor working the other
+    // call of a linked site sees that call, matching the live stats below.
+    $eventContext = app(\App\Services\EventContextService::class);
+    $activeEvent = $eventContext->getActiveEvent();
+    $contextEvent = $activeEvent ? $eventContext->getContextEvent() : null;
+    if ($contextEvent && $contextEvent->id !== $activeEvent->id && $contextEvent->isSiblingOf($activeEvent)) {
+        $activeEvent = $contextEvent;
+    }
+    $activeEvent ??= \App\Models\Event::inSetupWindow()->orderBy('start_time')->with('eventConfiguration')->first();
 
     $eventConfig = $activeEvent?->eventConfiguration;
 

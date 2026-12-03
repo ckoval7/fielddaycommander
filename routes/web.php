@@ -44,6 +44,7 @@ use App\Livewire\Relays\RelayEnrollment;
 use App\Livewire\Reports\ReportsIndex;
 use App\Livewire\Safety\ManageSafetyChecklist;
 use App\Livewire\Safety\SiteSafetyChecklist;
+use App\Livewire\SavedLocations\SavedLocationsList;
 use App\Livewire\Schedule\ManageSchedule;
 use App\Livewire\Schedule\MyShifts;
 use App\Livewire\Schedule\ScheduleTimeline;
@@ -205,6 +206,7 @@ Route::middleware(['auth', 'verified', 'can:view-events'])->group(function () {
 
 Route::middleware(['auth', 'verified', 'can:create-events'])->group(function () {
     Route::get('/events/create', EventForm::class)->name('events.create');
+    Route::get('/events/locations', SavedLocationsList::class)->name('saved-locations.index');
 });
 
 Route::middleware(['auth', 'verified', 'can:edit-events'])->group(function () {

@@ -83,6 +83,12 @@ class EventsList extends Component
 
         $event = Event::findOrFail($eventId);
 
+        if ($blocker = $event->linkedEventsDeleteBlocker()) {
+            $this->dispatch('notify', title: 'Event Not Deleted', description: $blocker, type: 'error');
+
+            return;
+        }
+
         // Check if event has contacts
         $hasContacts = $event->eventConfiguration?->hasContacts() ?? false;
 

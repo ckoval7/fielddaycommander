@@ -10,9 +10,11 @@ use App\Observers\EventObserver;
 use App\Scoring\Dto\Nomenclature;
 use App\Scoring\RuleSetFactory;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -43,6 +45,7 @@ class Event extends Model
     protected $fillable = [
         'name',
         'event_type_id',
+        'linked_event_id',
         'year',
         'rules_version',
         'start_time',
@@ -75,6 +78,112 @@ class Event extends Model
     public function eventConfiguration(): HasOne
     {
         return $this->hasOne(EventConfiguration::class);
+    }
+
+    /**
+     * The primary event this one shares a site with, when it is a linked event.
+     */
+    public function linkedTo(): BelongsTo
+    {
+        return $this->belongsTo(Event::class, 'linked_event_id');
+    }
+
+    /**
+     * Events linked to this one as the primary event of their site.
+     */
+    public function linkedEvents(): HasMany
+    {
+        return $this->hasMany(Event::class, 'linked_event_id');
+    }
+
+    /**
+     * The primary event of this event's site: the event it is linked to,
+     * or itself when it isn't linked. The primary owns the shared schedule.
+     */
+    public function siteEvent(): Event
+    {
+        if ($this->linked_event_id === null) {
+            return $this;
+        }
+
+        return $this->linkedTo ?? $this;
+    }
+
+    /**
+     * The configuration that owns this event's volunteer schedule: the site's
+     * primary event's, falling back to this event's own.
+     */
+    public function scheduleConfiguration(): ?EventConfiguration
+    {
+        return $this->siteEvent()->eventConfiguration ?? $this->eventConfiguration;
+    }
+
+    /**
+     * Every event at this event's site, this one included, primary first.
+     *
+     * @return Collection<int, Event>
+     */
+    public function siblingEvents(): Collection
+    {
+        $siteId = $this->siteEvent()->id;
+
+        return Event::query()
+            ->where(fn ($query) => $query->where('id', $siteId)->orWhere('linked_event_id', $siteId))
+            ->with('eventConfiguration')
+            ->orderByRaw('linked_event_id is not null')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * Ids of every event at this event's site, this one included.
+     *
+     * @return list<int>
+     */
+    public function siblingEventIds(): array
+    {
+        if ($this->linked_event_id === null && ! $this->relationLoaded('linkedEvents') && ! $this->linkedEvents()->exists()) {
+            return [$this->id];
+        }
+
+        return $this->siblingEvents()->pluck('id')->all();
+    }
+
+    /**
+     * A sample exchange valid for the given event type code. Winter Field Day
+     * classes are H, I, O and M; ARRL Field Day uses A through F.
+     */
+    public static function exchangeExampleFor(?string $eventTypeCode): string
+    {
+        return $eventTypeCode === 'WFD' ? 'W1AW 1H CT' : 'W1AW 3A CT';
+    }
+
+    /**
+     * Why this event can't be deleted while other events are linked to it,
+     * or null when nothing is. A linked event reads this event's schedule.
+     */
+    public function linkedEventsDeleteBlocker(): ?string
+    {
+        $callsigns = $this->linkedEvents()->with('eventConfiguration:id,event_id,callsign')->get()
+            ->map(fn (Event $linked): string => $linked->eventConfiguration->callsign ?? $linked->name);
+
+        if ($callsigns->isEmpty()) {
+            return null;
+        }
+
+        return "{$callsigns->implode(', ')} runs at the same site and uses this event's volunteer schedule. Unlink it in its event settings first.";
+    }
+
+    /**
+     * Whether the given event runs at the same site as this one (or is this one).
+     */
+    public function isSiblingOf(?Event $other): bool
+    {
+        if ($other === null) {
+            return false;
+        }
+
+        return $this->siteEvent()->id === $other->siteEvent()->id;
     }
 
     public function contacts(): HasManyThrough

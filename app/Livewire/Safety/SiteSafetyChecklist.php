@@ -81,6 +81,7 @@ class SiteSafetyChecklist extends Component
         }
 
         $safetyRoleNames = ['Safety Officer', 'Site Responsibilities'];
+        $scheduleConfigId = $this->eventConfig->event?->scheduleConfiguration()?->id ?? $this->eventConfig->id;
 
         return ShiftAssignment::query()
             ->where('user_id', Auth::id())
@@ -89,8 +90,8 @@ class SiteSafetyChecklist extends Component
                 ShiftAssignment::STATUS_CHECKED_IN,
                 ShiftAssignment::STATUS_CHECKED_OUT,
             ])
-            ->whereHas('shift', function ($q) use ($safetyRoleNames) {
-                $q->where('event_configuration_id', $this->eventConfig->id)
+            ->whereHas('shift', function ($q) use ($safetyRoleNames, $scheduleConfigId) {
+                $q->where('event_configuration_id', $scheduleConfigId)
                     ->whereHas('shiftRole', function ($q) use ($safetyRoleNames) {
                         $q->whereIn('name', $safetyRoleNames);
                     });

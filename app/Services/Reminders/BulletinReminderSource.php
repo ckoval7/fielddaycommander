@@ -19,16 +19,20 @@ class BulletinReminderSource implements ReminderSource
 {
     public function getUpcomingRemindables(): Collection
     {
-        // Check for active event first, then fall back to setup window
-        $event = Event::active()->first()
-            ?? Event::inSetupWindow()->first();
+        // Every active event has its own bulletin bonus. Fall back to the
+        // setup window only when nothing is active.
+        $eventIds = Event::active()->pluck('id');
 
-        if (! $event) {
+        if ($eventIds->isEmpty()) {
+            $eventIds = Event::inSetupWindow()->pluck('id');
+        }
+
+        if ($eventIds->isEmpty()) {
             return collect();
         }
 
         return BulletinScheduleEntry::query()
-            ->forEvent($event->id)
+            ->whereIn('event_id', $eventIds)
             ->inReminderWindow()
             ->get();
     }

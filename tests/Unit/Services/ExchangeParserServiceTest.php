@@ -304,3 +304,11 @@ test('rejects a callsign longer than twenty characters', function () {
     expect($result['success'])->toBeFalse()
         ->and($result['errors'])->toContain('Invalid callsign: KH6/VE3ABCD/ABCDEFGHI');
 });
+
+test('the incomplete-exchange hint uses a Winter Field Day example for WFD events', function () {
+    $wfd = EventType::firstOrCreate(['code' => 'WFD'], ['name' => 'Winter Field Day', 'is_active' => true]);
+
+    $result = app(ExchangeParserService::class)->parse('W1AW', $wfd->id);
+
+    expect($result['errors'])->toContain('Enter callsign, class, and section (e.g. W1AW 1H CT)');
+});

@@ -15,11 +15,11 @@
             @endif
 
             <div class="flex flex-col min-w-0">
-                <span class="font-bold text-xl break-words">
+                <span class="font-bold text-xl [overflow-wrap:anywhere]">
                     {{ $callsign }}
                 </span>
                 @if($eventName !== $callsign)
-                    <span class="text-xs opacity-70 break-words">
+                    <span class="text-xs opacity-70 [overflow-wrap:anywhere]">
                         {{ $eventName }}
                     </span>
                 @endif

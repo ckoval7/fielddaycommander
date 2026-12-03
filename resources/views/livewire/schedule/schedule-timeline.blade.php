@@ -48,7 +48,7 @@
             </x-alert>
         @endif
 
-        @if($eventConfig)
+        @if($scheduleConfig)
             @include('livewire.schedule.partials.filter-bar', [
                 'showSearch' => true,
                 'showTimeFilter' => true,
@@ -58,7 +58,7 @@
             ])
         @endif
 
-        @if(!$eventConfig)
+        @if(!$scheduleConfig)
             <x-alert icon="phosphor-info" class="alert-info">
                 Please select an event to view the schedule.
             </x-alert>
