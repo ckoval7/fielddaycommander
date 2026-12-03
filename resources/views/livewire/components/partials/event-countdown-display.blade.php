@@ -39,7 +39,7 @@
     {{-- Desktop layout — full header timer bar --}}
     <div class="hidden lg:flex flex-row items-center justify-center min-[1400px]:items-baseline gap-4">
         {{-- Event Badge and Name --}}
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-3 min-w-0">
             <span class="badge {{ $badgeClass }} badge-lg text-base font-bold flex items-center gap-2 max-[1399px]:hidden">
                 @if($state === 'setup')
                     <x-icon name="phosphor-wrench" class="w-4 h-4" />
@@ -54,7 +54,7 @@
             </span>
             {{-- The brand beside this already names the event, so the name only
                  shows once the header has room for it on one line. --}}
-            <span class="text-2xl font-bold whitespace-nowrap max-xl:hidden {{ $textClass }}">
+            <span class="text-2xl font-bold truncate max-w-[14rem] min-[1600px]:max-w-[28rem] whitespace-nowrap max-xl:hidden {{ $textClass }}" title="{{ $event->name }}">
                 {{ $event->name }}
             </span>
         </div>

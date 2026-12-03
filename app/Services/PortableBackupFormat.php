@@ -125,6 +125,7 @@ final class PortableBackupFormat
         'roles',
         'safety_checklist_entries',
         'safety_checklist_items',
+        'saved_locations',
         'sections',
         'shift_assignments',
         'shift_roles',

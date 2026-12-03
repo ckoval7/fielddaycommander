@@ -49,7 +49,7 @@ class PublicSnapshotService
 
     public function render(): string
     {
-        $event = Event::query()->active()->with('eventConfiguration')->first()
+        $event = app(ActiveEventService::class)->getActiveEvent()
             ?? Event::query()->notEnded()->orderBy('start_time')->with('eventConfiguration')->first();
 
         $config = $event?->eventConfiguration;

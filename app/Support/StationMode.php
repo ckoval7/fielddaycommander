@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Models\OperatingSession;
 use App\Models\StationDevice;
 use App\Services\EmptySessionPruner;
+use App\Services\EventContextService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
@@ -217,6 +218,9 @@ class StationMode
         Auth::loginUsingId($userId);
         session()->regenerate();
         session()->put(self::SESSION_KEY, $device->id);
+        // The context service may have resolved the event before the session
+        // existed; let it pick up the station's event now.
+        app(EventContextService::class)->clearContextCache();
 
         AuditLog::log(
             action: 'station_mode.session_started',

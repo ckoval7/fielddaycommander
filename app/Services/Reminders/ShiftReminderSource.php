@@ -21,14 +21,20 @@ class ShiftReminderSource implements ReminderSource
 {
     public function getUpcomingRemindables(): Collection
     {
-        $activeEvent = Event::active()->first();
+        // Every running site's schedule, once per site: a linked event reads
+        // its primary's shifts, so both calls map to the same configuration.
+        $scheduleConfigIds = Event::active()->get()
+            ->map(fn (Event $event): ?int => $event->scheduleConfiguration()?->id)
+            ->filter()
+            ->unique()
+            ->values();
 
-        if (! $activeEvent || ! $activeEvent->eventConfiguration) {
+        if ($scheduleConfigIds->isEmpty()) {
             return collect();
         }
 
         return Shift::query()
-            ->forEvent($activeEvent->eventConfiguration->id)
+            ->whereIn('event_configuration_id', $scheduleConfigIds)
             ->with('shiftRole')
             ->whereBetween('start_time', [appNow()->subMinutes(5), appNow()->addMinutes(60)])
             ->get();

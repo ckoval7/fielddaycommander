@@ -110,7 +110,7 @@ class DashboardController extends Controller
             ],
             [
                 'label' => 'Shifts scheduled',
-                'done' => $eventConfig?->shifts()->exists() ?? false,
+                'done' => $event->scheduleConfiguration()?->shifts()->exists() ?? false,
                 'route' => $user->can('manage-shifts') ? route('schedule.manage') : null,
             ],
             [

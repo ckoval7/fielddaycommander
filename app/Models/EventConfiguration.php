@@ -60,6 +60,7 @@ class EventConfiguration extends Model
         'city',
         'state',
         'talk_in_frequency',
+        'saved_location_id',
         'guestbook_detection_radius',
         'guestbook_local_subnets',
         'is_open_to_public',
@@ -265,6 +266,15 @@ class EventConfiguration extends Model
     public function section(): BelongsTo
     {
         return $this->belongsTo(Section::class);
+    }
+
+    /**
+     * The saved location the event form started from, if any. The location
+     * values themselves are copied onto this configuration.
+     */
+    public function savedLocation(): BelongsTo
+    {
+        return $this->belongsTo(SavedLocation::class);
     }
 
     public function operatingClass(): BelongsTo

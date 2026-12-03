@@ -51,7 +51,7 @@
                             <div class="text-sm opacity-60">{{ $item->model }}</div>
                         </div>
                         @if($showActions)
-                            <x-equipment.actions-menu :item="$item" :commitment="$commitment" />
+                            <x-equipment.actions-menu :item="$item" :commitments="$item->activeCommitments" />
                         @endif
                     </div>
                     @if($ownership === 'all')
@@ -243,7 +243,7 @@
                     </td>
                     @if($showActions)
                         <td class="text-right">
-                            <x-equipment.actions-menu :item="$item" :commitment="$commitment" />
+                            <x-equipment.actions-menu :item="$item" :commitments="$item->activeCommitments" />
                         </td>
                     @endif
                 </tr>

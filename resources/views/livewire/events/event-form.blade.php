@@ -133,6 +133,33 @@
                         <span>Class {{ $this->selectedOperatingClass->code }} stations have 24 consecutive hours from the event's first contact, including GOTA. The event end may shorten this.</span>
                     </div>
                 @endif
+
+                <div class="col-span-full" data-testid="site-link">
+                    @if($hasLinkedEvents)
+                        <div class="flex items-start gap-2 text-sm">
+                            <x-icon name="phosphor-link" class="w-4 h-4 mt-0.5 shrink-0" />
+                            <span>
+                                {{ implode(', ', $this->linkedEventCallsigns) }} {{ count($this->linkedEventCallsigns) === 1 ? 'runs' : 'run' }} at the same site as this event and {{ count($this->linkedEventCallsigns) === 1 ? 'uses' : 'use' }} its volunteer schedule.
+                            </span>
+                        </div>
+                    @else
+                        <x-select
+                            label="Runs at the same site as"
+                            wire:model="linked_event_id"
+                            :options="$this->linkableEvents"
+                            option-label="name"
+                            option-value="id"
+                            icon="phosphor-link"
+                            placeholder="No other event"
+                        />
+                        <p class="text-sm text-base-content/70 mt-2">
+                            Use this when a second callsign operates from the same site at the same time. Both events are current, so each person picks the call they're working, and they share one volunteer schedule. Stations, logs, and scores stay separate.
+                            @if(empty($this->linkableEvents))
+                                Only events of the same type with overlapping dates can be picked.
+                            @endif
+                        </p>
+                    @endif
+                </div>
             </div>
         </x-card>
 
@@ -143,10 +170,26 @@
             <div class="space-y-4">
                 <p class="text-sm text-base-content/60">Location details are optional. Add the details that apply to your site.</p>
 
+                @can('viewAny', \App\Models\SavedLocation::class)
+                    <div data-testid="saved-location-picker">
+                        <x-select
+                            label="Saved location"
+                            wire:model.live="saved_location_id"
+                            :options="$this->savedLocations"
+                            option-label="name"
+                            option-value="id"
+                            icon="phosphor-map-pin"
+                            placeholder="None, type it in below"
+                            hint="Fills in the fields below. You can still change them for this event."
+                        />
+                        <a href="{{ route('saved-locations.index') }}" wire:navigate class="link text-sm inline-flex items-center min-h-11">Manage saved locations</a>
+                    </div>
+                @endcan
+
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <x-input
                         label="Grid Square"
-                        wire:model="gridSquare"
+                        wire:model.blur.live="gridSquare"
                         autocomplete="off"
                         autocapitalize="characters"
                         autocorrect="off"
@@ -161,7 +204,7 @@
 
                     <x-input
                         label="Latitude"
-                        wire:model="latitude"
+                        wire:model.blur.live="latitude"
                         type="number"
                         step="0.0000001"
                         min="-90"
@@ -173,7 +216,7 @@
 
                     <x-input
                         label="Longitude"
-                        wire:model="longitude"
+                        wire:model.blur.live="longitude"
                         type="number"
                         step="0.0000001"
                         min="-180"
@@ -185,7 +228,7 @@
 
                     <x-input
                         label="City / Town"
-                        wire:model="city"
+                        wire:model.blur.live="city"
                         autocapitalize="words"
                         icon="phosphor-buildings"
                         placeholder="Denver"
@@ -194,7 +237,7 @@
 
                     <x-input
                         label="State / Province"
-                        wire:model="state"
+                        wire:model.blur.live="state"
                         autocapitalize="characters"
                         icon="phosphor-flag"
                         placeholder="CO"
@@ -203,7 +246,7 @@
 
                     <x-input
                         label="Talk-in Frequency"
-                        wire:model="talk_in_frequency"
+                        wire:model.blur.live="talk_in_frequency"
                         icon="phosphor-broadcast"
                         placeholder="146.52 MHz FM"
                         hint="Frequency visitors can tune to for directions to your site."
@@ -511,7 +554,7 @@
 
                     <x-textarea
                         label="Directions / how to find us"
-                        wire:model="public_directions"
+                        wire:model.blur.live="public_directions"
                         rows="3"
                         maxlength="1000"
                         hint="Address, landmarks, parking. Plain text only."
@@ -614,7 +657,7 @@
 
                     <x-textarea
                         label="Local Subnets (Optional)"
-                        wire:model="guestbook_local_subnets"
+                        wire:model.blur.live="guestbook_local_subnets"
                         rows="4"
                         icon="phosphor-globe"
                         :placeholder="'192.168.1.0/24'.PHP_EOL.'10.0.0.0/8'"
@@ -623,6 +666,54 @@
                 @endif
             </div>
         </x-card>
+
+        @if($this->locationOffer)
+            <x-card class="mb-6" data-testid="saved-location-offer">
+                <x-slot:title>Saved Location</x-slot:title>
+
+                <div class="space-y-3">
+                    @if($this->locationOffer === 'new')
+                        <x-checkbox
+                            label="Save this location for next time"
+                            wire:model.live="saveNewLocation"
+                            hint="Next year's event, or a second callsign at this site, can pick it instead of typing it again."
+                        />
+                    @else
+                        <fieldset>
+                            <legend class="text-sm font-medium mb-1">You changed the location from {{ $this->selectedSavedLocation?->name }}.</legend>
+                            <div class="flex flex-col">
+                                <label class="flex items-center gap-3 cursor-pointer min-h-11">
+                                    <input type="radio" class="radio radio-sm" wire:model.live="changedLocationChoice" value="none" />
+                                    <span class="text-sm">Use the changes for this event only</span>
+                                </label>
+                                <label class="flex items-center gap-3 cursor-pointer min-h-11">
+                                    <input type="radio" class="radio radio-sm" wire:model.live="changedLocationChoice" value="update" />
+                                    <span class="text-sm">Also update {{ $this->selectedSavedLocation?->name }}</span>
+                                </label>
+                                <label class="flex items-center gap-3 cursor-pointer min-h-11">
+                                    <input type="radio" class="radio radio-sm" wire:model.live="changedLocationChoice" value="new" />
+                                    <span class="text-sm">Save as a new location</span>
+                                </label>
+                            </div>
+                        </fieldset>
+                    @endif
+
+                    @if(($this->locationOffer === 'new' && $saveNewLocation) || ($this->locationOffer === 'changed' && $changedLocationChoice === 'new'))
+                        <x-input
+                            label="Location name"
+                            wire:model="newLocationName"
+                            autocapitalize="words"
+                            icon="phosphor-map-pin"
+                            placeholder="Riverside Park"
+                            maxlength="100"
+                            required
+                        />
+                    @endif
+
+                    <p class="text-sm text-base-content/70">Events that already used a saved location keep their own copy if it changes later.</p>
+                </div>
+            </x-card>
+        @endif
 
         <!-- Submit Actions -->
         <div class="flex justify-end gap-3">
@@ -642,4 +733,22 @@
             />
         </div>
     </form>
+
+    <x-modal wire:model="showDeleteShiftsModal" title="Delete this event's shifts?" persistent box-class="max-h-[90dvh] overflow-y-auto overscroll-contain">
+        <p>
+            A linked event uses the other event's volunteer schedule, so this event's own shifts and shift roles won't be used any more. Nobody is signed up for them.
+        </p>
+        <p class="mt-3">Delete them and link the events?</p>
+
+        <x-slot:actions class="flex-wrap max-sm:w-full">
+            <x-button label="Cancel" @click="$wire.showDeleteShiftsModal = false" />
+            <x-button
+                label="Delete Shifts and Link"
+                icon="phosphor-trash"
+                class="btn-error"
+                wire:click="confirmLinkAndDeleteShifts"
+                spinner="confirmLinkAndDeleteShifts"
+            />
+        </x-slot:actions>
+    </x-modal>
 </div>

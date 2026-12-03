@@ -10,10 +10,7 @@
             wire:model="commitEventId"
             icon="phosphor-calendar"
             placeholder="Select an event..."
-            :options="$this->upcomingEvents->map(fn($e) => [
-                'value' => $e->id,
-                'label' => $e->name . ' (' . $e->start_time->format('M j, Y') . ')'
-            ])->toArray()"
+            :options="$this->commitEventOptions"
             option-value="value"
             option-label="label"
         />

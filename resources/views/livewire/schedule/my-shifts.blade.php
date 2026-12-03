@@ -24,7 +24,7 @@
             </div>
         </div>
 
-        @if($eventConfig)
+        @if($scheduleConfig)
             @include('livewire.schedule.partials.filter-bar', [
                 'showSearch' => false,
                 'showTimeFilter' => false,
@@ -34,7 +34,7 @@
             ])
         @endif
 
-        @if(!$eventConfig)
+        @if(!$scheduleConfig)
             <x-alert icon="phosphor-info" class="alert-info">
                 Please select an event to view your shifts.
             </x-alert>

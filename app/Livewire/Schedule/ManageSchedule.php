@@ -38,7 +38,11 @@ class ManageSchedule extends Component
 
     public ?Event $event = null;
 
-    public ?EventConfiguration $eventConfig = null;
+    /**
+     * The configuration that owns the schedule: the site's primary event, so a
+     * linked event shows and edits the shifts it shares with its primary.
+     */
+    public ?EventConfiguration $scheduleConfig = null;
 
     // Tab state
     #[Url(as: 'tab', except: 'shifts')]
@@ -106,11 +110,11 @@ class ManageSchedule extends Component
                 ?? Event::upcoming()->orderBy('start_time', 'asc')->first();
         }
 
-        $this->eventConfig = $this->event?->eventConfiguration;
+        $this->scheduleConfig = $this->event?->scheduleConfiguration();
 
-        // Seed default roles if none exist
-        if ($this->eventConfig && $this->eventConfig->shiftRoles()->count() === 0) {
-            ShiftRole::seedDefaults($this->eventConfig);
+        // Seed default roles if none exist; a linked event shares its primary's roles
+        if ($this->scheduleConfig && $this->event->linked_event_id === null && $this->scheduleConfig->shiftRoles()->count() === 0) {
+            ShiftRole::seedDefaults($this->scheduleConfig);
         }
     }
 
@@ -120,12 +124,12 @@ class ManageSchedule extends Component
     #[Computed]
     public function roles(): Collection
     {
-        if (! $this->eventConfig) {
+        if (! $this->scheduleConfig) {
             return collect();
         }
 
         return ShiftRole::query()
-            ->forEvent($this->eventConfig->id)
+            ->forEvent($this->scheduleConfig->id)
             ->ordered()
             ->get();
     }
@@ -136,12 +140,12 @@ class ManageSchedule extends Component
     #[Computed]
     public function shifts(): Collection
     {
-        if (! $this->eventConfig) {
+        if (! $this->scheduleConfig) {
             return collect();
         }
 
         $query = Shift::query()
-            ->forEvent($this->eventConfig->id)
+            ->forEvent($this->scheduleConfig->id)
             ->with(['shiftRole', 'assignments.user']);
 
         $this->applyShiftFilters($query);
@@ -156,7 +160,7 @@ class ManageSchedule extends Component
     #[Computed]
     public function pendingConfirmations(): Collection
     {
-        if (! $this->eventConfig) {
+        if (! $this->scheduleConfig) {
             return collect();
         }
 
@@ -164,7 +168,7 @@ class ManageSchedule extends Component
             ->pendingConfirmation()
             ->whereNotNull('checked_in_at')
             ->whereHas('shift', function ($query) {
-                $query->where('event_configuration_id', $this->eventConfig->id);
+                $query->where('event_configuration_id', $this->scheduleConfig->id);
             })
             ->whereHas('shift.shiftRole', function ($query) {
                 $query->where('requires_confirmation', true);
@@ -196,6 +200,8 @@ class ManageSchedule extends Component
     public function saveRole(): void
     {
         Gate::authorize('manage-shifts');
+
+        $this->roleName = trim($this->roleName);
 
         $this->validate([
             'roleName' => ['required', 'string', 'max:255'],
@@ -252,11 +258,11 @@ class ManageSchedule extends Component
             $message = 'Role updated';
         } else {
             $maxSortOrder = ShiftRole::query()
-                ->forEvent($this->eventConfig->id)
+                ->forEvent($this->scheduleConfig->id)
                 ->max('sort_order') ?? -1;
 
             $role = ShiftRole::create(array_merge($data, [
-                'event_configuration_id' => $this->eventConfig->id,
+                'event_configuration_id' => $this->scheduleConfig->id,
                 'is_default' => false,
                 'sort_order' => $maxSortOrder + 1,
             ]));
@@ -407,7 +413,7 @@ class ManageSchedule extends Component
             $message = 'Shift updated';
         } else {
             $shift = Shift::create(array_merge($data, [
-                'event_configuration_id' => $this->eventConfig->id,
+                'event_configuration_id' => $this->scheduleConfig->id,
             ]));
 
             AuditLog::log(
@@ -505,7 +511,7 @@ class ManageSchedule extends Component
         $current = $start->copy();
         while ($current->copy()->addMinutes($this->bulkDurationMinutes)->lte($end)) {
             Shift::create([
-                'event_configuration_id' => $this->eventConfig->id,
+                'event_configuration_id' => $this->scheduleConfig->id,
                 'shift_role_id' => $this->bulkRoleId,
                 'start_time' => $current->copy(),
                 'end_time' => $current->copy()->addMinutes($this->bulkDurationMinutes),
@@ -519,7 +525,7 @@ class ManageSchedule extends Component
 
         if ($current->lt($end)) {
             Shift::create([
-                'event_configuration_id' => $this->eventConfig->id,
+                'event_configuration_id' => $this->scheduleConfig->id,
                 'shift_role_id' => $this->bulkRoleId,
                 'start_time' => $current->copy(),
                 'end_time' => $end->copy(),
@@ -532,7 +538,7 @@ class ManageSchedule extends Component
 
         AuditLog::log(
             action: 'shift.bulk_created',
-            auditable: $this->eventConfig,
+            auditable: $this->scheduleConfig,
             newValues: [
                 'role' => ShiftRole::find($this->bulkRoleId)->name,
                 'count' => $createdCount,
@@ -770,13 +776,13 @@ class ManageSchedule extends Component
     {
         Gate::authorize('manage-shifts');
 
-        if (! $this->eventConfig) {
+        if (! $this->scheduleConfig) {
             return;
         }
 
         $count = $this->markUnresolvedWorked(
             ShiftAssignment::query()->whereHas('shift', function ($query) {
-                $query->where('event_configuration_id', $this->eventConfig->id);
+                $query->where('event_configuration_id', $this->scheduleConfig->id);
             })
         );
 
@@ -789,14 +795,14 @@ class ManageSchedule extends Component
     #[Computed]
     public function unresolvedPastAssignmentCount(): int
     {
-        if (! $this->eventConfig) {
+        if (! $this->scheduleConfig) {
             return 0;
         }
 
         return ShiftAssignment::query()
             ->unresolved()
             ->whereHas('shift', function ($query) {
-                $query->where('event_configuration_id', $this->eventConfig->id)
+                $query->where('event_configuration_id', $this->scheduleConfig->id)
                     ->where('end_time', '<', appNow());
             })
             ->count();

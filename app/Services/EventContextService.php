@@ -8,6 +8,7 @@ namespace App\Services;
 use App\Models\Event;
 use App\Models\EventConfiguration;
 use App\Models\Setting;
+use App\Support\StationMode;
 use Carbon\Carbon;
 
 /**
@@ -32,6 +33,13 @@ class EventContextService extends ActiveEventService
     protected bool $contextLoaded = false;
 
     /**
+     * Pinned event id per station-mode device, so it is looked up once per request.
+     *
+     * @var array<int, int|null>
+     */
+    protected array $stationModeEventIds = [];
+
+    /**
      * Get the context event — session override, or active event fallback.
      *
      * If a session override is set, this returns that event (even if it is
@@ -40,7 +48,7 @@ class EventContextService extends ActiveEventService
     public function getContextEvent(): ?Event
     {
         if (! $this->contextLoaded) {
-            $overrideId = session($this::SESSION_KEY);
+            $overrideId = $this->stationModeEventId() ?? session($this::SESSION_KEY);
 
             if ($overrideId !== null) {
                 $this->contextEvent = Event::where('id', $overrideId)
@@ -56,6 +64,67 @@ class EventContextService extends ActiveEventService
         }
 
         return $this->contextEvent;
+    }
+
+    /**
+     * The event of the station a station-mode browser is enrolled to, when it
+     * runs alongside the active event at the same site. A shared station
+     * computer always works its own station's call, whatever was last picked.
+     */
+    protected function stationModeEventId(): ?int
+    {
+        if (! app()->bound('session')) {
+            return null;
+        }
+
+        // Only a station-mode session pins the event. Someone signed in
+        // normally on an enrolled computer can still switch calls and browse.
+        $device = StationMode::currentDevice();
+
+        if ($device === null) {
+            return null;
+        }
+
+        if (! array_key_exists($device->id, $this->stationModeEventIds)) {
+            $this->stationModeEventIds[$device->id] = $this->siblingEventIdForStation($device->station?->event_configuration_id);
+        }
+
+        return $this->stationModeEventIds[$device->id];
+    }
+
+    /**
+     * The event of the given configuration when it is the active event or
+     * runs alongside it at the same site, or null.
+     */
+    private function siblingEventIdForStation(?int $eventConfigurationId): ?int
+    {
+        $active = $this->getActiveEvent();
+        $event = $eventConfigurationId !== null
+            ? EventConfiguration::query()->with('event')->find($eventConfigurationId)?->event
+            : null;
+
+        if ($event === null || $active === null) {
+            return null;
+        }
+
+        return $event->id === $active->id || $event->isSiblingOf($active) ? $event->id : null;
+    }
+
+    /**
+     * Switch this browser to the given event when it is running alongside the
+     * context event at the same site, so the header matches where contacts go.
+     */
+    public function followEvent(?Event $event): void
+    {
+        $context = $this->getContextEvent();
+
+        if ($event === null || $context === null || $context->id === $event->id) {
+            return;
+        }
+
+        if ($event->status === 'active' && $event->isSiblingOf($context)) {
+            $this->setViewingEvent($event->id);
+        }
     }
 
     /**
@@ -114,19 +183,38 @@ class EventContextService extends ActiveEventService
      * Whether the user is viewing a past (non-active) event via session override.
      *
      * Returns true only when a session override is set AND it differs from
-     * the currently active event.
+     * the currently active event. Another event at the default event's site
+     * (a linked event running, or ending, alongside it) is not past either.
      */
     public function isViewingPastEvent(): bool
     {
-        $overrideId = session($this::SESSION_KEY);
+        $overrideId = $this->stationModeEventId() ?? session($this::SESSION_KEY);
 
         if ($overrideId === null) {
             return false;
         }
 
-        $activeId = $this->getActiveEvent()?->id;
+        $active = $this->getActiveEvent();
 
-        return (int) $overrideId !== $activeId;
+        if ((int) $overrideId === $active?->id) {
+            return false;
+        }
+
+        $default = $active ?? $this->getGracePeriodEvent() ?? $this->getNearestUpcomingEvent();
+
+        if ($default === null) {
+            return true;
+        }
+
+        $context = $this->getContextEvent();
+
+        if (! $context?->isSiblingOf($default)) {
+            return true;
+        }
+
+        // A call that has ended while another at its site is still on the air
+        // is a past event; while every call has ended, siblings are equals.
+        return $context->status === 'completed' && $default->status !== 'completed';
     }
 
     /**
@@ -206,7 +294,7 @@ class EventContextService extends ActiveEventService
     /**
      * Clear only the context-event cache (not the active-event cache).
      */
-    protected function clearContextCache(): void
+    public function clearContextCache(): void
     {
         $this->contextEvent = null;
         $this->contextLoaded = false;

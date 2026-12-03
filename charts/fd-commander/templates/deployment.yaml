@@ -92,6 +92,17 @@ spec:
               hostPort: {{ .Values.externalLoggers.n3fjp.port }}
               protocol: TCP
             {{- end }}
+            {{- range $port := (.Values.externalLoggers.extraUdpPorts | default list) }}
+            - name: udp-{{ $port }}
+              containerPort: {{ $port }}
+              protocol: UDP
+            {{- end }}
+            {{- range $port := (.Values.externalLoggers.extraN3fjpPorts | default list) }}
+            - name: n3fjp-{{ $port }}
+              containerPort: {{ $port }}
+              hostPort: {{ $port }}
+              protocol: TCP
+            {{- end }}
             {{- end }}
           envFrom:
             - configMapRef:
