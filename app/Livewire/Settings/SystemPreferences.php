@@ -8,6 +8,7 @@ namespace App\Livewire\Settings;
 use App\Models\AuditLog;
 use App\Models\Organization;
 use App\Models\Setting;
+use App\Services\CallsignLookupService;
 use App\Support\VolunteerHours;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -28,6 +29,8 @@ class SystemPreferences extends Component
     public int $post_event_grace_period_days = 30;
 
     public bool $enable_ics213 = false;
+
+    public bool $callsign_lookup = true;
 
     public string $volunteer_hours_mode = VolunteerHours::MODE_SUM;
 
@@ -62,6 +65,7 @@ class SystemPreferences extends Component
         $this->api_key = Setting::get('callsign_api_key');
         $this->post_event_grace_period_days = (int) Setting::get('post_event_grace_period_days', 30);
         $this->enable_ics213 = Setting::getBoolean('enable_ics213', false);
+        $this->callsign_lookup = CallsignLookupService::isEnabled();
         $this->volunteer_hours_mode = Setting::get('volunteer_hours_mode', VolunteerHours::MODE_SUM);
 
         $this->loadOrganization();
@@ -108,6 +112,7 @@ class SystemPreferences extends Component
             'time_format' => Setting::get('time_format'),
             'post_event_grace_period_days' => Setting::get('post_event_grace_period_days'),
             'volunteer_hours_mode' => Setting::get('volunteer_hours_mode'),
+            'callsign_lookup' => CallsignLookupService::isEnabled(),
         ];
 
         Setting::set('timezone', $this->timezone);
@@ -120,6 +125,7 @@ class SystemPreferences extends Component
 
         Setting::set('post_event_grace_period_days', $this->post_event_grace_period_days);
         Setting::set('enable_ics213', $this->enable_ics213 ? '1' : '0');
+        Setting::set(CallsignLookupService::SETTING_KEY, $this->callsign_lookup ? '1' : '0');
         Setting::set('volunteer_hours_mode', $this->volunteer_hours_mode);
 
         $this->saveOrganization();
@@ -130,6 +136,7 @@ class SystemPreferences extends Component
             'time_format' => $this->time_format,
             'post_event_grace_period_days' => $this->post_event_grace_period_days,
             'volunteer_hours_mode' => $this->volunteer_hours_mode,
+            'callsign_lookup' => $this->callsign_lookup,
         ]);
 
         $this->dispatch('notify', title: 'Success', description: 'System preferences saved.');

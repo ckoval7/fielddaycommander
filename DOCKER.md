@@ -41,7 +41,7 @@ Set `FDC_TAG=26.12.1-rc.1` in `.env` to try that version, or set `FDC_TAG=next` 
 
 To go back, set `FDC_TAG` to a release or remove it to use the image tag from setup, then run the same commands. If the pre-release migrated your database, you must restore your backup to go back to an older release.
 
-Pre-releases ship without a Helm chart or Windows installer. With Helm, you can try the image on the current chart with `--set image.tag=26.12.1-rc.1`. Hosted Field Day Commander doesn't offer pre-releases.
+Pre-releases ship without a Windows installer. Each one has a Helm chart with the same version, and Helm only installs it when you ask for that version (`--version 26.12.1-rc.1`) or pass `--devel`.
 
 ## Quick Start (build from source)
 
@@ -78,6 +78,7 @@ These variables in `.env` are used by `docker-compose.yml`:
 | `SYSTEM_ACCOUNT_LOCKED` | `false` | Hide SYSTEM and allow it to sign in only with a one-time link. Set this after creating a named System Administrator. |
 | `SETUP_FILE` | *(empty)* | Path inside the container to a first-time setup JSON file. |
 | `SIGN_IN_LINK_KEY` | *(empty)* | Key an outside service can use to sign one-time links. Command-line links don't need it. |
+| `HAMDB_URL` | `https://api.hamdb.org` | Base URL for call sign lookups. Set it to use your own HamDB-compatible server. |
 | `SIGN_IN_LINK_MAX_MINUTES` | `10` | Maximum lifetime of a one-time sign-in link, in minutes. |
 | `N3FJP_PORT` | `1000` | N3FJP TCP port published on the host and container. Set it in `.env` to match **TCP Port** on **External Loggers**, in the **N3FJP** card. |
 | `DB_DATABASE` | `fd_commander` | MySQL database name |

@@ -6,6 +6,7 @@ import dashboardSortable from './components/dashboard-sortable';
 import contactQueue, { stampQueuedSessions } from './components/contact-queue';
 import transcribeRecall from './components/transcribe-recall';
 import updatedAgo from './components/updated-ago';
+import callsignPrefill from './components/callsign-prefill';
 import choicesOffline from './components/choices-offline';
 import { copyToClipboard } from './clipboard';
 import { formErrorSummaryPanel, registerFormErrorSummary } from './components/form-error-summary';
@@ -37,6 +38,7 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('contactQueue', contactQueue);
     Alpine.data('transcribeRecall', transcribeRecall);
     Alpine.data('updatedAgo', updatedAgo);
+    Alpine.data('callsignPrefill', callsignPrefill);
     Alpine.data('choicesOffline', choicesOffline);
     Alpine.data('formErrorSummaryPanel', formErrorSummaryPanel);
     Alpine.data('confirmDialogPanel', confirmDialogPanel);

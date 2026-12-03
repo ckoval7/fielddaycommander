@@ -9,10 +9,12 @@
 #
 # A pre-release never moves :latest or :YY.MM, so nobody on those gets it.
 #
-# Once a release image is published, the Helm chart is pushed to
+# Once the image is published, the Helm chart is pushed to
 # oci://ghcr.io/<owner>/charts/fd-commander at the same version, so a
 # published chart never names an image that isn't there. Hosted Field Day
-# Commander finds new releases there, so pre-releases never publish one.
+# Commander finds new releases there. A pre-release's chart (26.12.1-rc.1)
+# is a semver pre-release, so helm skips it unless asked for it by version
+# or with --devel, and hosted only offers it when staff turn that on.
 #
 # Actions are pinned to commit SHAs; the comment names the release.
 name: Docker image
@@ -197,13 +199,13 @@ jobs:
 
   chart:
     needs: [meta, merge]
-    if: needs.meta.outputs.prerelease == 'false'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
       packages: write
     env:
       VERSION: ${{ needs.meta.outputs.version }}
+      PRERELEASE: ${{ needs.meta.outputs.prerelease }}
       ACTOR: ${{ github.actor }}
       OWNER: ${{ github.repository_owner }}
     steps:
@@ -212,8 +214,11 @@ jobs:
           persist-credentials: false
 
       # The release bump sets appVersion; a chart whose appVersion isn't
-      # the tag would install some other image.
+      # the tag would install some other image. A pre-release has no bump
+      # (dev's appVersion still names the last release), so packaging sets
+      # its appVersion to the tag instead.
       - name: Check the chart's appVersion matches the tag
+        if: env.PRERELEASE == 'false'
         run: |
           app_version="$(sed -nE 's/^appVersion:[[:space:]]*"?([^"[:space:]]+)"?.*/\1/p' charts/fd-commander/Chart.yaml)"
           if [[ "$app_version" != "$VERSION" ]]; then

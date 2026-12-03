@@ -131,6 +131,9 @@ data:
   SETUP_FILE: "/run/fd-commander/setup/setup.json"
   {{- end }}
   BCRYPT_ROUNDS: "12"
+  {{- with dig "hamdbUrl" "" (.Values.callsignLookup | default dict) }}
+  HAMDB_URL: {{ . | quote }}
+  {{- end }}
 
   {{- if .Values.externalLoggers.enabled }}
   # --- External logger UDP ports ---

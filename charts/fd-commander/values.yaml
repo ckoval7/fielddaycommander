@@ -139,6 +139,15 @@ signInLinks:
   maxMinutes: 10
 
 # ---------------------------------------------------------------------------
+# Call sign lookup
+# ---------------------------------------------------------------------------
+# Base URL for call sign lookups (HAMDB_URL). Leave empty to use HamDB.org.
+# Your own server must support the HamDB API (GET /v1/{call}/json/{app}).
+# You can turn off lookups in System Preferences.
+callsignLookup:
+  hamdbUrl: ""
+
+# ---------------------------------------------------------------------------
 # Octane (FrankenPHP) runtime
 # ---------------------------------------------------------------------------
 # Passed to octane:frankenphp as --workers / --max-requests via supervisord.

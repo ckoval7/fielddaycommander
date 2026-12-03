@@ -7,6 +7,7 @@ namespace App\Livewire\Guestbook;
 
 use App\Enums\PresenceType;
 use App\Enums\VisitorCategory;
+use App\Livewire\Concerns\PrefillsFromCallsign;
 use App\Models\AuditLog;
 use App\Models\Event;
 use App\Models\EventConfiguration;
@@ -22,6 +23,8 @@ use Livewire\Component;
 
 class GuestbookForm extends Component
 {
+    use PrefillsFromCallsign;
+
     /**
      * Entries per IP per hour on a personal device.
      */
@@ -111,6 +114,14 @@ class GuestbookForm extends Component
             $this->callsign = $user->call_sign ?? '';
             $this->email = $user->email ?? '';
         }
+    }
+
+    /**
+     * @return array<string, 'full_name'>
+     */
+    protected function callsignPrefillFields(): array
+    {
+        return ['name' => 'full_name'];
     }
 
     /**

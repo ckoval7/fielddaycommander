@@ -1,0 +1,173 @@
+<?php
+
+// SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+namespace App\Services;
+
+use App\Enums\LicenseClass;
+use App\Models\Setting;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * Looks up licensees on HamDB.org, or a mirror set by HAMDB_URL, so forms
+ * can suggest a name and license class. Field sites often have no internet,
+ * so every failure returns null quickly and nothing waits on this service.
+ */
+class CallsignLookupService
+{
+    public const SETTING_KEY = 'callsign_lookup_enabled';
+
+    /**
+     * HamDB asks clients to name themselves in the URL. This is a generic
+     * product name and never identifies the club or the person.
+     */
+    protected const APP_NAME = 'fielddaycommander';
+
+    protected const FOUND_TTL_SECONDS = 7 * 24 * 3600;
+
+    protected const NOT_FOUND_TTL_SECONDS = 24 * 3600;
+
+    /**
+     * After a failed request, skip lookups for this long so an offline site
+     * doesn't wait on a timeout for every callsign typed.
+     */
+    protected const UNREACHABLE_TTL_SECONDS = 300;
+
+    protected const UNREACHABLE_KEY = 'callsign_lookup.unreachable';
+
+    /** @var array<string, LicenseClass> */
+    protected const LICENSE_CLASSES = [
+        'T' => LicenseClass::Technician,
+        'G' => LicenseClass::General,
+        'A' => LicenseClass::Advanced,
+        'E' => LicenseClass::Extra,
+    ];
+
+    public static function isEnabled(): bool
+    {
+        return Setting::getBoolean(self::SETTING_KEY, true);
+    }
+
+    /**
+     * The licensee for a callsign, or null when lookups are off, the call
+     * isn't a plain individual license, it isn't found, or HamDB can't be
+     * reached.
+     */
+    public function lookup(string $callsign): ?CallsignLookupResult
+    {
+        $callsign = mb_strtoupper(trim($callsign));
+
+        $baseUrl = rtrim((string) config('services.hamdb.url'), '/');
+
+        if ($baseUrl === '' || ! self::isEnabled() || ! self::isLookupable($callsign)) {
+            return null;
+        }
+
+        $cacheKey = "callsign_lookup.{$callsign}";
+        $cached = Cache::get($cacheKey);
+
+        if (is_array($cached)) {
+            return $cached === [] ? null : CallsignLookupResult::fromArray($cached);
+        }
+
+        if (Cache::has(self::UNREACHABLE_KEY)) {
+            return null;
+        }
+
+        $result = $this->fetch($baseUrl, $callsign);
+
+        if ($result === false) {
+            Cache::put(self::UNREACHABLE_KEY, true, self::UNREACHABLE_TTL_SECONDS);
+
+            return null;
+        }
+
+        Cache::put(
+            $cacheKey,
+            $result?->toArray() ?? [],
+            $result ? self::FOUND_TTL_SECONDS : self::NOT_FOUND_TTL_SECONDS,
+        );
+
+        return $result;
+    }
+
+    /**
+     * Only plain calls are sent: no portable suffixes, and nothing that could
+     * change the request path.
+     */
+    public static function isLookupable(string $callsign): bool
+    {
+        return preg_match('/^(?=.*\d)[A-Z0-9]{3,7}$/', $callsign) === 1;
+    }
+
+    /**
+     * @return CallsignLookupResult|null|false null when not found, false when HamDB failed
+     */
+    protected function fetch(string $baseUrl, string $callsign): CallsignLookupResult|null|false
+    {
+        try {
+            $response = Http::connectTimeout(2)
+                ->timeout(3)
+                ->acceptJson()
+                ->get(sprintf('%s/v1/%s/json/%s', $baseUrl, strtolower($callsign), self::APP_NAME));
+        } catch (ConnectionException $e) {
+            Log::debug('Callsign lookup unreachable', ['error' => $e->getMessage()]);
+
+            return false;
+        }
+
+        $record = $response->successful() ? $response->json('hamdb.callsign') : null;
+
+        if (! is_array($record)) {
+            Log::debug('Callsign lookup failed', ['status' => $response->status()]);
+
+            return false;
+        }
+
+        $status = $response->json('hamdb.messages.status');
+
+        if ($status !== 'OK' || ($record['call'] ?? null) !== $callsign) {
+            return null;
+        }
+
+        $firstName = self::tidyName((string) ($record['fname'] ?? ''));
+        $lastName = self::tidyName((string) ($record['name'] ?? ''));
+
+        // Club and other non-individual licenses have no first name.
+        if ($firstName === '') {
+            return null;
+        }
+
+        // Canadian records hold the whole name, middle names included, in fname.
+        if ($lastName === '' && str_contains($firstName, ' ')) {
+            $parts = explode(' ', $firstName);
+            $firstName = $parts[0];
+            $lastName = end($parts);
+        }
+
+        return new CallsignLookupResult(
+            callsign: $callsign,
+            firstName: $firstName,
+            lastName: $lastName,
+            licenseClass: self::LICENSE_CLASSES[$record['class'] ?? ''] ?? null,
+        );
+    }
+
+    /**
+     * FCC records are in capitals; title-case those and leave mixed case as is.
+     */
+    protected static function tidyName(string $name): string
+    {
+        $name = trim(preg_replace('/\s+/', ' ', $name) ?? '');
+
+        if ($name === mb_strtoupper($name)) {
+            $name = mb_convert_case(mb_strtolower($name), MB_CASE_TITLE);
+        }
+
+        return mb_substr($name, 0, 50);
+    }
+}

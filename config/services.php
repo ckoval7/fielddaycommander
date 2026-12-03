@@ -47,4 +47,13 @@ return [
         'bind_address' => env('EXTERNAL_LOGGER_BIND_ADDRESS', '0.0.0.0'),
     ],
 
+    /*
+     * HamDB-compatible callbook used to suggest names from call signs (turned
+     * on and off in System Preferences). Point HAMDB_URL at a local mirror
+     * that serves the same /v1/{call}/json/{app} API; empty uses HamDB.org.
+     */
+    'hamdb' => [
+        'url' => env('HAMDB_URL') ?: 'https://api.hamdb.org',
+    ],
+
 ];

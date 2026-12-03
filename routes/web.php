@@ -6,6 +6,7 @@
 use App\Http\Controllers\AlbumExportController;
 use App\Http\Controllers\Auth\InvitationController;
 use App\Http\Controllers\Auth\SignInLinkController;
+use App\Http\Controllers\CallsignLookupController;
 use App\Http\Controllers\ContactSyncController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Equipment\EquipmentReportController;
@@ -77,6 +78,11 @@ Route::post('/register/invite/{token}', [InvitationController::class, 'accept'])
 Route::get('/sign-in/link', SignInLinkController::class)
     ->middleware('throttle:10,1')
     ->name('sign-in-link');
+
+// Name suggestions from a call sign for forms outside Livewire (registration)
+Route::get('/callsign-lookup', CallsignLookupController::class)
+    ->middleware('throttle:30,1')
+    ->name('callsign-lookup');
 
 // Station Mode (walk-up logging on an enrolled browser)
 Route::get('/station-mode', StationModeLanding::class)->name('station-mode.landing');
