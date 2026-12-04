@@ -6,7 +6,6 @@
 namespace App\Livewire\Guestbook;
 
 use App\Enums\VisitorCategory;
-use App\Models\GuestbookEntry;
 use App\Services\EventContextService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
@@ -42,7 +41,7 @@ class GuestbookList extends Component
             return;
         }
 
-        $this->entries = GuestbookEntry::where('event_configuration_id', $activeEvent->eventConfiguration->id)
+        $this->entries = $activeEvent->eventConfiguration->siteGuestbookEntries()
             ->with(['verifiedBy'])
             ->latest()
             ->limit($this->limit)

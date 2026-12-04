@@ -79,12 +79,16 @@ class ActiveEventService
     /**
      * Get the event the public guestbook belongs to right now: the running
      * event, or one in its setup window. Ignores a past event being browsed,
-     * so the form and the entry list always agree.
+     * so the form and the entry list always agree. Linked events at one site
+     * share the primary event's guestbook, so this is always a site's
+     * primary event.
      */
     public function getGuestbookEvent(): ?Event
     {
-        return $this->getActiveEvent()
+        $event = $this->getActiveEvent()
             ?? Event::inSetupWindow()->orderBy('start_time')->with('eventConfiguration')->first();
+
+        return $event?->siteEvent()->loadMissing('eventConfiguration');
     }
 
     /**

@@ -41,11 +41,24 @@ class GuestbookEntryObserver
 
     public function saved(GuestbookEntry $entry): void
     {
-        event(new GuestbookEntryChanged($entry, $entry->event_configuration_id));
+        $this->dispatchChanged($entry);
     }
 
     public function deleted(GuestbookEntry $entry): void
     {
-        event(new GuestbookEntryChanged($entry, $entry->event_configuration_id));
+        $this->dispatchChanged($entry);
+    }
+
+    /**
+     * Linked events at one site share the guestbook, so an entry can change
+     * the guestbook bonuses of every event there: reconcile each of them.
+     */
+    private function dispatchChanged(GuestbookEntry $entry): void
+    {
+        $configIds = $entry->eventConfiguration?->siteConfigurationIds() ?? [$entry->event_configuration_id];
+
+        foreach ($configIds as $configId) {
+            event(new GuestbookEntryChanged($entry, $configId));
+        }
     }
 }

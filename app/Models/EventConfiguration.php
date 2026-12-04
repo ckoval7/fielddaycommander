@@ -15,6 +15,7 @@ use App\Scoring\Dto\PowerContext;
 use App\Scoring\Dto\ScoreBreakdown;
 use App\Scoring\Exceptions\UnknownRuleSet;
 use App\Scoring\RuleSetFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -310,6 +311,45 @@ class EventConfiguration extends Model
     public function guestbookEntries(): HasMany
     {
         return $this->hasMany(GuestbookEntry::class);
+    }
+
+    /**
+     * The configuration that owns the guestbook this event shares with its
+     * site: the site's primary event's, or this one when it isn't linked.
+     * Its guestbook switch and location settings apply to every event at
+     * the site.
+     */
+    public function guestbookConfiguration(): EventConfiguration
+    {
+        return $this->event?->scheduleConfiguration() ?? $this;
+    }
+
+    /**
+     * Ids of every configuration at this configuration's site, this one
+     * included.
+     *
+     * @return list<int>
+     */
+    public function siteConfigurationIds(): array
+    {
+        $eventIds = $this->event?->siblingEventIds() ?? [];
+
+        if (count($eventIds) <= 1) {
+            return [$this->id];
+        }
+
+        return EventConfiguration::query()->whereIn('event_id', $eventIds)->pluck('id')->all();
+    }
+
+    /**
+     * Guestbook entries signed at this configuration's site. Linked events
+     * share one guestbook, so a visit counts for every event there.
+     *
+     * @return Builder<GuestbookEntry>
+     */
+    public function siteGuestbookEntries(): Builder
+    {
+        return GuestbookEntry::query()->whereIn('event_configuration_id', $this->siteConfigurationIds());
     }
 
     public function interests(): HasMany

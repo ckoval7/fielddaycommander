@@ -29,7 +29,9 @@ class BonusPointsSidebar extends Component
     #[Computed]
     public function verifiedCounts(): array
     {
-        return GuestbookEntry::where('event_configuration_id', $this->eventConfigId)
+        $config = EventConfiguration::query()->find($this->eventConfigId);
+
+        return ($config?->siteGuestbookEntries() ?? GuestbookEntry::query()->whereRaw('1 = 0'))
             ->verified()
             ->whereNot(fn ($query) => $query->online()->whereIn('visitor_category', VisitorCategory::inPersonVisitCategories()))
             ->toBase()
