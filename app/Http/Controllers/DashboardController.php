@@ -82,6 +82,8 @@ class DashboardController extends Controller
         $event->load('eventConfiguration');
 
         $eventConfig = $event->eventConfiguration;
+        $scheduleConfig = $event->scheduleConfiguration();
+        $siteEventIds = $event->siblingEventIds();
 
         $user = Auth::user();
 
@@ -94,13 +96,14 @@ class DashboardController extends Controller
             [
                 'label' => 'Interest form opened',
                 // Still done once the form is closed again, as long as people responded.
-                'done' => $eventConfig !== null
-                    && ($eventConfig->interest_form_enabled || $eventConfig->interests()->exists()),
+                // Linked events at one site share the primary event's interest form.
+                'done' => $scheduleConfig !== null
+                    && ($scheduleConfig->interest_form_enabled || $scheduleConfig->interests()->exists()),
                 'route' => $user->can('manage-shifts') ? route('schedule.manage', ['tab' => 'interest']) : null,
             ],
             [
                 'label' => 'Equipment inventoried',
-                'done' => EquipmentEvent::forEvent($event->id)->byOwner($user->id)->exists(),
+                'done' => EquipmentEvent::query()->whereIn('event_id', $siteEventIds)->byOwner($user->id)->exists(),
                 'route' => route('equipment.index'),
             ],
             [
@@ -110,12 +113,12 @@ class DashboardController extends Controller
             ],
             [
                 'label' => 'Shifts scheduled',
-                'done' => $event->scheduleConfiguration()?->shifts()->exists() ?? false,
+                'done' => $scheduleConfig?->shifts()->exists() ?? false,
                 'route' => $user->can('manage-shifts') ? route('schedule.manage') : null,
             ],
             [
                 'label' => "{$event->nomenclature()->bulletinName} schedule set up",
-                'done' => BulletinScheduleEntry::forEvent($event->id)->exists(),
+                'done' => BulletinScheduleEntry::query()->whereIn('event_id', $siteEventIds)->exists(),
                 'route' => route('events.w1aw-bulletin'),
             ],
         ];
