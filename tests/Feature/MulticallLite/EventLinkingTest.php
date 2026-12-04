@@ -413,3 +413,18 @@ test('the link help explains where GOTA lives when the class has no GOTA', funct
         ->assertDontSeeHtml('href="#gota-station"')
         ->assertSee('appears when the operating class allows GOTA');
 });
+
+test('a linked event points to the shared guestbook instead of showing its own settings', function () {
+    editForm($this->second)
+        ->assertSee('Enable Guestbook')
+        ->set('linked_event_id', $this->primary->id)
+        ->assertDontSee('Enable Guestbook')
+        ->assertSee('Linked events share one guestbook')
+        ->assertSee('W1AW · Site Primary');
+});
+
+test('an unlinked event keeps its own guestbook settings', function () {
+    editForm($this->primary)
+        ->assertSee('Enable Guestbook')
+        ->assertDontSee('Linked events share one guestbook');
+});

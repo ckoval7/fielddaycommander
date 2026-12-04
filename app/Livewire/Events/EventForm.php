@@ -1110,6 +1110,24 @@ class EventForm extends Component
             ->all();
     }
 
+    /**
+     * The event whose guestbook this one shares when it's linked, as
+     * "CALLSIGN · Name", or null when it keeps its own guestbook.
+     */
+    #[Computed]
+    public function sharedGuestbookSource(): ?string
+    {
+        $targetId = $this->normalizedLinkedEventId();
+
+        if ($targetId === null) {
+            return null;
+        }
+
+        $target = Event::withTrashed()->with('eventConfiguration:id,event_id,callsign')->find($targetId);
+
+        return $target ? $this->linkOptionLabel($target) : null;
+    }
+
     private function linkOptionLabel(Event $event): string
     {
         $callsign = $event->eventConfiguration?->callsign;
