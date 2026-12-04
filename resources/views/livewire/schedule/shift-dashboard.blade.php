@@ -10,9 +10,7 @@
         <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between mb-6">
             <div>
                 <h1 class="text-2xl md:text-3xl font-bold">Shift Dashboard</h1>
-                @if($event)
-                    <p class="text-base-content/60">{{ $event->name }}</p>
-                @endif
+                <x-site-events :event="$event" />
             </div>
             <div class="flex flex-wrap gap-2">
                 <x-button

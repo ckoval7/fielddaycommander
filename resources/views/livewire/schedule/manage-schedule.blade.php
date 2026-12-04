@@ -27,9 +27,7 @@
                     />
                     <h1 class="text-2xl md:text-3xl font-bold">Manage Schedule</h1>
                 </div>
-                @if($event)
-                    <p class="text-base-content/60">{{ $event->name }}</p>
-                @endif
+                <x-site-events :event="$event" />
             </div>
         </div>
 

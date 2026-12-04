@@ -13,6 +13,8 @@
         progress-indicator
     />
 
+    <x-site-events :event="$this->event" linked-only />
+
     @if(! $this->event)
         <x-alert icon="phosphor-info" class="alert-info">
             <strong class="block">Not taking responses right now</strong>
