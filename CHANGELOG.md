@@ -13,6 +13,7 @@
 
 ### Fixed
 
+- The guestbook ignored **Local Subnets**. Visitors on a listed network were marked Online when location access was blocked, and anyone could still submit an In Person entry. Visitors on a listed network now sign in person without sharing their location. When the event has coordinates or local subnets, an In Person entry needs a listed network or a location within the detection radius, and anyone can still sign online. **Local Subnets** now accepts IPv6 networks.
 - On the station form, the power warning didn't change when you typed a new **Max Power Output** and left the field. It waited until you changed something else on the form. The warning now updates as soon as you leave the field.
 - The Profile tab had two **Save Changes** buttons, and adding or removing a shift or bulletin reminder saved right away while your other changes waited. Everything on the tab now saves with a single **Save Changes** button at the end of the tab. Until you save, the page says your reminder changes aren't saved yet. A reminder time you typed but didn't add is saved too. If you try to leave the page before saving reminder changes, you're asked first.
 - When you entered the callsign of someone taking part in your event, the warning said the contact would earn no QSO credit, but the score still counted it. The warning now says that, under the rules, those contacts don't count for QSO credit.

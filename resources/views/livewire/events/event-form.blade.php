@@ -683,15 +683,16 @@
                 <x-toggle
                     label="Enable Guestbook"
                     wire:model.live="guestbook_enabled"
-                    hint="Allow visitors to sign in when physically at your event location"
+                    hint="Let visitors sign your guestbook in person or online."
                 />
 
                 @if($guestbook_enabled)
                     <x-alert icon="phosphor-info" class="alert-info">
                         <div class="text-sm">
                             <strong>Location-based Check-in:</strong>
-                            Visitors must be within the detection radius of your event location or on a local subnet to sign the guestbook.
-                            Set latitude and longitude in the <strong>Event Location</strong> section above.
+                            Anyone can sign online. Set latitude and longitude in <strong>Event Location</strong> to let visitors sign in person from within the detection radius.
+                            Visitors on a listed subnet can sign in person without sharing their location.
+                            Location checks need HTTPS. On plain HTTP, list your event network to restrict in-person entries.
                         </div>
                     </x-alert>
 
@@ -727,7 +728,7 @@
                         rows="4"
                         icon="phosphor-globe"
                         :placeholder="'192.168.1.0/24'.PHP_EOL.'10.0.0.0/8'"
-                        hint="One network in CIDR notation per line (e.g., 192.168.1.0/24). Visitors on these networks can sign in."
+                        hint="Enter one network per line in CIDR notation, such as 192.168.1.0/24 or fd00::/64. Visitors on these networks can sign in person without sharing their location."
                     />
                 @endif
             </div>
