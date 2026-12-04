@@ -133,13 +133,21 @@ class Event extends Model
     public function siteDisplayName(bool $withCallsign = false): string
     {
         $name = $this->siteEvent()->name;
+        $callsign = $withCallsign ? $this->siteDisplayCallsign() : null;
+
+        return $callsign === null ? $name : "{$name} · {$callsign}";
+    }
+
+    /**
+     * The callsign siteDisplayName(withCallsign: true) adds after the site
+     * name, for headers that show it separately so it's never cut off: set
+     * only when other events share the site.
+     */
+    public function siteDisplayCallsign(): ?string
+    {
         $callsign = $this->eventConfiguration?->callsign;
 
-        if ($withCallsign && filled($callsign) && $this->hasSiteSiblings()) {
-            return "{$name} · {$callsign}";
-        }
-
-        return $name;
+        return filled($callsign) && $this->hasSiteSiblings() ? $callsign : null;
     }
 
     /**

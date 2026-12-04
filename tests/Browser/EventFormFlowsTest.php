@@ -256,6 +256,47 @@ it('refuses a callsign the other event at the site already uses', function (int 
     'desktop 1280' => [1280, 800, false],
 ]);
 
+it('ends a long linked event name before the dropdown arrow', function (int $width, int $height, bool $touch) {
+    $second = upcomingLinkedSite();
+    $this->actingAs($second->admin);
+
+    $page = openFormAt("/events/{$second->event->id}/edit", $width, $height, $touch);
+    $page->assertValue('select[wire\\:model="linked_event_id"]', (string) $second->event->linked_event_id);
+    $page->script('() => document.querySelector(\'select[wire\\\\:model="linked_event_id"]\').scrollIntoView({ block: "center" })');
+    $page->wait(0.3);
+
+    // daisyUI draws the arrow 16-24px in from the wrapper's right edge; leave a gap.
+    $fit = $page->script(<<<'JS'
+        () => [['linked_event_id', '[data-testid="site-link"] select'], ['saved_location_id', '[data-testid="saved-location-picker"] select']].map(([model, selector]) => {
+            const select = document.querySelector(selector);
+            const wrapper = select.closest('.select');
+            const s = select.getBoundingClientRect();
+            const w = wrapper.getBoundingClientRect();
+            const icon = wrapper.querySelector('svg').getBoundingClientRect();
+
+            return {
+                model,
+                textEnd: s.right - parseFloat(getComputedStyle(select).paddingRight),
+                textStart: s.left + parseFloat(getComputedStyle(select).paddingLeft),
+                arrowStart: w.right - 30,
+                iconEnd: icon.right,
+                overflows: s.right > w.right + 1,
+            };
+        })
+        JS);
+    $page->screenshot(false, "linked-select-{$width}");
+
+    foreach ($fit as $field) {
+        expect($field['overflows'])->toBeFalse("{$field['model']} runs past its box")
+            ->and($field['textEnd'])->toBeLessThanOrEqual($field['arrowStart'], "{$field['model']} text runs under the arrow")
+            ->and($field['textStart'])->toBeGreaterThanOrEqual($field['iconEnd'], "{$field['model']} text starts under the icon");
+    }
+    LayoutAudit::assertClean($page);
+})->with([
+    'phone 360' => [360, 740, true],
+    'desktop 1280' => [1280, 800, false],
+]);
+
 it('refuses a GOTA callsign the other event at the site already uses', function () {
     $second = upcomingLinkedSite();
     $this->actingAs($second->admin);
@@ -294,6 +335,21 @@ it('offers to save an existing event location and lists it once saved', function
     $page = openFormAt("/events/{$scene->event->id}/edit", $width, $height, $touch);
     $page->assertVisible('[data-testid="saved-location-offer"]')
         ->assertSee('Save this location for next time');
+
+    // It sits in the Event Location card, not at the end of the long form.
+    $placement = $page->script(<<<'JS'
+        () => {
+            const offer = document.querySelector('[data-testid="saved-location-offer"]');
+            const card = offer.closest('.card');
+
+            return {
+                card: card?.querySelector('.card-title, [class*="text-xl"], h2')?.textContent.trim() ?? card?.textContent.trim().slice(0, 30),
+                beforeStation: Boolean(offer.compareDocumentPosition(document.querySelector('[wire\\:model="callsign"]')) & Node.DOCUMENT_POSITION_FOLLOWING),
+            };
+        }
+        JS);
+    expect($placement['card'])->toStartWith('Event Location')
+        ->and($placement['beforeStation'])->toBeTrue();
 
     $page->check('[data-testid="saved-location-offer"] input[type="checkbox"]');
     waitForValue($page, '[wire\\:model="newLocationName"]', 'Newington');
@@ -549,6 +605,70 @@ it('switches between the callsigns at a site with one site name', function (int 
     expect($back['header'])->toContain('Field Day 2026 Browser Test · W1AW')
         ->and($back['header'])->not->toContain('· K1ABC');
     $page->assertNoJavaScriptErrors();
+})->with([
+    'phone 360' => [360, 740, true],
+    'desktop 1280' => [1280, 800, false],
+]);
+
+/**
+ * The countdown bar's site name and callsign as shown at this width: the
+ * text of each visible part, and whether any of it is cut off.
+ *
+ * @return list<array{text: string, cut: bool, right: float}>
+ */
+function countdownTitle(object $page): array
+{
+    return $page->script(<<<'JS'
+        () => [...document.querySelectorAll('[data-countdown-site], [data-countdown-callsign]')]
+            .filter((el) => el.offsetParent !== null)
+            .map((el) => ({
+                text: el.textContent.replace(/\s+/g, ' ').trim(),
+                cut: el.scrollWidth > el.clientWidth + 1,
+                right: el.getBoundingClientRect().right,
+            }))
+        JS);
+}
+
+it('keeps the callsign in the countdown bar when the site name is cut short', function (int $width, int $height, bool $touch) {
+    $primary = FieldDayScene::create();
+    $primary->linkSecondCallsign();
+    $this->actingAs($primary->admin);
+
+    $page = openFormAt('/', $width, $height, $touch);
+    $page->wait(0.5);
+    $parts = countdownTitle($page);
+    $page->screenshot(false, "countdown-callsign-{$width}");
+
+    if ($width >= 1024 && $width < 1280) {
+        // The brand beside the bar names the event, so the bar leaves it out.
+        expect($parts)->toBe([]);
+    } else {
+        $callsign = collect($parts)->firstWhere('text', '· W1AW');
+        expect($callsign)->not->toBeNull('The callsign should show on its own')
+            ->and($callsign['cut'])->toBeFalse()
+            ->and($callsign['right'])->toBeLessThanOrEqual($width);
+        expect(collect($parts)->pluck('text'))->toContain('Field Day 2026 Browser Test');
+    }
+    LayoutAudit::assertClean($page);
+})->with([
+    'phone 360' => [360, 740, true],
+    'tablet 1024' => [1024, 768, false],
+    'desktop 1280' => [1280, 800, false],
+    'desktop 1440' => [1440, 900, false],
+]);
+
+it('shows an unlinked event name in the countdown bar as before', function (int $width, int $height, bool $touch) {
+    $scene = FieldDayScene::create();
+    $this->actingAs($scene->admin);
+
+    $page = openFormAt('/', $width, $height, $touch);
+    $page->wait(0.5);
+    $page->screenshot(false, "countdown-unlinked-{$width}");
+
+    $parts = countdownTitle($page);
+    expect(collect($parts)->pluck('text')->all())->toBe(['Field Day 2026 Browser Test'])
+        ->and($page->script('() => document.querySelectorAll("[data-countdown-callsign]").length'))->toBe(0);
+    LayoutAudit::assertClean($page);
 })->with([
     'phone 360' => [360, 740, true],
     'desktop 1280' => [1280, 800, false],

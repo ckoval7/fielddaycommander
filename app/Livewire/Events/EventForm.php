@@ -2072,41 +2072,14 @@ class EventForm extends Component
     }
 
     /**
-     * Validate CIDR subnet notation lines.
+     * Validate the guestbook's local subnets, one network per line.
      */
     private function validateSubnets(?string $value, \Closure $fail): void
     {
-        if (empty($value)) {
-            return;
-        }
+        $error = SavedLocation::invalidSubnetMessage($value);
 
-        $lines = array_filter(
-            array_map('trim', explode("\n", $value)),
-            fn ($line) => ! empty($line)
-        );
-
-        foreach ($lines as $line) {
-            if (! preg_match('/^(\d{1,3}\.){3}\d{1,3}\/\d{1,2}$/', $line)) {
-                $fail("The line '{$line}' is not a valid CIDR notation. Expected format: 192.168.1.0/24");
-
-                return;
-            }
-
-            [$ip, $prefix] = explode('/', $line);
-
-            foreach (explode('.', $ip) as $octet) {
-                if ((int) $octet > 255) {
-                    $fail("The line '{$line}' contains an invalid IP address.");
-
-                    return;
-                }
-            }
-
-            if ((int) $prefix > 32) {
-                $fail("The line '{$line}' contains an invalid prefix length. Must be 0-32.");
-
-                return;
-            }
+        if ($error !== null) {
+            $fail($error);
         }
     }
 

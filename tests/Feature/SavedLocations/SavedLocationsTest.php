@@ -264,6 +264,17 @@ test('an existing event\'s unsaved location is offered for saving on load', func
         ->and($this->config->fresh()->saved_location_id)->toBe($saved->id);
 });
 
+test('the save offer sits in the Event Location card, not at the end of the form', function () {
+    $this->config->update(['city' => 'Plano', 'grid_square' => 'EM12', 'saved_location_id' => null]);
+
+    $html = editEvent($this->event)->html();
+    $offer = strpos($html, 'data-testid="saved-location-offer"');
+
+    expect($offer)->toBeGreaterThan(strpos($html, 'Event Location'))
+        ->and($offer)->toBeGreaterThan(strpos($html, 'Talk-in Frequency'))
+        ->and($offer)->toBeLessThan(strpos($html, 'Station Configuration'));
+});
+
 test('an existing event whose location is already saved shows no offer on load', function () {
     $this->config->update([
         'city' => 'Newington',

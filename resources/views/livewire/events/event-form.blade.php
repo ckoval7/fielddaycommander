@@ -261,6 +261,53 @@
                         maxlength="50"
                     />
                 </div>
+
+                {{-- Offered here, next to the fields it saves, so it isn't missed at the end of a long form. --}}
+                @if($this->locationOffer)
+                    <div class="border-t border-base-content/10 pt-4 space-y-3" data-testid="saved-location-offer">
+                        <h3 class="font-semibold">Saved Location</h3>
+
+                        @if($this->locationOffer === 'new')
+                            <x-checkbox
+                                label="Save this location for next time"
+                                wire:model.live="saveNewLocation"
+                                hint="Next year's event, or a second callsign at this site, can pick it instead of typing it again."
+                            />
+                        @else
+                            <fieldset>
+                                <legend class="text-sm font-medium mb-1">You changed the location from {{ $this->selectedSavedLocation?->name }}.</legend>
+                                <div class="flex flex-col">
+                                    <label class="flex items-center gap-3 cursor-pointer min-h-11">
+                                        <input type="radio" class="radio radio-sm" wire:model.live="changedLocationChoice" value="none" />
+                                        <span class="text-sm">Use the changes for this event only</span>
+                                    </label>
+                                    <label class="flex items-center gap-3 cursor-pointer min-h-11">
+                                        <input type="radio" class="radio radio-sm" wire:model.live="changedLocationChoice" value="update" />
+                                        <span class="text-sm">Also update {{ $this->selectedSavedLocation?->name }}</span>
+                                    </label>
+                                    <label class="flex items-center gap-3 cursor-pointer min-h-11">
+                                        <input type="radio" class="radio radio-sm" wire:model.live="changedLocationChoice" value="new" />
+                                        <span class="text-sm">Save as a new location</span>
+                                    </label>
+                                </div>
+                            </fieldset>
+                        @endif
+
+                        @if(($this->locationOffer === 'new' && $saveNewLocation) || ($this->locationOffer === 'changed' && $changedLocationChoice === 'new'))
+                            <x-input
+                                label="Location name"
+                                wire:model="newLocationName"
+                                autocapitalize="words"
+                                icon="phosphor-map-pin"
+                                placeholder="Riverside Park"
+                                maxlength="100"
+                                required
+                            />
+                        @endif
+
+                        <p class="text-sm text-base-content/70">Events that already used a saved location keep their own copy if it changes later.</p>
+                    </div>
+                @endif
             </div>
         </x-card>
 
@@ -636,15 +683,16 @@
                 <x-toggle
                     label="Enable Guestbook"
                     wire:model.live="guestbook_enabled"
-                    hint="Allow visitors to sign in when physically at your event location"
+                    hint="Let visitors sign your guestbook in person or online."
                 />
 
                 @if($guestbook_enabled)
                     <x-alert icon="phosphor-info" class="alert-info">
                         <div class="text-sm">
                             <strong>Location-based Check-in:</strong>
-                            Visitors must be within the detection radius of your event location or on a local subnet to sign the guestbook.
-                            Set latitude and longitude in the <strong>Event Location</strong> section above.
+                            Anyone can sign online. Set latitude and longitude in <strong>Event Location</strong> to let visitors sign in person from within the detection radius.
+                            Visitors on a listed subnet can sign in person without sharing their location.
+                            Location checks need HTTPS. On plain HTTP, list your event network to restrict in-person entries.
                         </div>
                     </x-alert>
 
@@ -680,60 +728,12 @@
                         rows="4"
                         icon="phosphor-globe"
                         :placeholder="'192.168.1.0/24'.PHP_EOL.'10.0.0.0/8'"
-                        hint="One network in CIDR notation per line (e.g., 192.168.1.0/24). Visitors on these networks can sign in."
+                        hint="Enter one network per line in CIDR notation, such as 192.168.1.0/24 or fd00::/64. Visitors on these networks can sign in person without sharing their location."
                     />
                 @endif
             </div>
             @endif
         </x-card>
-
-        @if($this->locationOffer)
-            <x-card class="mb-6" data-testid="saved-location-offer">
-                <x-slot:title>Saved Location</x-slot:title>
-
-                <div class="space-y-3">
-                    @if($this->locationOffer === 'new')
-                        <x-checkbox
-                            label="Save this location for next time"
-                            wire:model.live="saveNewLocation"
-                            hint="Next year's event, or a second callsign at this site, can pick it instead of typing it again."
-                        />
-                    @else
-                        <fieldset>
-                            <legend class="text-sm font-medium mb-1">You changed the location from {{ $this->selectedSavedLocation?->name }}.</legend>
-                            <div class="flex flex-col">
-                                <label class="flex items-center gap-3 cursor-pointer min-h-11">
-                                    <input type="radio" class="radio radio-sm" wire:model.live="changedLocationChoice" value="none" />
-                                    <span class="text-sm">Use the changes for this event only</span>
-                                </label>
-                                <label class="flex items-center gap-3 cursor-pointer min-h-11">
-                                    <input type="radio" class="radio radio-sm" wire:model.live="changedLocationChoice" value="update" />
-                                    <span class="text-sm">Also update {{ $this->selectedSavedLocation?->name }}</span>
-                                </label>
-                                <label class="flex items-center gap-3 cursor-pointer min-h-11">
-                                    <input type="radio" class="radio radio-sm" wire:model.live="changedLocationChoice" value="new" />
-                                    <span class="text-sm">Save as a new location</span>
-                                </label>
-                            </div>
-                        </fieldset>
-                    @endif
-
-                    @if(($this->locationOffer === 'new' && $saveNewLocation) || ($this->locationOffer === 'changed' && $changedLocationChoice === 'new'))
-                        <x-input
-                            label="Location name"
-                            wire:model="newLocationName"
-                            autocapitalize="words"
-                            icon="phosphor-map-pin"
-                            placeholder="Riverside Park"
-                            maxlength="100"
-                            required
-                        />
-                    @endif
-
-                    <p class="text-sm text-base-content/70">Events that already used a saved location keep their own copy if it changes later.</p>
-                </div>
-            </x-card>
-        @endif
 
         <!-- Submit Actions -->
         <div class="flex justify-end gap-3">

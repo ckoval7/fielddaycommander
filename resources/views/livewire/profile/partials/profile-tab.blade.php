@@ -2,6 +2,12 @@
     SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
     SPDX-License-Identifier: GPL-3.0-or-later
 --}}
+{{-- Reminder changes wait for Save Changes, so warn before leaving with them. --}}
+<div
+    x-data="leaveGuard"
+    data-unsaved="{{ $this->hasUnsavedReminderChanges ? 'true' : 'false' }}"
+    data-leave-message="Your reminder changes aren't saved. Leave this page anyway?"
+>
 <x-form wire:submit="saveProfile">
     <div class="space-y-6">
         {{-- Basic Information Section --}}
@@ -327,10 +333,10 @@
                                             <button
                                                 type="button"
                                                 wire:click="removeShiftReminderMinute({{ $minutes }})"
-                                                class="btn btn-ghost btn-xs btn-square -mr-1.5"
+                                                class="btn btn-ghost btn-xs btn-square -mr-1.5 text-current border-0 hover:bg-current/20 active:bg-current/30 pointer-coarse:size-11"
                                                 aria-label="Remove {{ $minutes }}-minute reminder"
                                             >
-                                                <x-icon name="phosphor-x" class="w-3 h-3" />
+                                                <x-icon name="phosphor-x-bold" class="w-3.5 h-3.5" />
                                             </button>
                                         </span>
                                     @endforeach
@@ -385,10 +391,10 @@
                                             <button
                                                 type="button"
                                                 wire:click="removeBulletinReminderMinute({{ $minutes }})"
-                                                class="btn btn-ghost btn-xs btn-square -mr-1.5"
+                                                class="btn btn-ghost btn-xs btn-square -mr-1.5 text-current border-0 hover:bg-current/20 active:bg-current/30 pointer-coarse:size-11"
                                                 aria-label="Remove {{ $minutes }}-minute reminder"
                                             >
-                                                <x-icon name="phosphor-x" class="w-3 h-3" />
+                                                <x-icon name="phosphor-x-bold" class="w-3.5 h-3.5" />
                                             </button>
                                         </span>
                                     @endforeach
@@ -441,3 +447,4 @@
         </div>
     </div>
 </x-form>
+</div>
