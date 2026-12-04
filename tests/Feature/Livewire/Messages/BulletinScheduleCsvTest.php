@@ -72,6 +72,26 @@ test('manager imports a schedule from CSV', function () {
         ->and($entries[2]->source)->toBe('K6KPH');
 });
 
+test('a linked event imports into the schedule it shares with its primary event', function () {
+    $linked = Event::factory()->create([
+        'event_type_id' => $this->event->event_type_id,
+        'start_time' => $this->event->start_time,
+        'end_time' => $this->event->end_time,
+        'linked_event_id' => $this->event->id,
+    ]);
+    EventConfiguration::factory()->create(['event_id' => $linked->id]);
+    session(['viewing_event_id' => $linked->id]);
+
+    Livewire::actingAs($this->manager)
+        ->test(W1awBulletinForm::class)
+        ->set('scheduleCsv', scheduleCsv("time_utc,mode,frequencies\n2027-06-26 21:00,cw,7.0475\n"))
+        ->call('importScheduleCsv')
+        ->assertSet('scheduleImportErrors', []);
+
+    expect(BulletinScheduleEntry::forEvent($this->event->id)->count())->toBe(1)
+        ->and(BulletinScheduleEntry::forEvent($linked->id)->exists())->toBeFalse();
+});
+
 test('columns can come in any order with friendly headers', function () {
     $csv = "Mode,Frequencies (MHz),Time (UTC)\ncw,7.0475,2027-06-26 21:00\n";
 
