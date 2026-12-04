@@ -5,6 +5,8 @@
 
 namespace App\Livewire\Components;
 
+use App\Models\Event;
+use App\Services\EventContextService;
 use App\Support\BroadcastChannels;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
@@ -90,9 +92,24 @@ class NotificationBell extends Component
 
             $url = $notification->data['url'] ?? null;
             if ($url) {
+                $this->followNotificationEvent($notification->data['event_id'] ?? null);
                 $this->redirect($url);
             }
         }
+    }
+
+    /**
+     * Open the notification's event when it runs alongside the current one
+     * at the same site, so the link shows that callsign's log, guestbook or
+     * gallery.
+     */
+    private function followNotificationEvent(mixed $eventId): void
+    {
+        if (! is_int($eventId)) {
+            return;
+        }
+
+        app(EventContextService::class)->followEvent(Event::find($eventId));
     }
 
     public function render(): View

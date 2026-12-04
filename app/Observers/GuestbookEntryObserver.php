@@ -24,12 +24,14 @@ class GuestbookEntryObserver
             $visitorName = trim("{$entry->first_name} {$entry->last_name}");
             $callsign = $entry->callsign ? " ({$entry->callsign})" : '';
 
+            // Linked events share one guestbook, so the message doesn't name
+            // a callsign. The group key keeps other sites' entries apart.
             $this->notificationService->notifyAll(
                 category: NotificationCategory::Guestbook,
                 title: 'New Guestbook Entry',
                 message: "{$visitorName}{$callsign} signed the guestbook",
                 url: '/guestbook',
-                groupKey: 'guestbook_entries',
+                groupKey: "guestbook_entries_{$entry->event_configuration_id}",
             );
         } catch (\Exception $e) {
             Log::error('Failed to send guestbook notification', [
