@@ -119,6 +119,14 @@ class Event extends Model
     }
 
     /**
+     * Whether the site's volunteer schedule has a shift open for sign-ups.
+     */
+    public function hasOpenShifts(): bool
+    {
+        return $this->scheduleConfiguration()?->shifts()->where('is_open', true)->exists() ?? false;
+    }
+
+    /**
      * Every event at this event's site, this one included, primary first.
      *
      * @return Collection<int, Event>

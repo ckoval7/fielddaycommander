@@ -105,11 +105,13 @@ class ActiveEventService
     /**
      * Get the event taking interest-form responses: the running or next
      * upcoming event whose interest form is turned on. Past events never
-     * take responses.
+     * take responses. Linked events share their primary event's form, so
+     * only a site's primary event takes responses.
      */
     public function getOpenInterestEvent(): ?Event
     {
         return Event::where('end_time', '>=', appNow())
+            ->whereNull('linked_event_id')
             ->whereHas('eventConfiguration', fn ($query) => $query->where('interest_form_enabled', true))
             ->orderBy('start_time')
             ->with('eventConfiguration')

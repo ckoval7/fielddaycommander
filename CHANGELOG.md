@@ -17,6 +17,7 @@
 - Saving an event that had already started could show a "Field Locked" message even when you hadn't changed a locked field.
 - On wide screens, a long event name could push the header's notifications and account buttons off the right edge or widen the page.
 - During Winter Field Day, the live logging exchange box and empty-log hint showed "W1AW 3A CT", but the app rejected that exchange because class A is invalid for Winter Field Day. Both now show "W1AW 1H CT", as does the "Enter callsign, class, and section" message.
+- After shifts opened for sign-ups, the Shift Schedule still showed "Planning to participate?" with a **Count Me In** button that led to the interest form, and the form still said "Shift sign-ups aren't open yet." The banner now goes away once a shift is open, and the interest form says sign-ups are open and links to the schedule.
 
 ## 26.11.6 - 2026-11-29
 
