@@ -34,7 +34,7 @@
     $callsign = $siteName ?: ($eventConfig?->callsign ?? config('app.name'));
 
     // Event name
-    $eventName = $activeEvent?->name ?? ($siteName ?: config('app.name'));
+    $eventName = $activeEvent?->siteDisplayName(withCallsign: filled($siteName)) ?? ($siteName ?: config('app.name'));
 
     // Tagline
     $tagline = $siteTagline ?: ($eventConfig?->tagline ?? config('branding.default_tagline'));

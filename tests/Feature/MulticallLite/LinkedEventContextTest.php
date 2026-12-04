@@ -14,12 +14,14 @@ use App\Models\Event;
 use App\Models\EventConfiguration;
 use App\Models\Mode;
 use App\Models\OperatingSession;
+use App\Models\Setting;
 use App\Models\Station;
 use App\Models\StationDevice;
 use App\Models\User;
 use App\Services\EventContextService;
 use App\Services\LoggingWarningService;
 use App\Support\StationMode;
+use App\View\Components\AppBrand;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
@@ -353,4 +355,48 @@ test('leaving station mode at an unrelated event leaves no override', function (
     StationMode::endSession(request());
 
     expect(session('viewing_event_id'))->toBeNull();
+});
+
+test('the header shows the site\'s event name with the linked call\'s callsign', function () {
+    $this->actingAs($this->user);
+    app(EventContextService::class)->setViewingEvent($this->linked->id);
+
+    $brand = new AppBrand;
+
+    expect($brand->callsign)->toBe('K1ABC')
+        ->and($brand->eventName)->toBe('Site Primary');
+});
+
+test('with a site name set, the header adds the linked call\'s callsign to the site\'s event name', function () {
+    Setting::set('site_name', 'Hilltop Radio Club');
+    $this->actingAs($this->user);
+    app(EventContextService::class)->setViewingEvent($this->linked->id);
+
+    expect((new AppBrand)->eventName)->toBe('Site Primary · K1ABC');
+
+    app(EventContextService::class)->setViewingEvent($this->primary->id);
+
+    expect((new AppBrand)->eventName)->toBe('Site Primary · W1AW');
+});
+
+test('an unlinked event keeps its own name in the header', function () {
+    Setting::set('site_name', 'Hilltop Radio Club');
+    $this->linked->update(['linked_event_id' => null]);
+    $this->actingAs($this->user);
+    app(EventContextService::class)->setViewingEvent($this->linked->id);
+
+    expect((new AppBrand)->eventName)->toBe('Site Second Call');
+});
+
+test('the event menu shows the site\'s event name for a linked call', function () {
+    $this->actingAs($this->user);
+    app(EventContextService::class)->setViewingEvent($this->linked->id);
+
+    Livewire::test(EventContextSelector::class)
+        ->assertSeeHtml('title="Site Primary"');
+});
+
+test('stored event names are not changed by the header', function () {
+    expect($this->linked->fresh()->name)->toBe('Site Second Call')
+        ->and($this->linked->fresh()->siteDisplayName())->toBe('Site Primary');
 });

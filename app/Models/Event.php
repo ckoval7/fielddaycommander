@@ -110,6 +110,39 @@ class Event extends Model
     }
 
     /**
+     * Whether other events run at this event's site: it is linked to a
+     * primary, or other events are linked to it.
+     */
+    public function hasSiteSiblings(): bool
+    {
+        if ($this->linked_event_id !== null) {
+            return true;
+        }
+
+        return $this->relationLoaded('linkedEvents')
+            ? $this->linkedEvents->isNotEmpty()
+            : $this->linkedEvents()->exists();
+    }
+
+    /**
+     * The name headers show for this event: the site's primary event's name,
+     * so every callsign at a site shows the same one. Stored names don't
+     * change. With $withCallsign, a linked event's callsign is added so the
+     * calls can still be told apart where the callsign isn't shown nearby.
+     */
+    public function siteDisplayName(bool $withCallsign = false): string
+    {
+        $name = $this->siteEvent()->name;
+        $callsign = $this->eventConfiguration?->callsign;
+
+        if ($withCallsign && filled($callsign) && $this->hasSiteSiblings()) {
+            return "{$name} · {$callsign}";
+        }
+
+        return $name;
+    }
+
+    /**
      * The configuration that owns this event's volunteer schedule: the site's
      * primary event's, falling back to this event's own.
      */

@@ -44,7 +44,7 @@
 
             // Event Name: Active event > Site name > Default
             if ($activeEvent) {
-                $eventName = $activeEvent->event->name ?? ($siteName ?: config('app.name'));
+                $eventName = $activeEvent->event?->siteDisplayName(withCallsign: filled($siteName)) ?? ($siteName ?: config('app.name'));
             } else {
                 $eventName = $siteName ?: config('app.name');
             }
