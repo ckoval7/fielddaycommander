@@ -135,13 +135,13 @@
                 <x-toggle
                     label="Required"
                     wire:model="itemIsRequired"
-                    hint="Safety Officer requires every item. Site Responsibilities requires all required items and more than half of all items."
+                    hint="Safety Officer requires every item. Site Responsibilities requires all required items and more than half of all items. General Safety items don't count toward a bonus."
                 />
                 @if(!$editingItemId)
                     <x-select
                         label="Checklist Type"
                         wire:model="itemChecklistType"
-                        :options="collect(\App\Enums\ChecklistType::cases())->map(fn ($type) => ['id' => $type->value, 'name' => $type->label()])"
+                        :options="collect($this->checklistTypes)->map(fn ($type) => ['id' => $type->value, 'name' => $type->label()])"
                         option-value="id"
                         option-label="name"
                         placeholder="Select a type"

@@ -492,13 +492,13 @@ describe('checklist types by operating class', function () {
 
         expect(Livewire::test(SiteSafetyChecklist::class)->instance()->checklistTypes)->toBe($expectedTypes);
     })->with([
-        'Class A' => ['A', [ChecklistType::SafetyOfficer]],
-        'Class B' => ['B', [ChecklistType::SiteResponsibilities]],
-        'Class C' => ['C', [ChecklistType::SiteResponsibilities]],
-        'Class D' => ['D', [ChecklistType::SiteResponsibilities]],
-        'Class E' => ['E', [ChecklistType::SiteResponsibilities]],
-        'Class F' => ['F', [ChecklistType::SiteResponsibilities]],
-        'Class H' => ['H', []],
+        'Class A' => ['A', [ChecklistType::SafetyOfficer, ChecklistType::General]],
+        'Class B' => ['B', [ChecklistType::SiteResponsibilities, ChecklistType::General]],
+        'Class C' => ['C', [ChecklistType::SiteResponsibilities, ChecklistType::General]],
+        'Class D' => ['D', [ChecklistType::SiteResponsibilities, ChecklistType::General]],
+        'Class E' => ['E', [ChecklistType::SiteResponsibilities, ChecklistType::General]],
+        'Class F' => ['F', [ChecklistType::SiteResponsibilities, ChecklistType::General]],
+        'Class H' => ['H', [ChecklistType::General]],
     ]);
 
     test('class F seeds only site responsibilities items', function () {
