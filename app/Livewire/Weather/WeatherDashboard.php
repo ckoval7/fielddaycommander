@@ -6,7 +6,6 @@
 namespace App\Livewire\Weather;
 
 use App\Models\Setting;
-use App\Services\EventContextService;
 use App\Services\WeatherService;
 use App\Support\WmoCode;
 use Carbon\Carbon;
@@ -60,7 +59,7 @@ class WeatherDashboard extends Component
             }
         }
 
-        $config = app(EventContextService::class)->getEventConfiguration();
+        $config = app(WeatherService::class)->locationConfiguration();
         $city = $config !== null ? trim((string) $config->city) : '';
         $state = $config !== null ? trim((string) $config->state) : '';
 
