@@ -282,7 +282,7 @@
                     @endif
                 </x-card>
 
-                @if($event->eventConfiguration && $event->eventConfiguration->guestbook_enabled)
+                @if($event->eventConfiguration?->guestbookConfiguration()->guestbook_enabled)
                     <!-- Guestbook Visitors Card -->
                     <x-card title="Guestbook Visitors" shadow>
                         <div class="space-y-4">
@@ -331,7 +331,7 @@
                                         label="Manage Guestbook"
                                         icon="phosphor-book-open"
                                         class="btn-outline btn-sm w-full"
-                                        link="{{ route('events.guestbook', ['event' => $event->id]) }}"
+                                        link="{{ route('events.guestbook', ['event' => $event->siteEvent()->id]) }}"
                                         wire:navigate
                                     />
                                 </div>

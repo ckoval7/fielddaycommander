@@ -8,7 +8,6 @@ namespace App\Livewire\Dashboard\Widgets;
 use App\Livewire\Dashboard\Widgets\Concerns\IsWidget;
 use App\Models\Contact;
 use App\Models\Event;
-use App\Models\GuestbookEntry;
 use App\Models\Section;
 use App\Models\Station;
 use App\Services\EventContextService;
@@ -381,9 +380,7 @@ class StatCard extends Component
      */
     protected function getGuestbookCount(Event $event): array
     {
-        $count = GuestbookEntry::query()
-            ->where('event_configuration_id', $event->eventConfiguration->id)
-            ->count();
+        $count = $event->eventConfiguration->siteGuestbookEntries()->count();
 
         return [
             'value' => number_format($count),

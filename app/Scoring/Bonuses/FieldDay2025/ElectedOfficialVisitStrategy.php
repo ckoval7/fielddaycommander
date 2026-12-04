@@ -35,7 +35,7 @@ class ElectedOfficialVisitStrategy extends AbstractBonusStrategy
             return;
         }
 
-        $qualifies = $config->guestbookEntries()
+        $qualifies = $config->siteGuestbookEntries()
             ->where('visitor_category', VisitorCategory::ElectedOfficial)
             ->where('is_verified', true)
             ->exists();

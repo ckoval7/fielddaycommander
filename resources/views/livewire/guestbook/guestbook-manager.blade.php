@@ -461,7 +461,7 @@
 
             @if($deletingEntryId)
                 @php
-                    $deletingEntry = \App\Models\GuestbookEntry::where('event_configuration_id', $eventConfig?->id)->find($deletingEntryId);
+                    $deletingEntry = $eventConfig?->siteGuestbookEntries()->find($deletingEntryId);
                 @endphp
                 @if($deletingEntry)
                     <div class="bg-base-200 p-4 rounded-lg">
