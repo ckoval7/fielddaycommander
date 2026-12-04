@@ -5,6 +5,7 @@
 
 namespace App\Livewire\Safety;
 
+use App\Enums\ChecklistType;
 use App\Models\AuditLog;
 use App\Models\Event;
 use App\Models\EventConfiguration;
@@ -14,6 +15,7 @@ use App\Services\EventContextService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 
@@ -72,6 +74,20 @@ class ManageSafetyChecklist extends Component
             ->get();
     }
 
+    /**
+     * Checklist types that can hold items for this event: its class's bonus
+     * checklist, if any, and the general checklist.
+     *
+     * @return list<ChecklistType>
+     */
+    #[Computed]
+    public function checklistTypes(): array
+    {
+        return $this->eventConfig
+            ? SafetyChecklistItem::checklistTypesFor($this->eventConfig)
+            : [ChecklistType::General];
+    }
+
     public function openItemModal(?int $id = null): void
     {
         $this->resetForm();
@@ -96,7 +112,9 @@ class ManageSafetyChecklist extends Component
             'itemLabel' => ['required', 'string', 'max:500'],
             'itemHelpText' => ['nullable', 'string', 'max:2000'],
             'itemIsRequired' => ['boolean'],
-            'itemChecklistType' => $this->editingItemId ? ['nullable'] : ['required', 'string'],
+            'itemChecklistType' => $this->editingItemId
+                ? ['nullable']
+                : ['required', 'string', Rule::in(array_map(fn (ChecklistType $type) => $type->value, $this->checklistTypes))],
         ]);
 
         if ($this->editingItemId) {

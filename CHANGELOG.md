@@ -4,6 +4,7 @@
 
 ### Added
 
+- Add your own items to a General Safety checklist in **Manage Safety Checklist** for any event, including Winter Field Day. Volunteers with a shift at the event and anyone who can manage shifts can check them off on **Site Safety**. General Safety items don't count toward the Safety Officer or Site Responsibilities bonus.
 - Field Day Commander now works behind Cloudflare. Add `cloudflare` to `TRUSTED_PROXIES` (or use `--trusted-proxies` with `deploy.sh` or `app.trustedProxies` with Helm) so login limits and the audit log use each visitor's real IP when Cloudflare proxies your site. Pages now opt out of Rocket Loader and Email Address Obfuscation, which could break buttons and live updates. See [DOCKER.md](DOCKER.md#cloudflare).
 - You can now test the next version of Field Day Commander early using a Docker pre-release image. See [Try a pre-release](DOCKER.md#try-a-pre-release).
 - Enter a call sign in the guestbook, on the registration or event interest form, or in **Users > Create User** to fill in the name from HamDB.org. The event interest and new user forms also fill in the license class. The call sign field now comes before the name on the guestbook and event interest forms. Names you type stay as entered, and you can edit any suggested values. New lookups need to reach HamDB.org or your own server. If the server is unreachable, type your name as usual. Admins can turn off **Call Sign Lookup** in **System Preferences**. You can use your own HamDB-compatible server by setting `HAMDB_URL` (`callsignLookup.hamdbUrl` in Helm).
