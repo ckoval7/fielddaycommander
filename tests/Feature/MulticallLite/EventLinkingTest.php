@@ -394,3 +394,22 @@ test('the primary can\'t take a linked event\'s callsign', function () {
         ->call('save')
         ->assertHasErrors('callsign');
 });
+
+test('the link help points GOTA stations to the GOTA Station card', function () {
+    $this->secondConfig->operatingClass->update(['allows_gota' => true]);
+
+    editForm($this->second)
+        ->assertSeeHtml('data-testid="site-link-gota-note"')
+        ->assertSeeHtml('href="#gota-station"')
+        ->assertSeeHtml('id="gota-station"');
+});
+
+test('the link help explains where GOTA lives when the class has no GOTA', function () {
+    $this->secondConfig->operatingClass->update(['allows_gota' => false]);
+    $this->secondConfig->update(['has_gota_station' => false]);
+
+    editForm($this->second)
+        ->assertSeeHtml('data-testid="site-link-gota-note"')
+        ->assertDontSeeHtml('href="#gota-station"')
+        ->assertSee('appears when the operating class allows GOTA');
+});
