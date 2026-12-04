@@ -70,7 +70,11 @@
                 <x-icon name="phosphor-cloud-duotone" class="w-16 h-16 mb-4 opacity-30" />
                 @if($canManageWeather)
                     <p class="text-lg font-medium text-base-content/70">No weather data yet.</p>
-                    <p class="text-sm mt-1 max-w-sm">Set the event’s latitude, longitude, and state in its configuration. Enable Open-Meteo in Manage Weather. The server needs internet access to fetch forecasts.</p>
+                    @if($this->hasLocation)
+                        <p class="text-sm mt-1 max-w-sm">The event’s location is set. Turn on Open-Meteo in Manage Weather if it’s off. The server needs internet access to fetch forecasts.</p>
+                    @else
+                        <p class="text-sm mt-1 max-w-sm">Set the latitude, longitude, and state in {{ $this->locationEventName ?? 'the event' }}’s settings. Turn on Open-Meteo in Manage Weather. The server needs internet access to fetch forecasts.</p>
+                    @endif
                 @else
                     <p class="text-lg font-medium text-base-content/70">No weather data available.</p>
                 @endif
