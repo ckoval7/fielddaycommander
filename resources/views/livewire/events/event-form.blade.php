@@ -623,6 +623,14 @@
         <x-card class="mb-6">
             <x-slot:title>Guestbook Settings</x-slot:title>
 
+            @if($this->sharedGuestbookSource)
+                <x-alert icon="phosphor-info" class="alert-info">
+                    <div class="text-sm">
+                        Linked events share one guestbook. Visitors sign the guestbook for
+                        <strong>{{ $this->sharedGuestbookSource }}</strong>, so change these settings in that event.
+                    </div>
+                </x-alert>
+            @else
             <div class="space-y-4">
                 <x-toggle
                     label="Enable Guestbook"
@@ -675,6 +683,7 @@
                     />
                 @endif
             </div>
+            @endif
         </x-card>
 
         @if($this->locationOffer)
