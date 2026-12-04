@@ -678,3 +678,44 @@ test('choosing Other power explains that a methane generator is a Generator', fu
         ->set('power_source', 'solar')
         ->assertDontSee('Use Other for wind, water');
 });
+
+test('ARRL Field Day power source help mentions the emergency power bonus and natural power multiplier', function () {
+    Livewire::test(StationForm::class)
+        ->set('event_configuration_id', $this->eventConfig->id)
+        ->set('power_source', 'generator')
+        ->assertSee('Counts toward the 100% emergency power bonus.')
+        ->assertDontSee('Counts as alternative power');
+});
+
+test('Winter Field Day power source help talks about alternative power, not ARRL bonuses', function (string $rulesVersion) {
+    $wfdType = EventType::create(['code' => 'WFD', 'name' => 'Winter Field Day', 'description' => 'WFD', 'is_active' => true]);
+    $wfdClass = OperatingClass::create([
+        'event_type_id' => $wfdType->id,
+        'code' => 'O',
+        'name' => 'Outdoor',
+        'allows_gota' => false,
+        'requires_emergency_power' => false,
+    ]);
+    $wfdEvent = Event::factory()->create([
+        'event_type_id' => $wfdType->id,
+        'rules_version' => $rulesVersion,
+        'is_active' => true,
+        'start_time' => now()->subHours(12),
+        'end_time' => now()->addHours(12),
+    ]);
+    $wfdConfig = EventConfiguration::factory()->create([
+        'event_id' => $wfdEvent->id,
+        'section_id' => $this->eventConfig->section_id,
+        'operating_class_id' => $wfdClass->id,
+    ]);
+
+    Livewire::test(StationForm::class)
+        ->set('event_configuration_id', $wfdConfig->id)
+        ->set('power_source', 'generator')
+        ->assertSee('Counts as alternative power.')
+        ->assertDontSee('emergency power bonus')
+        ->assertDontSee('natural power multiplier')
+        ->set('power_source', 'commercial_mains')
+        ->assertSee('Rules out alternative power credit for the whole entry.')
+        ->assertDontSee('emergency power bonus');
+})->with(['2026', '2027']);
