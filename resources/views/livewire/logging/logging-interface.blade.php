@@ -245,7 +245,7 @@
                             autocorrect="off"
                             spellcheck="false"
                             placeholder="e.g. W1AW"
-                            class="input-sm uppercase"
+                            class="input-sm callsign-caps"
                         />
                     </div>
                 @endif

@@ -14,6 +14,7 @@
             <x-input
                 label="Callsign"
                 wire:model="call_sign"
+                class="callsign-caps"
                 x-on:blur="lookup($event.target.value)"
                 autocomplete="off"
                 autocapitalize="characters"

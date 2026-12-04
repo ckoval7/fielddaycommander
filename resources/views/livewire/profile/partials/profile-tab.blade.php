@@ -13,6 +13,7 @@
                 <x-input
                     label="Call Sign"
                     wire:model="call_sign"
+                    class="callsign-caps"
                     autocomplete="off"
                     autocapitalize="characters"
                     autocorrect="off"

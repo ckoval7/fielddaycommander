@@ -155,6 +155,7 @@
                         <x-input
                             label="Radio call sign (optional)"
                             wire:model="callsign"
+                            class="callsign-caps"
                             x-on:blur="lookup($event.target.value)"
                             autocomplete="off"
                             autocapitalize="characters"
