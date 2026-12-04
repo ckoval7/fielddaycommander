@@ -170,6 +170,28 @@ class EventConfiguration extends Model
     }
 
     /**
+     * This event's callsign when other events run at the same site, so a
+     * notification can say which callsign it's about, or null when the event
+     * runs alone or has no callsign.
+     */
+    public function sharedSiteCallsign(): ?string
+    {
+        if (! $this->callsign) {
+            return null;
+        }
+
+        // Query rather than load the relation, so observers calling this
+        // don't leave a cached event on the model for later code to trust.
+        $event = $this->relationLoaded('event') ? $this->event : $this->event()->first();
+
+        if ($event === null || count($event->siblingEventIds()) < 2) {
+            return null;
+        }
+
+        return $this->callsign;
+    }
+
+    /**
      * Whether this event's rulebook submits on ARRL's Field Day entry form.
      */
     public function usesArrlSubmissionSheet(): bool

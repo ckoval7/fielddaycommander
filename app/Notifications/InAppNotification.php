@@ -20,6 +20,7 @@ class InAppNotification extends Notification
         public ?string $url = null,
         public ?string $groupKey = null,
         public int $count = 1,
+        public ?int $eventId = null,
     ) {}
 
     /**
@@ -43,6 +44,7 @@ class InAppNotification extends Notification
             'url' => $this->url,
             'count' => $this->count,
             'icon' => $this->category->icon(),
+            'event_id' => $this->eventId,
         ];
     }
 }
