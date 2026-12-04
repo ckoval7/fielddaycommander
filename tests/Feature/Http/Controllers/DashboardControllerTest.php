@@ -3,7 +3,10 @@
 // SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use App\Models\BulletinScheduleEntry;
 use App\Models\Dashboard;
+use App\Models\Equipment;
+use App\Models\EquipmentEvent;
 use App\Models\Event;
 use App\Models\EventConfiguration;
 use App\Models\EventInterest;
@@ -309,6 +312,40 @@ test('get-ready checklist keeps the interest form done after it closes with resp
         ->firstWhere('label', 'Interest form opened');
 
     expect($item['done'])->toBeTrue();
+});
+
+test('get-ready checklist on a linked event counts what the site shares with its primary', function () {
+    $user = User::factory()->create();
+    $primary = Event::factory()->create([
+        'start_time' => appNow()->addDays(8),
+        'end_time' => appNow()->addDays(9),
+    ]);
+    $primaryConfig = EventConfiguration::factory()->create([
+        'event_id' => $primary->id,
+        'interest_form_enabled' => true,
+    ]);
+    $linked = Event::factory()->create([
+        'start_time' => appNow()->addDays(7),
+        'end_time' => appNow()->addDays(9),
+        'linked_event_id' => $primary->id,
+    ]);
+    EventConfiguration::factory()->create(['event_id' => $linked->id, 'interest_form_enabled' => false]);
+
+    EquipmentEvent::factory()->create([
+        'equipment_id' => Equipment::factory()->create(['owner_user_id' => $user->id])->id,
+        'event_id' => $primary->id,
+    ]);
+    BulletinScheduleEntry::factory()->create(['event_id' => $primary->id]);
+
+    $response = $this->actingAs($user)->get(route('dashboard'));
+
+    expect($response->viewData('event')->id)->toBe($linked->id);
+
+    $done = collect($response->viewData('checklist'))->pluck('done', 'label');
+
+    expect($done['Interest form opened'])->toBeTrue()
+        ->and($done['Equipment inventoried'])->toBeTrue()
+        ->and($done->filter(fn ($value, $label) => str_ends_with($label, 'schedule set up'))->first())->toBeTrue();
 });
 
 test('get-ready interest form item opens the interest tab for shift managers', function () {
