@@ -7,6 +7,7 @@
      component arrives. $live is false in the placeholder, which has no Alpine scope. --}}
 @php($live ??= true)
 @if($event)
+    @php($siteCallsign = $event->siteDisplayCallsign())
     {{-- Mobile layout — compact Row 2 status bar --}}
     <div class="lg:hidden flex items-center justify-between gap-3">
         <div class="min-w-0 flex-1 flex flex-col gap-0.5">
@@ -22,9 +23,17 @@
                 @endif
                 {{ $state === 'active' ? 'LIVE' : strtoupper($state) }}
             </span>
-            <span class="text-sm font-semibold text-base-content truncate">
-                {{ $event->siteDisplayName(withCallsign: true) }}
-            </span>
+            @if($siteCallsign)
+                {{-- The site name gives way first, so the callsign always shows. --}}
+                <span class="text-sm font-semibold text-base-content flex gap-1 min-w-0">
+                    <span class="truncate" data-countdown-site>{{ $event->siteDisplayName() }}</span>
+                    <span class="shrink-0" data-countdown-callsign>· {{ $siteCallsign }}</span>
+                </span>
+            @else
+                <span class="text-sm font-semibold text-base-content truncate" data-countdown-site>
+                    {{ $event->siteDisplayName() }}
+                </span>
+            @endif
         </div>
         <div class="text-right shrink-0 flex flex-col items-end">
             <span class="text-[10px] uppercase tracking-[0.8px] font-semibold text-base-content/70">
@@ -54,9 +63,17 @@
             </span>
             {{-- The brand beside this already names the event, so the name only
                  shows once the header has room for it on one line. --}}
-            <span class="text-2xl font-bold truncate max-w-[14rem] min-[1600px]:max-w-[28rem] whitespace-nowrap max-xl:hidden {{ $textClass }}" title="{{ $event->siteDisplayName(withCallsign: true) }}">
-                {{ $event->siteDisplayName(withCallsign: true) }}
-            </span>
+            @if($siteCallsign)
+                {{-- The site name truncates before the callsign does. --}}
+                <span class="text-2xl font-bold flex gap-2 min-w-0 max-w-[18rem] min-[1600px]:max-w-[32rem] whitespace-nowrap max-xl:hidden {{ $textClass }}" title="{{ $event->siteDisplayName(withCallsign: true) }}">
+                    <span class="truncate" data-countdown-site>{{ $event->siteDisplayName() }}</span>
+                    <span class="shrink-0" data-countdown-callsign>· {{ $siteCallsign }}</span>
+                </span>
+            @else
+                <span class="text-2xl font-bold truncate max-w-[14rem] min-[1600px]:max-w-[28rem] whitespace-nowrap max-xl:hidden {{ $textClass }}" title="{{ $event->siteDisplayName() }}" data-countdown-site>
+                    {{ $event->siteDisplayName() }}
+                </span>
+            @endif
         </div>
 
         <span class="text-2xl text-base-content/30 max-xl:hidden" aria-hidden="true">|</span>

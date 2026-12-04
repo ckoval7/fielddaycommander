@@ -496,4 +496,179 @@ describe('profile single save', function () {
         expect($user->getShiftReminderMinutes())->toBe([15]);
         expect($user->getBulletinReminderMinutes())->toBe([15]);
     });
+
+    it('asks before leaving with reminder changes that are not saved', function () {
+        $scene = FieldDayScene::create();
+        $this->actingAs($scene->admin);
+        $dialogOpen = 'document.querySelector("[data-confirm-dialog]")?.open';
+
+        // Arrive by a wire:navigate link, so back is a Livewire navigation too.
+        $page = miscVisit('/');
+        $page->script('() => Livewire.navigate("/profile")');
+        waitForVisibleText($page, 'Shift Reminder Settings');
+
+        // Nothing staged yet: leaving needs no answer.
+        expect($page->script('() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; }'))->toBeFalse();
+
+        stageProfileChanges($page);
+
+        // The browser's own prompt guards reloads, plain links and closing the tab.
+        expect($page->script('() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; }'))->toBeTrue();
+
+        // A wire:navigate link asks first, and Cancel stays with the changes.
+        $page->click('button[aria-label="Navigation menu"]');
+        $page->wait(0.5);
+        $page->click('#main-drawer-panel a:has-text("Dashboard")');
+        waitUntil($page, $dialogOpen, 'the leave-page question');
+        $page->assertSee("Your reminder changes aren't saved. Leave this page anyway?");
+        $page->screenshot(false, 'misc-profile-leave-question-360');
+        $page->click('[data-confirm-dialog] button:has-text("Cancel")');
+        waitUntil($page, "!{$dialogOpen}", 'the question to close');
+        $page->assertPathIs('/profile')->assertSee("Reminder changes aren't saved yet.")->assertSee('30 min');
+
+        // Back asks too, and keeps this page's address while it asks.
+        $page->script('() => history.back()');
+        waitUntil($page, $dialogOpen, 'the leave-page question on back');
+        $page->assertPathIs('/profile');
+        $page->click('[data-confirm-dialog] button:has-text("Cancel")');
+        waitUntil($page, "!{$dialogOpen}", 'the question to close after back');
+        $page->assertPathIs('/profile')->assertSee('30 min');
+
+        // Leave page goes, and nothing was saved.
+        $page->script('() => Livewire.navigate("/")');
+        waitUntil($page, $dialogOpen, 'the leave-page question again');
+        $page->click('[data-confirm-dialog] button:has-text("Leave page")');
+        waitUntil($page, 'location.pathname === "/"', 'the dashboard');
+        expect($scene->admin->fresh()->getShiftReminderMinutes())->toBe([15]);
+
+        // After saving there is nothing to warn about.
+        $page->navigate('/profile');
+        waitForVisibleText($page, 'Shift Reminder Settings');
+        stageProfileChanges($page);
+        clickText($page, 'button', 'Save Changes');
+        waitForVisibleText($page, 'Profile updated.');
+        waitUntil($page, '!document.body.innerText.includes("Reminder changes aren\'t saved yet.")', 'the unsaved note to clear');
+        expect($page->script('() => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; }'))->toBeFalse();
+        $page->script('() => Livewire.navigate("/")');
+        waitUntil($page, 'location.pathname === "/"', 'the dashboard after saving');
+        expect($page->script("() => Boolean({$dialogOpen})"))->toBeFalse();
+        $page->assertNoJavaScriptErrors();
+    });
+
+    it('shows a light, full-size remove button on reminder badges in both themes', function (string $theme) {
+        $scene = FieldDayScene::create();
+        $this->actingAs($scene->admin);
+
+        $page = miscVisit('/profile');
+        $page->script("() => { localStorage.setItem('theme', '{$theme}'); document.documentElement.dataset.theme = '{$theme}'; }");
+        waitForVisibleText($page, 'Shift Reminder Settings');
+        scrollToCenter($page, 'button[aria-label="Remove 15-minute reminder"]');
+
+        $button = $page->script(<<<'JS'
+            () => {
+                // Computed colours come back as oklch or oklab; paint them to compare.
+                const rgb = (color) => {
+                    const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+                    context.fillStyle = color;
+                    context.fillRect(0, 0, 1, 1);
+
+                    return [...context.getImageData(0, 0, 1, 1).data].join(',');
+                };
+                const button = [...document.querySelectorAll('button[aria-label="Remove 15-minute reminder"]')].find((b) => b.offsetParent);
+                const badge = button.closest('.badge');
+                const box = button.getBoundingClientRect();
+
+                return {
+                    width: box.width,
+                    height: box.height,
+                    color: rgb(getComputedStyle(button).color),
+                    badgeText: rgb(getComputedStyle(badge).color),
+                    badgeBackground: rgb(getComputedStyle(badge).backgroundColor),
+                };
+            }
+            JS);
+        $page->screenshot(false, "misc-profile-badge-x-{$theme}-360");
+
+        expect($button['width'])->toBeGreaterThanOrEqual(44)
+            ->and($button['height'])->toBeGreaterThanOrEqual(44)
+            ->and($button['color'])->toBe($button['badgeText'])
+            ->and($button['color'])->not->toBe($button['badgeBackground']);
+        LayoutAudit::assertClean($page);
+    })->with(['light', 'dark']);
+});
+
+/**
+ * Where a modal's action button sits, and whether a tap at its centre lands on it.
+ *
+ * @return array{top: float, bottom: float, viewport: int, hit: bool, scrolls: bool}
+ */
+function modalActionReach(object $page, string $label): array
+{
+    $needle = json_encode($label);
+
+    return $page->script(<<<JS
+        () => {
+            const button = [...document.querySelectorAll('.modal-open .modal-action button')].find((b) => b.textContent.trim() === {$needle});
+            const box = button.getBoundingClientRect();
+            const body = button.closest('.modal-box').querySelector(':scope > div:has(+ .modal-action)');
+            const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+
+            return {
+                top: box.top,
+                bottom: box.bottom,
+                viewport: window.innerHeight,
+                hit: button.contains(hit),
+                scrolls: body.scrollHeight > body.clientHeight,
+            };
+        }
+        JS);
+}
+
+describe('modal actions', function () {
+    it('keeps Cancel and Save reachable without scrolling a long modal', function (int $width, int $height, bool $touch) {
+        $scene = FieldDayScene::create();
+        $this->actingAs($scene->admin);
+
+        $page = visit('/schedule/manage');
+        $page = ($touch ? $page->on()->mobile() : $page->on()->desktop())->resize($width, $height);
+        $modals = [
+            'Add Shift' => ['Save Shift', 'misc-modal-add-shift'],
+            'Create Multiple Shifts' => ['Create Shifts', 'misc-modal-bulk-shifts'],
+        ];
+
+        foreach ($modals as $opener => [$save, $shot]) {
+            $page->click("button:visible:has-text(\"{$opener}\")");
+            waitUntil($page, 'document.querySelector(".modal-open .modal-action")', "the {$opener} modal");
+            $page->wait(0.3);
+
+            foreach (['Cancel', $save] as $label) {
+                $reach = modalActionReach($page, $label);
+                expect($reach['top'])->toBeGreaterThanOrEqual(0, "{$label} in {$opener} starts above the screen")
+                    ->and($reach['bottom'])->toBeLessThanOrEqual($reach['viewport'], "{$label} in {$opener} is below the fold")
+                    ->and($reach['hit'])->toBeTrue("{$label} in {$opener} is covered");
+            }
+
+            if ($touch) {
+                expect(modalActionReach($page, $save)['scrolls'])->toBeTrue("{$opener} should scroll at {$width}x{$height}");
+            }
+
+            $page->screenshot(false, "{$shot}-{$width}");
+            LayoutAudit::assertClean($page);
+
+            // The body scrolls under the title and above the buttons.
+            $page->script('() => { const body = document.querySelector(".modal-open .modal-box > div:has(+ .modal-action)"); body.scrollTop = body.scrollHeight; }');
+            $page->wait(0.2);
+            expect(modalActionReach($page, $save)['hit'])->toBeTrue();
+            $page->screenshot(false, "{$shot}-end-{$width}");
+            LayoutAudit::assertClean($page);
+
+            clickText($page, '.modal-open .modal-action button', 'Cancel');
+            waitUntil($page, '!document.querySelector(".modal-open")', "the {$opener} modal to close");
+        }
+        $page->assertNoJavaScriptErrors();
+    })->with([
+        'phone 360' => [360, 640, true],
+        'phone 390' => [390, 740, true],
+        'desktop 1280' => [1280, 800, false],
+    ]);
 });

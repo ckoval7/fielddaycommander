@@ -256,5 +256,21 @@ test('reminder remove buttons are labelled tap targets', function () {
     Livewire::actingAs($this->user)
         ->test(UserProfile::class)
         ->assertSeeHtml('aria-label="Remove 5-minute reminder"')
-        ->assertDontSeeHtml('btn btn-ghost btn-xs p-0 min-h-0 h-auto');
+        ->assertDontSeeHtml('btn btn-ghost btn-xs p-0 min-h-0 h-auto')
+        // The badge's own text colour, so the × reads on blue in both themes.
+        ->assertSeeHtml('text-current border-0 hover:bg-current/20 active:bg-current/30 pointer-coarse:size-11');
+});
+
+test('the leave-page warning is armed only while reminder changes are unsaved', function () {
+    $component = Livewire::actingAs($this->user)
+        ->test(UserProfile::class)
+        ->assertSeeHtml('x-data="leaveGuard"')
+        ->assertSeeHtml('data-unsaved="false"')
+        ->call('removeShiftReminderMinute', 15)
+        ->assertSeeHtml('data-unsaved="true"')
+        ->assertSeeHtml('data-leave-message="Your reminder changes aren\'t saved. Leave this page anyway?"');
+
+    $component->call('saveProfile')
+        ->assertHasNoErrors()
+        ->assertSeeHtml('data-unsaved="false"');
 });

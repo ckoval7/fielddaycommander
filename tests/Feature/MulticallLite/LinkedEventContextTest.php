@@ -164,6 +164,29 @@ test('the header countdown names the linked call this browser is working', funct
         ->assertDontSee('Site Second Call');
 });
 
+test('the header countdown keeps the callsign apart so only the site name is cut short', function () {
+    $this->actingAs($this->user);
+    app(EventContextService::class)->setViewingEvent($this->linked->id);
+
+    expect($this->linked->fresh()->siteDisplayCallsign())->toBe('K1ABC');
+
+    Livewire::test(EventCountdown::class)
+        ->assertSeeHtml('<span class="truncate" data-countdown-site>Site Primary</span>')
+        ->assertSeeHtml('<span class="shrink-0" data-countdown-callsign>· K1ABC</span>');
+});
+
+test('an unlinked event\'s countdown shows its name with no separate callsign', function () {
+    $this->linked->update(['linked_event_id' => null]);
+    $this->actingAs($this->user);
+    app(EventContextService::class)->setViewingEvent($this->linked->id);
+
+    expect($this->linked->fresh()->siteDisplayCallsign())->toBeNull();
+
+    Livewire::test(EventCountdown::class)
+        ->assertSee('Site Second Call')
+        ->assertDontSeeHtml('data-countdown-callsign');
+});
+
 test('a primary with linked events can\'t be deleted', function () {
     $admin = User::factory()->create();
     Permission::firstOrCreate(['name' => 'delete-events']);

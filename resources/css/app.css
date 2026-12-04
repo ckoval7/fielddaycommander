@@ -485,10 +485,56 @@
     max-height: calc(100dvh - 2rem);
 }
 
+/* daisyUI sizes the select inside a wrapper to the whole wrapper plus its
+   padding. With a leading icon (maryUI's icon="...") the select starts after
+   the icon but keeps that width, so a long option runs under the dropdown
+   arrow. Let it take only the space left, ending before the arrow. */
+.select > :not(select) + select {
+    /* A zero width (grown by flex) keeps a long option from widening the
+       field's fieldset past its card. */
+    flex: 1 1 0%;
+    min-width: 0;
+    width: 0;
+    margin-inline-start: 0;
+    padding-inline: 0 2.25rem;
+    /* Chrome draws a base-select's text into its padding, so clip at the
+       content box, which ends a little before the arrow. The padding still
+       takes taps. */
+    overflow: clip;
+    overflow-clip-margin: content-box;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
 /* Mary's modal drops classes given to its actions slot, so full-width phone
    buttons would sit on one row and run off the left edge. Let them wrap. */
 .modal-action {
     flex-wrap: wrap;
+}
+
+/* A long modal keeps its actions in view: maryUI's modal box becomes a
+   column whose body (the slot just before the actions, or before the
+   separator line) scrolls while the title and actions stay put, so Cancel
+   and Save are reachable on a short phone screen. A modal that sets
+   !overflow-visible so its dropdowns can spill out keeps scrolling as a
+   whole. The body's small padding, cancelled by a negative margin, keeps
+   focus outlines from being clipped. */
+.modal-box:not(.\!overflow-visible):has(> .modal-action) {
+    display: flex;
+    flex-direction: column;
+}
+
+.modal-box:not(.\!overflow-visible):has(> .modal-action) > * {
+    flex-shrink: 0;
+}
+
+.modal-box:not(.\!overflow-visible):has(> .modal-action) > :is(div:has(+ .modal-action), div:has(+ hr + .modal-action)) {
+    flex-shrink: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin: -0.25rem;
+    padding: 0.25rem;
 }
 
 .modal-bottom .modal-box {
