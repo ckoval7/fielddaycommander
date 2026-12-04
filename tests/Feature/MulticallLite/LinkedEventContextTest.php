@@ -160,7 +160,8 @@ test('the header countdown names the linked call this browser is working', funct
     app(EventContextService::class)->setViewingEvent($this->linked->id);
 
     Livewire::test(EventCountdown::class)
-        ->assertSee('Site Second Call');
+        ->assertSee('Site Primary · K1ABC')
+        ->assertDontSee('Site Second Call');
 });
 
 test('a primary with linked events can\'t be deleted', function () {

@@ -426,8 +426,8 @@
             </div>
         </div>
 
-        {{-- One save for the whole tab, kept in reach while scrolling --}}
-        <div class="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-3 border-t border-base-300 bg-base-100/95 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:rounded-box sm:border sm:px-4 sm:shadow">
+        {{-- One save for the whole tab, at the end of the form --}}
+        <div class="flex flex-wrap items-center justify-end gap-3">
             @if($this->hasUnsavedReminderChanges)
                 <span class="flex items-center gap-1.5 text-sm text-base-content/70">
                     <x-icon name="phosphor-warning-circle" class="w-4 h-4 shrink-0" />
