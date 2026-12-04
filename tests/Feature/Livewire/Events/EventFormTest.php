@@ -1947,3 +1947,39 @@ test('a hand-typed year is saved with the event', function () {
 
     expect(Event::where('name', 'Club Field Day')->value('year'))->toBe(2025);
 });
+
+test('a saved year that differs from the name stays when the event is renamed', function () {
+    $this->actingAs($this->user);
+
+    $event = Event::factory()->create([
+        'name' => 'Field Day 2025 Encore',
+        'event_type_id' => $this->eventType->id,
+        'year' => 2026,
+        'start_time' => '2026-06-27 18:00:00',
+        'end_time' => '2026-06-28 20:59:00',
+    ]);
+    EventConfiguration::factory()->create(['event_id' => $event->id]);
+
+    Livewire::test(EventForm::class, ['mode' => 'edit', 'eventId' => $event->id])
+        ->assertSet('yearEdited', true)
+        ->set('name', 'Field Day 2025 Encore Night')
+        ->assertSet('year', 2026);
+});
+
+test('a saved year that matches the name still follows it when the event is renamed', function () {
+    $this->actingAs($this->user);
+
+    $event = Event::factory()->create([
+        'name' => 'Field Day 2026',
+        'event_type_id' => $this->eventType->id,
+        'year' => 2026,
+        'start_time' => '2026-06-27 18:00:00',
+        'end_time' => '2026-06-28 20:59:00',
+    ]);
+    EventConfiguration::factory()->create(['event_id' => $event->id]);
+
+    Livewire::test(EventForm::class, ['mode' => 'edit', 'eventId' => $event->id])
+        ->assertSet('yearEdited', false)
+        ->set('name', 'Field Day 2027')
+        ->assertSet('year', 2027);
+});

@@ -19,7 +19,9 @@
                 @php $summary = $this->completionSummary; @endphp
                 <div class="flex flex-wrap items-center gap-2">
                     <x-badge :value="$summary['completed'] . ' of ' . $summary['total'] . ' complete'" class="badge-info" />
-                    <x-badge :value="$summary['required_completed'] . ' of ' . $summary['required_total'] . ' required'" class="badge-warning" />
+                    @if($summary['required_total'] > 0)
+                        <x-badge :value="$summary['required_completed'] . ' of ' . $summary['required_total'] . ' required'" class="badge-warning" />
+                    @endif
                     {{-- wire:ignore keeps Livewire from morphing the Alpine scope away after each save (#20). --}}
                     <output
                         wire:key="autosave-indicator"

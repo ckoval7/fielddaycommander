@@ -47,7 +47,7 @@
             @if($unreadCount > 0)
                 <button
                     wire:click="markAllAsRead"
-                    class="text-xs text-primary hover:text-primary-focus font-medium cursor-pointer"
+                    class="text-xs text-primary hover:text-primary-focus font-medium cursor-pointer pointer-coarse:min-h-11 pointer-coarse:-my-3 pointer-coarse:px-2 pointer-coarse:-mr-2"
                 >
                     Mark all as read
                 </button>
@@ -81,7 +81,7 @@
                                 </span>
                             @endif
                         </div>
-                        <p class="text-xs text-base-content/60 truncate mt-0.5">
+                        <p class="text-xs text-base-content/60 line-clamp-2 break-words mt-0.5">
                             {{ $notification->data['message'] ?? '' }}
                         </p>
                         <p class="text-xs text-base-content/70 mt-1">

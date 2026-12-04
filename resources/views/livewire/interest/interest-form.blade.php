@@ -62,10 +62,10 @@
     @else
         @if($this->shiftsOpen)
             <x-alert icon="phosphor-info" class="alert-info">
-                Shift sign-ups are open, so you can pick your shifts on the schedule. You can still use this form to let the organizers know you plan to participate and roughly when you're free. To change your answers later, send the form again with the same email.
-                <x-slot:actions class="flex-wrap max-sm:w-full">
+                <div class="flex flex-col items-start gap-3">
+                    <p>Shift sign-ups are open, so you can pick your shifts on the schedule. You can still use this form to let the organizers know you plan to participate and roughly when you're free. To change your answers later, send the form again with the same email.</p>
                     <x-button label="View the Schedule" icon="phosphor-calendar" class="btn-sm" link="{{ route('schedule.index') }}" />
-                </x-slot:actions>
+                </div>
             </x-alert>
         @else
             <x-alert icon="phosphor-info" class="alert-info">

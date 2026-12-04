@@ -41,6 +41,17 @@ test('unread count is announced outside the badge so the badge stays its visual 
         ->and($html)->toMatch('~<span aria-hidden="true" class="[^"]*\bbadge\b[^"]*">\s*2\s*</span>~');
 });
 
+test('messages wrap to a second line so the callsign at the end stays readable on a phone', function () {
+    $user = User::factory()->create();
+
+    createNotification($user, ['message' => 'Congratulations! 50 QSOs logged for K1ABC.']);
+
+    $html = Livewire::actingAs($user)->test(NotificationBell::class)->html();
+
+    expect($html)->toMatch('~<p class="[^"]*\bline-clamp-2\b[^"]*">\s*Congratulations! 50 QSOs logged for K1ABC\.~')
+        ->and($html)->toMatch('~wire:click="markAllAsRead"\s+class="[^"]*pointer-coarse:min-h-11~');
+});
+
 test('component hides badge when no unread notifications', function () {
     $user = User::factory()->create();
 

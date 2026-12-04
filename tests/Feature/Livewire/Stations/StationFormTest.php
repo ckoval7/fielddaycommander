@@ -719,3 +719,54 @@ test('Winter Field Day power source help talks about alternative power, not ARRL
         ->assertSee('Rules out alternative power credit for the whole entry.')
         ->assertDontSee('emergency power bonus');
 })->with(['2026', '2027']);
+
+test('ARRL Field Day over-limit power warns about the power multiplier', function () {
+    $this->eventConfig->update(['max_power_watts' => 100]);
+
+    Livewire::test(StationForm::class)
+        ->set('event_configuration_id', $this->eventConfig->id)
+        ->set('max_power_watts', 200)
+        ->assertSee('For ARRL Field Day, the highest station power sets the power multiplier')
+        ->assertDontSee('Power over limit');
+});
+
+test('Winter Field Day over-limit power names the 100 W cap, not an ARRL multiplier', function () {
+    $wfdType = EventType::create(['code' => 'WFD', 'name' => 'Winter Field Day', 'description' => 'WFD', 'is_active' => true]);
+    $wfdClass = OperatingClass::create([
+        'event_type_id' => $wfdType->id,
+        'code' => 'O',
+        'name' => 'Outdoor',
+        'allows_gota' => false,
+        'requires_emergency_power' => false,
+    ]);
+    $wfdEvent = Event::factory()->create([
+        'event_type_id' => $wfdType->id,
+        'rules_version' => '2027',
+        'is_active' => true,
+        'start_time' => now()->subHours(12),
+        'end_time' => now()->addHours(12),
+    ]);
+    $wfdConfig = EventConfiguration::factory()->create([
+        'event_id' => $wfdEvent->id,
+        'section_id' => $this->eventConfig->section_id,
+        'operating_class_id' => $wfdClass->id,
+        'max_power_watts' => 100,
+    ]);
+
+    Livewire::test(StationForm::class)
+        ->set('event_configuration_id', $wfdConfig->id)
+        ->set('max_power_watts', 200)
+        ->assertSee('Power over limit:')
+        ->assertSee('Winter Field Day caps every station at 100 W PEP.')
+        ->assertDontSee('ARRL Field Day')
+        ->assertDontSee('power multiplier');
+
+    $wfdConfig->update(['max_power_watts' => 5]);
+
+    Livewire::test(StationForm::class)
+        ->set('event_configuration_id', $wfdConfig->id)
+        ->set('max_power_watts', 50)
+        ->assertSee('Power over limit:')
+        ->assertDontSee('caps every station at 100 W PEP')
+        ->assertDontSee('power multiplier');
+});

@@ -7,6 +7,7 @@ namespace App\Livewire\Weather;
 
 use App\Models\Event;
 use App\Models\Setting;
+use App\Services\EventContextService;
 use App\Services\WeatherService;
 use App\Support\WmoCode;
 use Carbon\Carbon;
@@ -79,6 +80,26 @@ class WeatherDashboard extends Component
     public function siteEvent(): ?Event
     {
         return app(WeatherService::class)->locationConfiguration()?->event;
+    }
+
+    /**
+     * Whether the site has the coordinates and state a forecast needs, so the
+     * empty state can say what's actually missing.
+     */
+    #[Computed]
+    public function hasLocation(): bool
+    {
+        return app(WeatherService::class)->getActiveEventCoordinates() !== null;
+    }
+
+    /**
+     * The event whose settings hold the shared location: the site's primary
+     * event when events are linked.
+     */
+    #[Computed]
+    public function locationEventName(): ?string
+    {
+        return app(EventContextService::class)->getContextEvent()?->siteEvent()->name;
     }
 
     protected function pageTitle(): string

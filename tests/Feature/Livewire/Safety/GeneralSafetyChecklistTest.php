@@ -64,6 +64,18 @@ test('a Winter Field Day event shows its general safety checklist without a bonu
         ->assertDontSee('bonus points');
 });
 
+test('the required count only shows when the checklist has required items', function () {
+    $this->actingAs($this->volunteer);
+
+    Livewire::test(SiteSafetyChecklist::class)->assertSee('0 of 1 required');
+
+    $this->item->update(['is_required' => false]);
+
+    Livewire::test(SiteSafetyChecklist::class)
+        ->assertSee('0 of 1 complete')
+        ->assertDontSee('0 of 0 required');
+});
+
 test('a volunteer with any shift at the event can check off general items', function () {
     $this->actingAs($this->volunteer);
 

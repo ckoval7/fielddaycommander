@@ -430,3 +430,35 @@ test('gust highlight threshold follows the wind unit', function (string $units, 
     'imperial 25 mph is highlighted' => ['imperial', 25.0, true],
     'imperial 24 mph is not highlighted' => ['imperial', 24.0, false],
 ]);
+
+test('the empty state says the location is set when the site has one', function () {
+    Permission::firstOrCreate(['name' => 'manage-weather']);
+    $user = User::factory()->create();
+    $user->givePermissionTo('manage-weather');
+    $primary = Event::factory()->create(['start_time' => now()->subHour(), 'end_time' => now()->addHours(23)]);
+    EventConfiguration::factory()->create(['event_id' => $primary->id, 'latitude' => 41.7, 'longitude' => -72.7, 'state' => 'CT']);
+    $linked = Event::factory()->create(['start_time' => now()->subHour(), 'end_time' => now()->addHours(23), 'linked_event_id' => $primary->id]);
+    EventConfiguration::factory()->create(['event_id' => $linked->id, 'latitude' => null, 'longitude' => null, 'state' => null]);
+    app(EventContextService::class)->setViewingEvent($linked->id);
+
+    Livewire::actingAs($user)
+        ->test(WeatherDashboard::class)
+        ->assertSee('location is set')
+        ->assertDontSee('Set the latitude, longitude, and state');
+});
+
+test('the empty state names the site event to set a location on', function () {
+    Permission::firstOrCreate(['name' => 'manage-weather']);
+    $user = User::factory()->create();
+    $user->givePermissionTo('manage-weather');
+    $primary = Event::factory()->create(['name' => 'Site Primary', 'start_time' => now()->subHour(), 'end_time' => now()->addHours(23)]);
+    EventConfiguration::factory()->create(['event_id' => $primary->id, 'latitude' => null, 'longitude' => null, 'state' => null]);
+    $linked = Event::factory()->create(['name' => 'Second Call', 'start_time' => now()->subHour(), 'end_time' => now()->addHours(23), 'linked_event_id' => $primary->id]);
+    EventConfiguration::factory()->create(['event_id' => $linked->id, 'latitude' => null, 'longitude' => null, 'state' => null]);
+    app(EventContextService::class)->setViewingEvent($linked->id);
+
+    Livewire::actingAs($user)
+        ->test(WeatherDashboard::class)
+        ->assertSee('Set the latitude, longitude, and state in Site Primary')
+        ->assertDontSee('Second Call’s settings');
+});

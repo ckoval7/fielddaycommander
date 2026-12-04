@@ -476,6 +476,12 @@
     max-height: calc(100dvh - 2rem);
 }
 
+/* Mary's modal drops classes given to its actions slot, so full-width phone
+   buttons would sit on one row and run off the left edge. Let them wrap. */
+.modal-action {
+    flex-wrap: wrap;
+}
+
 .modal-bottom .modal-box {
     max-height: calc(100dvh - 5em);
     padding-bottom: max(1.5rem, env(safe-area-inset-bottom));

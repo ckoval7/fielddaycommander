@@ -86,7 +86,9 @@ describe('public form', function () {
             ->assertSee('Shift sign-ups are open')
             ->assertDontSee("Shift sign-ups aren't open yet.", false)
             ->assertSee('View the Schedule')
-            ->assertSee(route('schedule.index'));
+            ->assertSee(route('schedule.index'))
+            // The button sits under the text, not beside it, so the text keeps its width on phones.
+            ->assertSeeHtml('<div class="flex flex-col items-start gap-3">');
     });
 
     test('a linked event never takes responses of its own', function () {

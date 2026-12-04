@@ -68,6 +68,9 @@ test('the station form flags a radio that is the primary radio at a linked event
     expect($option)->not->toBeNull()
         ->and($option['name'])->toContain('[Primary radio at W1AW]');
 
+    // The option wraps instead of truncating, so the flag at the end shows on a phone.
+    expect($component->html())->toMatch('~<div class="[^"]*\bbreak-words\b[^"]*">[^<]*\[Primary radio at W1AW\]</div>~');
+
     $component->set('radio_equipment_id', $radio->id)
         ->assertSee('This radio is also the primary radio at Phone 1 (W1AW).')
         ->assertSee("ARRL rule 6.2 doesn't allow a radio to be used under more than one callsign.");
