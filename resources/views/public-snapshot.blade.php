@@ -39,6 +39,7 @@ p{margin:0 0 .5rem}
 .on-air{background:var(--primary);color:var(--on-primary);border-radius:.75rem;padding:1.25rem;margin:0 0 2rem;text-align:center}
 .on-air h2{margin-bottom:.35rem}
 .on-air p{margin:0}
+.on-air .callsigns{margin-top:.5rem;font-weight:600;overflow-wrap:anywhere}
 section{border-top:1px solid var(--border);padding-top:1.5rem;margin-top:1.5rem}
 .pre{white-space:pre-line;overflow-wrap:anywhere}
 a{color:var(--primary);overflow-wrap:anywhere}
@@ -73,6 +74,9 @@ footer{margin-top:2.5rem;text-align:center;font-size:.875rem;color:var(--muted)}
 <div class="on-air">
 <h2>On the air</h2>
 <p>The club is operating from its field site. Check back here after the event for results.</p>
+@if(count($siteCallsigns) > 1)
+<p class="callsigns">Callsigns at this site: {{ implode(', ', $siteCallsigns) }}</p>
+@endif
 </div>
 
 {!! $marker !!}
