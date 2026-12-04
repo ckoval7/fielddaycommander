@@ -77,6 +77,12 @@ test('component can render for create mode', function () {
         ->assertSee('Basic Information');
 });
 
+test('max power sends its value when you leave the field so the power warning updates', function () {
+    // Livewire 4's bare .blur no longer sends anything to the server.
+    Livewire::test(StationForm::class)
+        ->assertSeeHtml('wire:model.live.blur="max_power_watts"');
+});
+
 test('hostname hint explains how each external logger matches a station', function () {
     Livewire::test(StationForm::class)
         ->assertSee('N1MM+ matches on the PC\'s computer name')
