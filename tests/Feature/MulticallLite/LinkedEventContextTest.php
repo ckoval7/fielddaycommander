@@ -255,7 +255,7 @@ test('the participant warning names the shared site when events are linked', fun
     $warning = app(LoggingWarningService::class)->participantWarning('w1aw', $this->linkedConfig->id);
 
     expect($warning)->toContain('W1AW is taking part at your site')
-        ->toContain("Under the rules, contacts with anyone at your site, including the other callsign, don't count for QSO credit.")
+        ->toContain("Under the rules, contacts with anyone at your site, including the other callsigns there, don't count for QSO credit.")
         ->not->toContain('earn no QSO credit');
 });
 

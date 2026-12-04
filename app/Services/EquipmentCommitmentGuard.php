@@ -14,12 +14,12 @@ use Illuminate\Support\Collection;
 /**
  * Overlap checks and sibling warnings for committing equipment to events.
  *
- * Equipment can't be committed to two events that overlap in time, except
+ * Equipment can't be committed to events that overlap in time, except
  * events at the same site (linked events), which only produce a warning.
  */
 class EquipmentCommitmentGuard
 {
-    private const RULE_6_2 = "ARRL rule 6.2 doesn't allow a radio to be used under two callsigns.";
+    private const RULE_6_2 = "ARRL rule 6.2 doesn't allow a radio to be used under more than one callsign.";
 
     /**
      * Whether the equipment has an active commitment to another event that
@@ -102,10 +102,11 @@ class EquipmentCommitmentGuard
             ->with('eventConfiguration')
             ->whereIn('id', $siblingEventIds)
             ->get()
-            ->map(fn (Event $sibling) => $sibling->eventConfiguration?->callsign ?: $sibling->name)
-            ->implode(', ');
+            ->map(fn (Event $sibling) => $sibling->eventConfiguration?->callsign ?: $sibling->name);
 
-        $message = "Also committed to {$callsigns}'s event.";
+        $message = $callsigns->count() === 1
+            ? "Also committed to {$callsigns->first()}'s event."
+            : "Also committed to the events for {$callsigns->join(', ', ' and ')}.";
 
         if ($event->eventType?->code === 'FD') {
             $message .= ' '.self::RULE_6_2." Site gear like generators and tents is fine.";

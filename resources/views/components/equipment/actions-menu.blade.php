@@ -5,7 +5,7 @@
 {{--
     Per-item actions menu for the equipment lists: edit, the active commitments' actions, commit, and delete.
 
-    One commitment shows its actions inline. Gear committed to two events at one site (linked events)
+    One commitment shows its actions inline. Gear committed to more than one event at a site (linked events)
     gets a "View" entry per event instead, since the details modal holds the status and notes actions.
     Commit stays available so gear can also go to a sibling event; the server refuses unrelated overlaps.
 --}}
