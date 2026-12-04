@@ -13,6 +13,7 @@
 
 ### Fixed
 
+- The Profile tab had two **Save Changes** buttons, and adding or removing a shift or bulletin reminder saved right away while your other changes waited. Everything on the tab now saves with a single **Save Changes** button that stays at the bottom of the screen as you scroll. Until you save, the page says your reminder changes aren't saved yet. A reminder time you typed but didn't add is saved too.
 - When you entered the callsign of someone taking part in your event, the warning said the contact would earn no QSO credit, but the score still counted it. The warning now says that, under the rules, those contacts don't count for QSO credit.
 - On a Winter Field Day station, choosing a power source showed ARRL Field Day help about the 100% emergency power bonus and the 5× natural power multiplier. It now says whether the source counts as alternative power.
 - Starting a logging session was refused with "This band/mode combination is already in use at <station>" when the band and mode were in use at a station of a different event running at the same time, such as another club's event. Only stations of the same event now count.
