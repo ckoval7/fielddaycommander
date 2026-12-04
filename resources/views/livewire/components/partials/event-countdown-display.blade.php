@@ -23,7 +23,7 @@
                 {{ $state === 'active' ? 'LIVE' : strtoupper($state) }}
             </span>
             <span class="text-sm font-semibold text-base-content truncate">
-                {{ $event->name }}
+                {{ $event->siteDisplayName(withCallsign: true) }}
             </span>
         </div>
         <div class="text-right shrink-0 flex flex-col items-end">
@@ -54,8 +54,8 @@
             </span>
             {{-- The brand beside this already names the event, so the name only
                  shows once the header has room for it on one line. --}}
-            <span class="text-2xl font-bold truncate max-w-[14rem] min-[1600px]:max-w-[28rem] whitespace-nowrap max-xl:hidden {{ $textClass }}" title="{{ $event->name }}">
-                {{ $event->name }}
+            <span class="text-2xl font-bold truncate max-w-[14rem] min-[1600px]:max-w-[28rem] whitespace-nowrap max-xl:hidden {{ $textClass }}" title="{{ $event->siteDisplayName(withCallsign: true) }}">
+                {{ $event->siteDisplayName(withCallsign: true) }}
             </span>
         </div>
 

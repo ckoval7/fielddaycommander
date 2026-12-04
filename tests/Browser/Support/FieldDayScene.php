@@ -121,6 +121,46 @@ final class FieldDayScene
     }
 
     /**
+     * Links a second callsign's event to this one, as a club running two
+     * entries from one site would, with its own stations, session and
+     * contacts. Returns the second event's scene.
+     */
+    public function linkSecondCallsign(): self
+    {
+        $event = Event::factory()->create([
+            'name' => 'Field Day 2026 Second Call',
+            'event_type_id' => $this->event->event_type_id,
+            'year' => 2026,
+            'start_time' => $this->event->start_time,
+            'end_time' => $this->event->end_time,
+            'setup_allowed_from' => $this->event->setup_allowed_from,
+            'linked_event_id' => $this->event->id,
+        ]);
+        $config = EventConfiguration::factory()->create([
+            'event_id' => $event->id,
+            'created_by_user_id' => $this->admin->id,
+            'callsign' => 'K1ABC',
+            'section_id' => $this->config->section_id,
+            'operating_class_id' => $this->config->operating_class_id,
+            'transmitter_count' => 2,
+            'is_active' => true,
+        ]);
+        $station = Station::factory()->create(['event_configuration_id' => $config->id, 'name' => 'Phone 2']);
+        Station::factory()->create(['event_configuration_id' => $config->id, 'name' => 'CW 2']);
+        $session = OperatingSession::factory()->active()->create([
+            'station_id' => $station->id,
+            'operator_user_id' => $this->admin->id,
+            'band_id' => Band::where('name', '40m')->value('id'),
+            'mode_id' => Mode::where('name', 'CW')->value('id'),
+            'power_watts' => 100,
+            'qso_count' => 0,
+        ]);
+        self::contacts($config, $session, $this->admin);
+
+        return new self($this->admin, $event, $config, $station, $session);
+    }
+
+    /**
      * Fills {event}, {config}, {station} and {session} in a path.
      */
     public function path(string $template): string
