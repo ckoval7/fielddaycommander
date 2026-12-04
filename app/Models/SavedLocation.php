@@ -188,28 +188,34 @@ class SavedLocation extends Model
     }
 
     /**
-     * The first problem with a textarea of CIDR subnets, or null when every line is valid.
+     * The first problem with a textarea of subnets, or null when every line is valid.
      */
     public static function invalidSubnetMessage(?string $text): ?string
     {
         foreach (self::subnetsFromText($text) ?? [] as $line) {
-            if (! preg_match('/^(\d{1,3}\.){3}\d{1,3}\/\d{1,2}$/', $line)) {
-                return "The line '{$line}' is not a valid CIDR notation. Expected format: 192.168.1.0/24";
-            }
-
-            [$ip, $prefix] = explode('/', $line);
-
-            foreach (explode('.', $ip) as $octet) {
-                if ((int) $octet > 255) {
-                    return "The line '{$line}' contains an invalid IP address.";
-                }
-            }
-
-            if ((int) $prefix > 32) {
-                return "The line '{$line}' contains an invalid prefix length. Must be 0-32.";
+            if (! self::isValidSubnet($line)) {
+                return "\"{$line}\" isn't a valid network. Use CIDR notation, such as 192.168.1.0/24 or fd00::/64.";
             }
         }
 
         return null;
+    }
+
+    /**
+     * Whether a line is an IPv4 or IPv6 network in CIDR notation, or a single address.
+     */
+    public static function isValidSubnet(string $line): bool
+    {
+        [$address, $prefix] = array_pad(explode('/', trim($line), 2), 2, null);
+
+        if (filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
+            $maxPrefix = 32;
+        } elseif (filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false) {
+            $maxPrefix = 128;
+        } else {
+            return false;
+        }
+
+        return $prefix === null || (ctype_digit($prefix) && (int) $prefix <= $maxPrefix);
     }
 }

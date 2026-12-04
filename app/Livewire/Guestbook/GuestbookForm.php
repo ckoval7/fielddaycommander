@@ -94,6 +94,14 @@ class GuestbookForm extends Component
     public ?EventConfiguration $eventConfig = null;
 
     /**
+     * Whether the visitor's browser reported a position within the detection
+     * radius. Only reportPosition() sets it, from coordinates the server
+     * measures itself; the browser can't set it directly.
+     */
+    #[Locked]
+    public bool $nearEvent = false;
+
+    /**
      * Mount the component and initialize form data.
      */
     public function mount(): void
@@ -105,6 +113,10 @@ class GuestbookForm extends Component
             $this->presence_type = PresenceType::InPerson->value;
 
             return;
+        }
+
+        if ($this->onEventNetwork) {
+            $this->presence_type = PresenceType::InPerson->value;
         }
 
         // Pre-fill form if user is authenticated
@@ -150,6 +162,37 @@ class GuestbookForm extends Component
     }
 
     /**
+     * Whether the guestbook lists local subnets that put a visitor at the event.
+     */
+    #[Computed]
+    public function hasLocalSubnets(): bool
+    {
+        return ($this->eventConfig?->guestbookSubnets() ?? []) !== [];
+    }
+
+    /**
+     * Whether this request comes from one of the guestbook's local subnets.
+     * Uses the client address as Laravel resolves it, which trusts forwarded
+     * headers only from the configured trusted proxies.
+     */
+    #[Computed]
+    public function onEventNetwork(): bool
+    {
+        return $this->eventConfig?->guestbookSubnetsInclude(request()->ip()) ?? false;
+    }
+
+    /**
+     * How a visitor who isn't confirmed at the event can still sign in person.
+     */
+    #[Computed]
+    public function inPersonHint(): string
+    {
+        return $this->hasLocalSubnets
+            ? 'To sign in person, connect to the event network or allow location access and tap Check location again.'
+            : 'To sign in person, allow location access and tap Check location again.';
+    }
+
+    /**
      * @return list<array{value: string, label: string}>
      */
     #[Computed]
@@ -184,6 +227,39 @@ class GuestbookForm extends Component
     public function clearPresenceType(): void
     {
         $this->presence_type = '';
+    }
+
+    /**
+     * Measure the position the visitor's browser reported against the event
+     * location and pick In Person or Online from it.
+     *
+     * @return array{distance: int, near: bool}|null Null when there is nothing to measure against
+     */
+    public function reportPosition(float $latitude, float $longitude): ?array
+    {
+        if ($this->kiosk || abs($latitude) > 90 || abs($longitude) > 180) {
+            return null;
+        }
+
+        $distance = $this->eventConfig?->distanceToEventInMeters($latitude, $longitude);
+
+        if ($distance === null) {
+            return null;
+        }
+
+        $this->nearEvent = $distance <= ($this->eventConfig->guestbook_detection_radius ?? 500);
+        $this->presence_type = $this->nearEvent ? PresenceType::InPerson->value : PresenceType::Online->value;
+
+        return ['distance' => (int) round($distance), 'near' => $this->nearEvent];
+    }
+
+    /**
+     * The browser couldn't report a position (blocked, unavailable or timed out).
+     */
+    public function locationUnavailable(): void
+    {
+        $this->nearEvent = false;
+        $this->presence_type = PresenceType::Online->value;
     }
 
     /**
@@ -222,6 +298,12 @@ class GuestbookForm extends Component
 
         // Validate the form
         $validated = $this->validate();
+
+        if ($validated['presence_type'] === PresenceType::InPerson->value && ! $this->canSignInPerson()) {
+            $this->addError('presence_type', $this->inPersonRefusal());
+
+            return;
+        }
 
         // Parse the name into first and last
         $nameParts = $this->parseFullName($validated['name']);
@@ -266,6 +348,54 @@ class GuestbookForm extends Component
     }
 
     /**
+     * Whether this visitor may sign as In Person.
+     *
+     * With no coordinates and no local subnets there is nothing to check, so
+     * the visitor's choice stands. Otherwise a visitor on a listed subnet
+     * always may, and so may one whose browser placed them within the
+     * detection radius. A kiosk never asks for location, so it must be on a
+     * listed subnet when the event lists any. Browsers only share location
+     * over HTTPS, so on a plain-HTTP site with coordinates but no subnets
+     * there is no way to check, and the visitor's choice stands.
+     */
+    protected function canSignInPerson(): bool
+    {
+        if (! $this->hasEventLocation && ! $this->hasLocalSubnets) {
+            return true;
+        }
+
+        if ($this->onEventNetwork) {
+            return true;
+        }
+
+        if ($this->kiosk) {
+            return ! $this->hasLocalSubnets;
+        }
+
+        if ($this->nearEvent) {
+            return true;
+        }
+
+        return ! $this->hasLocalSubnets && ! request()->isSecure();
+    }
+
+    /**
+     * Why an In Person entry was refused, and what to do about it.
+     */
+    protected function inPersonRefusal(): string
+    {
+        if ($this->kiosk) {
+            return 'This kiosk is off the event network and can\'t take In Person entries. Ask an organizer to add its network under Local Subnets in Guestbook Settings.';
+        }
+
+        if (! $this->hasEventLocation) {
+            return 'Your visit couldn\'t be confirmed. Connect to the event network to sign in person, or choose Online.';
+        }
+
+        return 'Your visit couldn\'t be confirmed. '.$this->inPersonHint.' You can also choose Online.';
+    }
+
+    /**
      * Reset the form to allow another entry.
      */
     public function resetFormFields(): void
@@ -281,7 +411,7 @@ class GuestbookForm extends Component
         $this->visitor_category = VisitorCategory::GeneralPublic->value;
         $this->honeypot = '';
 
-        if ($this->kiosk) {
+        if ($this->kiosk || $this->onEventNetwork) {
             $this->presence_type = PresenceType::InPerson->value;
         }
     }

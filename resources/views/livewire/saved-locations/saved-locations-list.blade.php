@@ -131,7 +131,7 @@
                         wire:model="guestbook_local_subnets"
                         rows="3"
                         :placeholder="'192.168.1.0/24'.PHP_EOL.'10.0.0.0/8'"
-                        hint="One network per line, in CIDR notation."
+                        hint="Enter one network per line, such as 192.168.1.0/24. Visitors on these networks can sign the guestbook in person."
                     />
                 </div>
             </div>

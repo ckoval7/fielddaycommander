@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Symfony\Component\HttpFoundation\IpUtils;
 
 class EventConfiguration extends Model
 {
@@ -407,6 +408,57 @@ class EventConfiguration extends Model
     public function getHasLocationAttribute(): bool
     {
         return $this->latitude !== null && $this->longitude !== null;
+    }
+
+    /**
+     * The guestbook's local subnets that parse as networks. Blank or invalid
+     * lines saved before validation covered them are skipped, never matched.
+     *
+     * @return list<string>
+     */
+    public function guestbookSubnets(): array
+    {
+        $subnets = array_map(
+            fn (mixed $line): string => is_string($line) ? trim($line) : '',
+            (array) $this->guestbook_local_subnets,
+        );
+
+        return array_values(array_filter($subnets, fn (string $line): bool => $line !== '' && SavedLocation::isValidSubnet($line)));
+    }
+
+    /**
+     * Whether a visitor's address is on one of the guestbook's local subnets.
+     * Pass the client address as Laravel resolves it ($request->ip()), which
+     * honors only the configured trusted proxies.
+     */
+    public function guestbookSubnetsInclude(?string $ip): bool
+    {
+        $subnets = $this->guestbookSubnets();
+
+        if ($ip === null || $ip === '' || $subnets === []) {
+            return false;
+        }
+
+        return IpUtils::checkIp($ip, $subnets);
+    }
+
+    /**
+     * Distance in meters from a point to the event location, or null when the
+     * event has no coordinates.
+     */
+    public function distanceToEventInMeters(float $latitude, float $longitude): ?float
+    {
+        if (! $this->has_location) {
+            return null;
+        }
+
+        $earthRadius = 6371000;
+        $dLat = deg2rad((float) $this->latitude - $latitude);
+        $dLon = deg2rad((float) $this->longitude - $longitude);
+        $a = sin($dLat / 2) ** 2
+            + cos(deg2rad($latitude)) * cos(deg2rad((float) $this->latitude)) * sin($dLon / 2) ** 2;
+
+        return $earthRadius * 2 * atan2(sqrt($a), sqrt(1 - $a));
     }
 
     /**
