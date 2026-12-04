@@ -113,6 +113,12 @@
         </x-alert>
     @endunless
 
+    @if($this->radioSiblingWarning)
+        <x-alert icon="phosphor-warning" class="alert-warning mt-3">
+            {{ $this->radioSiblingWarning }}
+        </x-alert>
+    @endif
+
     @if($radio_equipment_id)
         @php
             $selectedRadio = $availableRadios->firstWhere('id', $radio_equipment_id);
