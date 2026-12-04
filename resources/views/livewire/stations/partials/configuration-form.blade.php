@@ -104,7 +104,12 @@
         single
         searchable
         required
-    />
+    >
+        {{-- Wrap long labels so the "[Primary radio at ...]" flag at the end stays visible on a phone --}}
+        @scope('item', $radio)
+            <div class="px-3 py-3 hover:bg-base-200 font-semibold break-words">{{ $radio['name'] }}</div>
+        @endscope
+    </x-choices>
 
     @unless($this->hasUnassignedRadio)
         <x-alert icon="phosphor-info" class="alert-info mt-3">
@@ -151,7 +156,14 @@
         />
 
         @if($this->maxPowerLimit && $max_power_watts)
-            @if($max_power_watts > $this->maxPowerLimit)
+            @if($max_power_watts > $this->maxPowerLimit && ! $this->selectedEvent?->usesPowerMultiplier())
+                <x-alert icon="phosphor-warning" class="alert-warning">
+                    <span class="font-semibold">Power over limit:</span> This station's power ({{ spokenWatts($max_power_watts) }}) exceeds the event's {{ spokenWatts($this->maxPowerLimit) }} limit.
+                    @if($max_power_watts > 100)
+                        Winter Field Day caps every station at 100 W PEP.
+                    @endif
+                </x-alert>
+            @elseif($max_power_watts > $this->maxPowerLimit)
                 <x-alert icon="phosphor-warning" class="alert-warning">
                     <span class="font-semibold">Scoring impact:</span> This station's power ({{ spokenWatts($max_power_watts) }}) exceeds the event's {{ spokenWatts($this->maxPowerLimit) }} setting.
                     For ARRL Field Day, the highest station power sets the power multiplier for the <span class="font-semibold">entire entry</span>.
