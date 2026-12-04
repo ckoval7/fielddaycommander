@@ -2,7 +2,17 @@
     SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
     SPDX-License-Identifier: GPL-3.0-or-later
 --}}
-<div class="grid grid-cols-2 gap-3" data-demo-identity>
+{{-- Call sign first, so a lookup can fill in the name. --}}
+<div class="grid grid-cols-2 gap-3" data-demo-identity
+     x-data="callsignPrefill({ url: @js(route('demo.callsign-lookup')) })">
+    <label class="form-control col-span-2">
+        <span class="label-text text-sm mb-1">Call sign</span>
+        <input type="text" name="call_sign" value="{{ old('call_sign') }}" maxlength="12"
+               autocapitalize="characters" autocorrect="off" spellcheck="false"
+               x-on:blur="lookup($event.target.value)"
+               class="input input-bordered w-full uppercase @error('call_sign') input-error @enderror">
+        @error('call_sign') <span class="text-error text-xs mt-1">{{ $message }}</span> @enderror
+    </label>
     <label class="form-control">
         <span class="label-text text-sm mb-1">First name</span>
         <input type="text" name="first_name" value="{{ old('first_name') }}" maxlength="50"
@@ -15,12 +25,7 @@
                autocomplete="family-name" class="input input-bordered w-full @error('last_name') input-error @enderror">
         @error('last_name') <span class="text-error text-xs mt-1">{{ $message }}</span> @enderror
     </label>
-    <label class="form-control col-span-2">
-        <span class="label-text text-sm mb-1">Call sign</span>
-        <input type="text" name="call_sign" value="{{ old('call_sign') }}" maxlength="12"
-               autocapitalize="characters" class="input input-bordered w-full uppercase @error('call_sign') input-error @enderror">
-        @error('call_sign') <span class="text-error text-xs mt-1">{{ $message }}</span> @enderror
-    </label>
+    <x-callsign-prefill-hint field="first_name" class="col-span-2 -mt-1 text-xs">From your license. Use the name you go by.</x-callsign-prefill-hint>
 </div>
 
 {{-- Remember what the visitor typed in this browser, so their next demo

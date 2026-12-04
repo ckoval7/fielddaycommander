@@ -56,14 +56,18 @@ class CallsignLookupService
      * The licensee for a callsign, or null when lookups are off, the call
      * isn't a plain individual license, it isn't found, or HamDB can't be
      * reached.
+     *
+     * The demo landing and join pages pass $ignorePreference: they run before
+     * a visitor's database is chosen, so there is no System Preferences
+     * setting to read.
      */
-    public function lookup(string $callsign): ?CallsignLookupResult
+    public function lookup(string $callsign, bool $ignorePreference = false): ?CallsignLookupResult
     {
         $callsign = mb_strtoupper(trim($callsign));
 
         $baseUrl = rtrim((string) config('services.hamdb.url'), '/');
 
-        if ($baseUrl === '' || ! self::isEnabled() || ! self::isLookupable($callsign)) {
+        if ($baseUrl === '' || (! $ignorePreference && ! self::isEnabled()) || ! self::isLookupable($callsign)) {
             return null;
         }
 

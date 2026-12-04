@@ -6,19 +6,23 @@
 use App\Http\Controllers\DemoController;
 use App\Models\DemoPoolDatabase;
 use App\Models\DemoSession;
+use App\Models\Setting;
 use App\Models\User;
+use App\Services\CallsignLookupService;
 use App\Services\DemoDatabasePool;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Mockery\MockInterface;
 
 // Tests here that stand in for the DB facade leave the mock bound while the
 // app tears down, which asks it for the open connections.
 afterEach(function () {
-    if (DB::getFacadeRoot() instanceof Mockery\MockInterface) {
+    if (DB::getFacadeRoot() instanceof MockInterface) {
         DB::shouldReceive('getConnections')->andReturn([])->byDefault();
     }
 });
@@ -224,6 +228,57 @@ test('landing page asks for an optional name and call sign', function () {
         ->assertSee('name="first_name"', false)
         ->assertSee('name="call_sign"', false)
         ->assertSee('name="role" value="system_admin"', false);
+});
+
+test('landing page looks up the call sign to fill in the name', function () {
+    $this->get(route('demo.landing'))
+        ->assertOk()
+        ->assertSee('demo\/callsign-lookup', false)
+        ->assertSee('lookup($event.target.value)', false);
+});
+
+test('call sign lookup suggests a name to a visitor without a sandbox', function () {
+    config(['services.hamdb.url' => 'https://api.hamdb.org']);
+    Http::fake(['api.hamdb.org/*' => Http::response(['hamdb' => [
+        'callsign' => ['call' => 'K1ABC', 'class' => 'G', 'fname' => 'PAUL', 'name' => 'MACDONALD'],
+        'messages' => ['status' => 'OK'],
+    ]])]);
+
+    $this->getJson(route('demo.callsign-lookup', ['callsign' => 'k1abc']))
+        ->assertOk()
+        ->assertExactJson(['found' => true, 'first_name' => 'Paul', 'last_name' => 'Macdonald']);
+});
+
+test('call sign lookup on the landing page ignores the sandbox preference', function () {
+    config(['services.hamdb.url' => 'https://api.hamdb.org']);
+    Http::fake(['api.hamdb.org/*' => Http::response(['hamdb' => [
+        'callsign' => ['call' => 'K1ABC', 'class' => 'G', 'fname' => 'PAUL', 'name' => 'MACDONALD'],
+        'messages' => ['status' => 'OK'],
+    ]])]);
+    Setting::set(CallsignLookupService::SETTING_KEY, '0');
+
+    $this->getJson(route('demo.callsign-lookup', ['callsign' => 'K1ABC']))
+        ->assertJson(['found' => true]);
+});
+
+test('call sign lookup reports nothing found for a call HamDB does not know', function () {
+    config(['services.hamdb.url' => 'https://api.hamdb.org']);
+    Http::fake(['api.hamdb.org/*' => Http::response(['hamdb' => [
+        'callsign' => ['call' => 'NOT_FOUND'],
+        'messages' => ['status' => 'NOT_FOUND'],
+    ]])]);
+
+    $this->getJson(route('demo.callsign-lookup', ['callsign' => 'K1ZZZ']))
+        ->assertExactJson(['found' => false]);
+});
+
+test('call sign lookup is not served outside demo mode', function () {
+    Config::set('demo.enabled', false);
+    Setting::set('setup_completed', 'true');
+    Http::fake();
+
+    $this->getJson(route('demo.callsign-lookup', ['callsign' => 'K1ABC']))->assertNotFound();
+    Http::assertNothingSent();
 });
 
 function applyDemoIdentity(User $user, array $validated): void

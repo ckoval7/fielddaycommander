@@ -167,7 +167,7 @@ class DemoMiddleware
     public static function isInfrastructureRequest(Request $request): bool
     {
         return config('demo.enabled') && $request->is(
-            'demo', 'demo/provision', 'demo/reset', 'demo/join/*', 'demo/heartbeat', 'demo/analytics/beacon',
+            'demo', 'demo/provision', 'demo/reset', 'demo/join/*', 'demo/callsign-lookup', 'demo/heartbeat', 'demo/analytics/beacon',
             'demo/analytics', 'demo/analytics/api', 'demo/analytics/sessions/*/events',
         );
     }

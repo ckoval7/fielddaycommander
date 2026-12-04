@@ -213,5 +213,7 @@
     });
 }());
 </script>
+{{-- Starts Alpine, which the call sign lookup in the identity fields runs on. --}}
+@livewireScripts
 </body>
 </html>

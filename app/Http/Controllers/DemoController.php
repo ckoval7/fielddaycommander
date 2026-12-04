@@ -10,6 +10,7 @@ use App\Models\DemoEvent;
 use App\Models\DemoParticipant;
 use App\Models\DemoSession;
 use App\Models\User;
+use App\Services\CallsignLookupService;
 use App\Services\DemoDatabasePool;
 use App\Services\DemoSeatReclaimer;
 use App\Support\CallsignGenerator;
@@ -19,6 +20,7 @@ use App\Support\NameGenerator;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -212,6 +214,28 @@ class DemoController extends Controller
         $cookie = DemoCookie::make($uuid, $user->id, config('demo.ttl_hours', 24) * 60, $request->isSecure());
 
         return redirect('/')->withCookie($cookie);
+    }
+
+    /**
+     * Name suggestions for the identity fields on the landing and join pages.
+     * The app's /callsign-lookup needs a demo cookie, which these visitors
+     * don't have yet.
+     */
+    public function callsignLookup(Request $request, CallsignLookupService $lookup): JsonResponse
+    {
+        abort_unless(config('demo.enabled'), 404);
+
+        $result = $lookup->lookup((string) $request->query('callsign'), ignorePreference: true);
+
+        if ($result === null) {
+            return response()->json(['found' => false]);
+        }
+
+        return response()->json([
+            'found' => true,
+            'first_name' => $result->firstName,
+            'last_name' => $result->lastName,
+        ]);
     }
 
     /**
