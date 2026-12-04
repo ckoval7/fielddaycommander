@@ -38,6 +38,7 @@
                 <x-icon name="phosphor-radio" class="w-5 h-5" />
                 Transmission Schedule
             </div>
+            <x-site-events :event="$event" linked-only class="mt-1 text-sm font-normal" />
         </x-slot:title>
         @can('manage-bulletins')
             <x-slot:menu class="shrink-0 gap-1">
