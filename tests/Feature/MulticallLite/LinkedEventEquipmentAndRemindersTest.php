@@ -111,18 +111,25 @@ test('the band and mode grid follows the context event', function () {
     Livewire::test(BandModeGrid::class)->assertSet('event.id', $linked->id);
 });
 
-test('bulletin reminders cover every active event and skip unlinked silence', function () {
+test('bulletin reminders cover the shared site schedule once while linked events run together', function () {
     $window = ['start_time' => now()->subHours(2), 'end_time' => now()->addHours(20)];
     $primary = Event::factory()->create($window);
-    $linked = Event::factory()->create($window + ['linked_event_id' => $primary->id]);
+    Event::factory()->create($window + ['linked_event_id' => $primary->id]);
     $a = BulletinScheduleEntry::factory()->create(['event_id' => $primary->id, 'scheduled_at' => now()->addMinutes(10)]);
-    $b = BulletinScheduleEntry::factory()->create(['event_id' => $linked->id, 'scheduled_at' => now()->addMinutes(10)]);
 
-    $source = new BulletinReminderSource;
-    $items = $source->getUpcomingRemindables();
+    expect((new BulletinReminderSource)->getUpcomingRemindables()->pluck('id')->all())->toBe([$a->id]);
+});
 
-    expect($items->pluck('id')->sort()->values()->all())->toBe([$a->id, $b->id])
-        ->and($source->getGroupKey($a, 10))->not->toBe($source->getGroupKey($b, 10));
+test('bulletin reminders cover the site schedule while only a linked event is running', function () {
+    $primary = Event::factory()->create(['start_time' => now()->subDays(2), 'end_time' => now()->subDay()]);
+    Event::factory()->create([
+        'start_time' => now()->subHours(2),
+        'end_time' => now()->addHours(20),
+        'linked_event_id' => $primary->id,
+    ]);
+    $a = BulletinScheduleEntry::factory()->create(['event_id' => $primary->id, 'scheduled_at' => now()->addMinutes(10)]);
+
+    expect((new BulletinReminderSource)->getUpcomingRemindables()->pluck('id')->all())->toBe([$a->id]);
 });
 
 test('bulletin reminders for a single active event are unchanged', function () {

@@ -20,12 +20,15 @@ class BulletinReminderSource implements ReminderSource
     public function getUpcomingRemindables(): Collection
     {
         // Every active event has its own bulletin bonus. Fall back to the
-        // setup window only when nothing is active.
-        $eventIds = Event::active()->pluck('id');
+        // setup window only when nothing is active. Linked events share their
+        // site's schedule, so each slot is reminded once.
+        $events = Event::active()->get(['id', 'linked_event_id']);
 
-        if ($eventIds->isEmpty()) {
-            $eventIds = Event::inSetupWindow()->pluck('id');
+        if ($events->isEmpty()) {
+            $events = Event::inSetupWindow()->get(['id', 'linked_event_id']);
         }
+
+        $eventIds = $events->map(fn (Event $event): int => $event->linked_event_id ?? $event->id)->unique()->values();
 
         if ($eventIds->isEmpty()) {
             return collect();

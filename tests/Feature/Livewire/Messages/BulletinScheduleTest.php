@@ -76,6 +76,36 @@ describe('schedule management', function () {
         expect(BulletinScheduleEntry::where('event_id', $this->event->id)->count())->toBe(1);
     });
 
+    test('a linked event shows and adds to its primary event schedule', function () {
+        $linked = Event::factory()->create([
+            'event_type_id' => $this->eventType->id,
+            'start_time' => $this->event->start_time,
+            'end_time' => $this->event->end_time,
+            'linked_event_id' => $this->event->id,
+        ]);
+        EventConfiguration::factory()->create(['event_id' => $linked->id]);
+        session(['viewing_event_id' => $linked->id]);
+
+        BulletinScheduleEntry::factory()->create([
+            'event_id' => $this->event->id,
+            'frequencies' => '3.5815, 7.0475',
+            'scheduled_at' => now()->addHours(3),
+        ]);
+
+        Livewire::actingAs($this->manager)
+            ->test(W1awBulletinForm::class)
+            ->assertSee('3.5815, 7.0475')
+            ->set('scheduleMode', 'cw')
+            ->set('scheduleFrequencies', '14.0475')
+            ->set('scheduleSource', 'W1AW')
+            ->set('scheduleScheduledAt', now()->addHours(2)->format('Y-m-d\TH:i'))
+            ->call('addScheduleEntry')
+            ->assertHasNoErrors();
+
+        expect(BulletinScheduleEntry::where('event_id', $this->event->id)->count())->toBe(2)
+            ->and(BulletinScheduleEntry::where('event_id', $linked->id)->exists())->toBeFalse();
+    });
+
     test('operator cannot add a schedule entry', function () {
         Livewire::actingAs($this->operator)
             ->test(W1awBulletinForm::class)

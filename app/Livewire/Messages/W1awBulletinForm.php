@@ -210,9 +210,19 @@ class W1awBulletinForm extends Component
             ->findOrFail($bulletinId);
     }
 
+    /**
+     * The event whose bulletin schedule this page shows. Linked events at one
+     * site share the primary event's schedule; each callsign still records
+     * its own copy of the bulletin.
+     */
+    protected function scheduleEventId(): int
+    {
+        return $this->event->siteEvent()->id;
+    }
+
     public function getScheduleEntriesProperty(): Collection
     {
-        return BulletinScheduleEntry::forEvent($this->event->id)
+        return BulletinScheduleEntry::forEvent($this->scheduleEventId())
             ->orderBy('scheduled_at')
             ->get();
     }
@@ -237,7 +247,7 @@ class W1awBulletinForm extends Component
         ]);
 
         BulletinScheduleEntry::create([
-            'event_id' => $this->event->id,
+            'event_id' => $this->scheduleEventId(),
             'scheduled_at' => $this->scheduleScheduledAt,
             'mode' => $this->scheduleMode,
             'frequencies' => $this->scheduleFrequencies,
@@ -257,7 +267,7 @@ class W1awBulletinForm extends Component
             abort(403);
         }
 
-        $entry = BulletinScheduleEntry::forEvent($this->event->id)->findOrFail($entryId);
+        $entry = BulletinScheduleEntry::forEvent($this->scheduleEventId())->findOrFail($entryId);
         $this->editingEntryId = $entry->id;
         $this->scheduleMode = $entry->mode;
         $this->scheduleFrequencies = $entry->frequencies;
@@ -280,7 +290,7 @@ class W1awBulletinForm extends Component
             'scheduleNotes' => 'nullable|string|max:500',
         ]);
 
-        $entry = BulletinScheduleEntry::forEvent($this->event->id)->findOrFail($this->editingEntryId);
+        $entry = BulletinScheduleEntry::forEvent($this->scheduleEventId())->findOrFail($this->editingEntryId);
         $entry->update([
             'scheduled_at' => $this->scheduleScheduledAt,
             'mode' => $this->scheduleMode,
@@ -308,7 +318,7 @@ class W1awBulletinForm extends Component
             abort(403);
         }
 
-        BulletinScheduleEntry::forEvent($this->event->id)->findOrFail($entryId)->delete();
+        BulletinScheduleEntry::forEvent($this->scheduleEventId())->findOrFail($entryId)->delete();
         $this->dispatch('toast', title: 'Transmission deleted', type: 'success');
     }
 
@@ -374,7 +384,7 @@ class W1awBulletinForm extends Component
             abort(403);
         }
 
-        $entries = BulletinScheduleEntry::forEvent($this->event->id)->orderBy('scheduled_at')->get();
+        $entries = BulletinScheduleEntry::forEvent($this->scheduleEventId())->orderBy('scheduled_at')->get();
         $filename = Str::slug($this->event->name ?: 'event').'-bulletin-schedule.csv';
 
         return response()->streamDownload(function () use ($csv, $entries): void {
