@@ -146,7 +146,7 @@
         {{-- Max Power Output --}}
         <x-input
             label="Max Power Output (Watts)"
-            wire:model.blur="max_power_watts"
+            wire:model.live.blur="max_power_watts"
             type="number"
             min="1"
             max="5000"
