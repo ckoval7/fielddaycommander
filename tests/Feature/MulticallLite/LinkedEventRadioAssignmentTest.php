@@ -70,7 +70,7 @@ test('the station form flags a radio that is the primary radio at a linked event
 
     $component->set('radio_equipment_id', $radio->id)
         ->assertSee('This radio is also the primary radio at Phone 1 (W1AW).')
-        ->assertSee("ARRL rule 6.2 doesn't allow a radio to be used under two callsigns.");
+        ->assertSee("ARRL rule 6.2 doesn't allow a radio to be used under more than one callsign.");
 });
 
 test('saving a station with a radio in use at a linked event warns but still saves', function () {

@@ -212,7 +212,11 @@ class Event extends Model
             return null;
         }
 
-        return "{$callsigns->implode(', ')} runs at the same site and uses this event's volunteer schedule. Unlink it in its event settings first.";
+        if ($callsigns->count() === 1) {
+            return "{$callsigns->first()} runs at the same site and uses this event's volunteer schedule. Unlink it in its event settings first.";
+        }
+
+        return "{$callsigns->implode(', ')} run at the same site and use this event's volunteer schedule. Unlink them in their event settings first.";
     }
 
     /**
