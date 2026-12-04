@@ -38,7 +38,7 @@
                 <div class="md:col-span-6">
                     <x-input
                         label="Event Name"
-                        wire:model.blur="name"
+                        wire:model.live.debounce.500ms="name"
                         autocapitalize="words"
                         required
                         icon="phosphor-calendar"
@@ -65,7 +65,7 @@
                 <div class="md:col-span-2">
                     <x-select
                         label="Scoring Rules"
-                        wire:model="rules_version"
+                        wire:model.live="rules_version"
                         :options="$this->rulesVersionOptions"
                         option-label="name"
                         option-value="id"
@@ -79,13 +79,13 @@
                 <div class="md:col-span-2">
                     <x-input
                         label="Year"
-                        wire:model="year"
+                        wire:model.live.blur="year"
                         type="number"
+                        inputmode="numeric"
                         min="2020"
                         max="2099"
-                        readonly
                         icon="phosphor-calendar-dots"
-                        hint="Auto-detected from event name"
+                        hint="From the name or start date. You can edit it."
                     />
                 </div>
 

@@ -114,6 +114,24 @@ class EventForm extends Component
     public ?string $rules_version = null;
 
     /**
+     * The year was typed by hand, so the event name and start date no longer
+     * set it.
+     */
+    public bool $yearEdited = false;
+
+    /**
+     * A rules version was picked by hand, so a new year keeps it instead of
+     * switching to that year's default.
+     */
+    public bool $rulesVersionPicked = false;
+
+    /**
+     * The year before the field's current update, kept between the updating
+     * and updated hooks of one request.
+     */
+    private ?int $previousYear = null;
+
+    /**
      * Field Day Class A, B or F only: setup began before the contest started, so
      * the station may operate just 24 consecutive hours from its first
      * contact (rule 3.2). Other classes always have that limit.
@@ -327,6 +345,59 @@ class EventForm extends Component
         }
 
         $this->defaultRulesVersionIfUnset();
+    }
+
+    /**
+     * The year the name or start date points to, name first.
+     */
+    private function detectedYear(): ?int
+    {
+        return $this->yearInName() ?? $this->startTimeYear();
+    }
+
+    private function yearInName(): ?int
+    {
+        return $this->name !== null && preg_match('/(?<!\d)(20\d{2})(?!\d)/', $this->name, $matches)
+            ? (int) $matches[1]
+            : null;
+    }
+
+    private function startTimeYear(): ?int
+    {
+        if (blank($this->start_time)) {
+            return null;
+        }
+
+        try {
+            return Carbon::parse($this->start_time)->year;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * Set the event year. Unless a rules version was picked by hand, an event
+     * still on the old year's default rules moves to the new year's default.
+     */
+    private function changeYear(?int $year, bool $autofillDates): void
+    {
+        if ($year === null || $year === $this->year) {
+            return;
+        }
+
+        $previousDefault = $this->defaultRuleSet()?->version();
+        $this->year = $year;
+
+        $onDefaultRules = $this->rules_version === null || $this->rules_version === $previousDefault;
+
+        if (! $this->rulesVersionLocked && ! $this->rulesVersionPicked && $onDefaultRules) {
+            $this->rules_version = null;
+            $this->defaultRulesVersionIfUnset();
+        }
+
+        if ($autofillDates && $this->mode !== 'edit') {
+            $this->autofillEventDates();
+        }
     }
 
     private function defaultRulesVersionIfUnset(): void
@@ -827,6 +898,10 @@ class EventForm extends Component
 
     public function updating($property, $value): void
     {
+        if ($property === 'year') {
+            $this->previousYear = $this->year;
+        }
+
         // Prevent updates to locked fields BEFORE the value changes
         // A submit resends unchanged fields (100 as "100"); only a real change counts.
         $isRealChange = trim((string) data_get($this, $property)) !== trim((string) (is_array($value) ? json_encode($value) : $value));
@@ -889,17 +964,37 @@ class EventForm extends Component
         $this->defaultRulesVersionIfUnset();
     }
 
+    public function updatedRulesVersion(): void
+    {
+        $this->rules_version = filled($this->rules_version) ? $this->rules_version : null;
+        $this->rulesVersionPicked = $this->rules_version !== null;
+        $this->defaultRulesVersionIfUnset();
+    }
+
+    /**
+     * A typed year wins over the name and start date. Clearing the field hands
+     * the year back to them.
+     */
+    public function updatedYear(): void
+    {
+        $typedYear = $this->year;
+        $this->year = $this->previousYear;
+        $this->yearEdited = $typedYear !== null;
+
+        $this->changeYear($typedYear ?? $this->detectedYear(), autofillDates: true);
+    }
+
+    public function updatedStartTime(): void
+    {
+        if (! $this->yearEdited && $this->yearInName() === null) {
+            $this->changeYear($this->startTimeYear(), autofillDates: false);
+        }
+    }
+
     public function updated($property): void
     {
-        // Auto-calculate year from name if it contains a year
-        if ($property === 'name' && preg_match('/\d{4}/', $this->name, $matches)) {
-            $previousYear = $this->year;
-            $this->year = (int) $matches[0];
-
-            // Recalculate Field Day dates when year changes
-            if ($this->year !== $previousYear && $this->mode !== 'edit') {
-                $this->autofillEventDates();
-            }
+        if ($property === 'name' && ! $this->yearEdited) {
+            $this->changeYear($this->detectedYear(), autofillDates: true);
         }
 
         // Clear GOTA fields if class doesn't allow GOTA
@@ -1703,6 +1798,7 @@ class EventForm extends Component
             'section_id' => ['required', Rule::exists('sections', 'id')->whereNotIn('code', $this->foldedSectionCodes())],
             'operating_class_id' => ['required', 'exists:operating_classes,id'],
             'transmitter_count' => ['required', 'integer', 'min:1', 'max:99'],
+            'year' => ['required', 'integer', 'between:2000,2099'],
             'rules_version' => ['nullable', 'string', 'max:16', 'regex:/^[A-Za-z0-9._-]+$/'],
             'event_type_id' => ['required', 'exists:event_types,id', function (string $attribute, mixed $value, \Closure $fail): void {
                 $problem = $this->linkedEventsProblem();
