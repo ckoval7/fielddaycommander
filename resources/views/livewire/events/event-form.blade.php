@@ -272,6 +272,7 @@
                 <x-input
                     label="Station Callsign"
                     wire:model="callsign"
+                    class="callsign-caps"
                     autocomplete="off"
                     autocapitalize="characters"
                     autocorrect="off"

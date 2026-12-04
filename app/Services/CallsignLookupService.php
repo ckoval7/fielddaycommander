@@ -32,8 +32,15 @@ class CallsignLookupService
     protected const NOT_FOUND_TTL_SECONDS = 24 * 3600;
 
     /**
-     * After a failed request, skip lookups for this long so an offline site
-     * doesn't wait on a timeout for every callsign typed.
+     * HamDB can take several seconds to answer for a call it hasn't looked up
+     * recently, then answers in milliseconds once it has.
+     */
+    protected const RESPONSE_TIMEOUT_SECONDS = 8;
+
+    /**
+     * After HamDB can't be reached or answers with an error, skip lookups for
+     * this long so an offline site doesn't wait on a timeout for every
+     * callsign typed. A slow answer from a reachable HamDB doesn't count.
      */
     protected const UNREACHABLE_TTL_SECONDS = 300;
 
@@ -82,7 +89,18 @@ class CallsignLookupService
             return null;
         }
 
-        $result = $this->fetch($baseUrl, $callsign);
+        try {
+            $result = $this->fetch($baseUrl, $callsign);
+        } catch (ConnectionException $e) {
+            if (self::isSlowResponse($e)) {
+                Log::warning('Callsign lookup timed out waiting for HamDB', ['callsign' => $callsign]);
+
+                return null;
+            }
+
+            Log::warning('Callsign lookup could not reach HamDB; pausing lookups for five minutes', ['error' => $e->getMessage()]);
+            $result = false;
+        }
 
         if ($result === false) {
             Cache::put(self::UNREACHABLE_KEY, true, self::UNREACHABLE_TTL_SECONDS);
@@ -109,25 +127,32 @@ class CallsignLookupService
     }
 
     /**
-     * @return CallsignLookupResult|null|false null when not found, false when HamDB failed
+     * Whether HamDB was reached but didn't finish answering in time. cURL
+     * reports a timeout while connecting as "Failed to connect ... Timeout
+     * was reached" and one while waiting for the answer as "Operation timed out".
+     */
+    protected static function isSlowResponse(ConnectionException $e): bool
+    {
+        return str_contains($e->getMessage(), 'cURL error 28')
+            && str_contains($e->getMessage(), 'Operation timed out');
+    }
+
+    /**
+     * @return CallsignLookupResult|null|false null when not found, false when HamDB answered with an error
+     *
+     * @throws ConnectionException when HamDB can't be reached or doesn't answer in time
      */
     protected function fetch(string $baseUrl, string $callsign): CallsignLookupResult|null|false
     {
-        try {
-            $response = Http::connectTimeout(2)
-                ->timeout(3)
-                ->acceptJson()
-                ->get(sprintf('%s/v1/%s/json/%s', $baseUrl, strtolower($callsign), self::APP_NAME));
-        } catch (ConnectionException $e) {
-            Log::debug('Callsign lookup unreachable', ['error' => $e->getMessage()]);
-
-            return false;
-        }
+        $response = Http::connectTimeout(2)
+            ->timeout(self::RESPONSE_TIMEOUT_SECONDS)
+            ->acceptJson()
+            ->get(sprintf('%s/v1/%s/json/%s', $baseUrl, strtolower($callsign), self::APP_NAME));
 
         $record = $response->successful() ? $response->json('hamdb.callsign') : null;
 
         if (! is_array($record)) {
-            Log::debug('Callsign lookup failed', ['status' => $response->status()]);
+            Log::warning('Callsign lookup failed; pausing lookups for five minutes', ['status' => $response->status()]);
 
             return false;
         }
