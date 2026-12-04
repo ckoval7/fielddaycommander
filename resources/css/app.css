@@ -17,6 +17,15 @@
  * Unlayered, so it beats Tailwind's layered display utilities without !important. */
 [x-cloak] { display: none; }
 
+/* Call sign fields show what's typed in capitals. Mary's <x-input> puts its
+ * class on the wrapper, and inputs don't inherit text-transform, so this
+ * reaches the input inside. The placeholder keeps its own case. */
+@utility callsign-caps {
+    & input:not(:placeholder-shown) {
+        text-transform: uppercase;
+    }
+}
+
 /* daisyUI
  * The built-in light/dark themes are customised below so daisy's components
  * render the app palette natively.

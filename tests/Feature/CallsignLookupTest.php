@@ -16,7 +16,9 @@ use App\Services\CallsignLookupService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -122,6 +124,40 @@ describe('lookup service', function () {
             ->and(app(CallsignLookupService::class)->lookup('K2ABC'))->toBeNull();
 
         Http::assertSentCount(0);
+    });
+
+    test('backs off when connecting to HamDB times out', function () {
+        Http::fake(fn () => throw new ConnectionException('cURL error 28: Failed to connect to api.hamdb.org port 443 after 2002 ms: Timeout was reached'));
+
+        app(CallsignLookupService::class)->lookup('K1ABC');
+        app(CallsignLookupService::class)->lookup('K2ABC');
+
+        Http::assertSentCount(0);
+        expect(Cache::has('callsign_lookup.unreachable'))->toBeTrue();
+    });
+
+    test('keeps looking up after HamDB is slow to answer one call', function () {
+        $calls = 0;
+        Http::fake(function () use (&$calls) {
+            if (++$calls === 1) {
+                throw new ConnectionException('cURL error 28: Operation timed out after 8001 milliseconds with 0 bytes received');
+            }
+
+            return Http::response(hamdbRecord());
+        });
+
+        expect(app(CallsignLookupService::class)->lookup('K1ABC'))->toBeNull()
+            ->and(app(CallsignLookupService::class)->lookup('K1ABC')?->firstName)->toBe('Paul')
+            ->and(Cache::has('callsign_lookup.unreachable'))->toBeFalse();
+    });
+
+    test('logs when HamDB fails, so a self-hoster can see why names are not filled in', function () {
+        Log::spy();
+        Http::fake(['api.hamdb.org/*' => Http::response('Bad gateway', 502)]);
+
+        app(CallsignLookupService::class)->lookup('K1ABC');
+
+        Log::shouldHaveReceived('warning')->once();
     });
 
     test('backs off after a server error', function () {

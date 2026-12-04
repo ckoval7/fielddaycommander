@@ -11,6 +11,7 @@
                     <x-input
                         label="Callsign"
                         wire:model="callsign"
+                        class="callsign-caps"
                         autocomplete="off"
                         autocapitalize="characters"
                         autocorrect="off"
