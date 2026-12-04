@@ -353,3 +353,44 @@ test('shifts added after the confirmation prompt are asked about again', functio
     expect(Shift::where('event_configuration_id', $this->secondConfig->id)->count())->toBe(2)
         ->and($this->second->fresh()->linked_event_id)->toBeNull();
 });
+
+test('refuses a link when the callsign matches the other event\'s callsign', function () {
+    $this->secondConfig->update(['callsign' => 'W1AW']);
+
+    editForm($this->second)
+        ->set('linked_event_id', $this->primary->id)
+        ->call('save')
+        ->assertHasErrors('callsign');
+
+    expect($this->second->fresh()->linked_event_id)->toBeNull();
+});
+
+test('refuses a callsign that matches a linked event\'s GOTA callsign', function () {
+    $this->primary->eventConfiguration->update(['gota_callsign' => 'K1ABC']);
+
+    editForm($this->second)
+        ->set('linked_event_id', $this->primary->id)
+        ->call('save')
+        ->assertHasErrors('callsign');
+});
+
+test('refuses a GOTA callsign used by another event at the site', function () {
+    $this->second->update(['linked_event_id' => $this->primary->id]);
+    $third = Event::factory()->create(['name' => 'Third', 'linked_event_id' => $this->primary->id] + $this->window);
+    EventConfiguration::factory()->create(['event_id' => $third->id, 'callsign' => 'N1XYZ']);
+
+    editForm($this->second)
+        ->set('has_gota_station', true)
+        ->set('gota_callsign', 'n1xyz')
+        ->call('save')
+        ->assertHasErrors('gota_callsign');
+});
+
+test('the primary can\'t take a linked event\'s callsign', function () {
+    $this->second->update(['linked_event_id' => $this->primary->id]);
+
+    editForm($this->primary)
+        ->set('callsign', 'K1ABC')
+        ->call('save')
+        ->assertHasErrors('callsign');
+});

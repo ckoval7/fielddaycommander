@@ -1793,7 +1793,7 @@ class EventForm extends Component
             'start_time' => ['required', 'date'],
             'end_time' => ['required', 'date', 'after:start_time'],
             'setup_started_early' => ['boolean'],
-            'callsign' => ['required', 'string', 'max:20', 'regex:/^[A-Z0-9\/]+$/i'],
+            'callsign' => ['required', 'string', 'max:20', 'regex:/^[A-Z0-9\/]+$/i', $this->siteCallsignRule()],
             'club_name' => ['nullable', 'string', 'max:255'],
             'section_id' => ['required', Rule::exists('sections', 'id')->whereNotIn('code', $this->foldedSectionCodes())],
             'operating_class_id' => ['required', 'exists:operating_classes,id'],
@@ -1902,8 +1902,70 @@ class EventForm extends Component
                 'string',
                 'max:20',
                 'regex:/^[A-Z0-9\/]+$/i',
+                $this->siteCallsignRule(),
             ],
         ];
+    }
+
+    /**
+     * A callsign used by another event at the same site, as its callsign or
+     * its GOTA callsign, can't be used again here.
+     */
+    private function siteCallsignRule(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail): void {
+            $taken = $this->siteCallsignOwner(is_string($value) ? $value : '');
+
+            if ($taken !== null) {
+                $fail("This callsign is already used at this site by {$taken}.");
+            }
+        };
+    }
+
+    /**
+     * The other event at this form's site that already uses the callsign, as
+     * its option label, or null when none does.
+     */
+    private function siteCallsignOwner(string $callsign): ?string
+    {
+        $callsign = strtoupper(trim($callsign));
+
+        if ($callsign === '') {
+            return null;
+        }
+
+        $owner = $this->otherSiteEvents()->first(function (Event $event) use ($callsign): bool {
+            $configuration = $event->eventConfiguration;
+
+            return $configuration !== null && in_array($callsign, [
+                strtoupper((string) $configuration->callsign),
+                strtoupper((string) $configuration->gota_callsign),
+            ], true);
+        });
+
+        return $owner === null ? null : $this->linkOptionLabel($owner);
+    }
+
+    /**
+     * The other events at the site this form's event would run at: the
+     * picked primary and its other linked events, or the events linked to
+     * this one.
+     *
+     * @return Collection<int, Event>
+     */
+    private function otherSiteEvents(): Collection
+    {
+        $siteId = $this->normalizedLinkedEventId() ?? $this->eventId;
+
+        if ($siteId === null) {
+            return new Collection;
+        }
+
+        return Event::query()
+            ->with('eventConfiguration:id,event_id,callsign,gota_callsign')
+            ->where(fn ($query) => $query->where('id', $siteId)->orWhere('linked_event_id', $siteId))
+            ->when($this->eventId !== null, fn ($query) => $query->whereKeyNot($this->eventId))
+            ->get();
     }
 
     /**
