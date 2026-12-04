@@ -13,6 +13,7 @@
 ### Fixed
 
 - When you entered the callsign of someone taking part in your event, the warning said the contact would earn no QSO credit, but the score still counted it. The warning now says that, under the rules, those contacts don't count for QSO credit.
+- On a Winter Field Day station, choosing a power source showed ARRL Field Day help about the 100% emergency power bonus and the 5× natural power multiplier. It now says whether the source counts as alternative power.
 - Starting a logging session was refused with "This band/mode combination is already in use at <station>" when the band and mode were in use at a station of a different event running at the same time, such as another club's event. Only stations of the same event now count.
 - On a phone, the Cancel button in the Take Over Station dialog was pushed off the left edge of the screen, so a walk-up operator couldn't back out without taking over.
 - Saving an event that had already started could show a "Field Locked" message even when you hadn't changed a locked field.
