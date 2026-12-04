@@ -128,6 +128,16 @@ class InterestForm extends Component
     }
 
     /**
+     * Whether people can already sign up for shifts, so the form points them
+     * at the schedule instead of saying sign-ups aren't open.
+     */
+    #[Computed]
+    public function shiftsOpen(): bool
+    {
+        return $this->event?->hasOpenShifts() ?? false;
+    }
+
+    /**
      * @return list<array{value: string, label: string}>
      */
     #[Computed]

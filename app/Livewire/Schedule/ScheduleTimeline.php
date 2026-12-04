@@ -51,7 +51,8 @@ class ScheduleTimeline extends Component
     public function interestFormOpen(): bool
     {
         return $this->scheduleConfig !== null
-            && ($this->event?->isSiblingOf(app(EventContextService::class)->getOpenInterestEvent()) ?? false);
+            && ($this->event?->isSiblingOf(app(EventContextService::class)->getOpenInterestEvent()) ?? false)
+            && ! $this->scheduleConfig->shifts()->where('is_open', true)->exists();
     }
 
     /**
