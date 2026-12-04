@@ -1246,20 +1246,27 @@ class EventForm extends Component
 
     /**
      * What the form offers to do with the location on save: 'new' when a
-     * location was typed that matches no saved location, 'changed' when it
+     * location was typed, or an existing event's location matches no saved
+     * location, 'changed' when it
      * started from a saved location and was edited, or null.
      */
     #[Computed]
     public function locationOffer(): ?string
     {
-        if (! $this->locationEdited || ! auth()->user()?->can('create', SavedLocation::class)) {
+        if (! auth()->user()?->can('create', SavedLocation::class)) {
             return null;
         }
 
         $selected = $this->saved_location_id ? SavedLocation::find($this->saved_location_id) : null;
 
         if ($selected !== null) {
-            return $this->matchesSavedLocation($selected) ? null : 'changed';
+            return $this->locationEdited && ! $this->matchesSavedLocation($selected) ? 'changed' : null;
+        }
+
+        // A new event offers once a location is typed; an existing or cloned
+        // event already has one worth saving.
+        if (! $this->locationEdited && $this->mode === 'create') {
+            return null;
         }
 
         $typed = collect(self::LOCATION_PROPERTIES)->contains(fn (string $property): bool => filled($this->{$property}));
