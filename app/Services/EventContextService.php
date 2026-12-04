@@ -111,6 +111,20 @@ class EventContextService extends ActiveEventService
     }
 
     /**
+     * Keep this browser on a station's event after it leaves station mode,
+     * when that event runs alongside the active event at the same site.
+     * Otherwise the browser would fall back to the site's primary event.
+     */
+    public function followStationEvent(?int $eventConfigurationId): void
+    {
+        $eventId = $this->siblingEventIdForStation($eventConfigurationId);
+
+        if ($eventId !== null && $eventId !== $this->getActiveEvent()?->id) {
+            $this->setViewingEvent($eventId);
+        }
+    }
+
+    /**
      * Switch this browser to the given event when it is running alongside the
      * context event at the same site, so the header matches where contacts go.
      */

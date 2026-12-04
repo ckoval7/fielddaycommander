@@ -8,6 +8,7 @@ use App\Livewire\Components\EventCountdown;
 use App\Livewire\Events\EventDashboard;
 use App\Livewire\Events\EventsList;
 use App\Livewire\Logging\StationSelect;
+use App\Livewire\StationMode\Landing;
 use App\Models\Band;
 use App\Models\Event;
 use App\Models\EventConfiguration;
@@ -296,4 +297,60 @@ test('a call that ended early drops out of the switcher and reads as past', func
     $service->setViewingEvent($this->primary->id);
 
     expect($service->isViewingPastEvent())->toBeTrue();
+});
+
+test('ending a station-mode session keeps the browser on the station\'s call', function () {
+    $station = Station::factory()->create(['event_configuration_id' => $this->linkedConfig->id]);
+    $device = StationDevice::factory()->create(['station_id' => $station->id]);
+    $this->startSession();
+    StationMode::startSession($device, $this->user->id);
+
+    StationMode::endSession(request());
+
+    $service = app(EventContextService::class);
+    $service->clearContextCache();
+
+    expect(Auth::check())->toBeFalse()
+        ->and(session('viewing_event_id'))->toBe($this->linked->id)
+        ->and($service->getContextEvent()->id)->toBe($this->linked->id);
+});
+
+test('ending a station-mode session on the primary leaves no override', function () {
+    $station = Station::factory()->create(['event_configuration_id' => $this->primaryConfig->id]);
+    $device = StationDevice::factory()->create(['station_id' => $station->id]);
+    $this->startSession();
+    StationMode::startSession($device, $this->user->id);
+
+    StationMode::endSession(request());
+
+    expect(session('viewing_event_id'))->toBeNull();
+});
+
+test('exiting station mode keeps the browser on the station\'s call', function () {
+    Permission::firstOrCreate(['name' => 'manage-stations']);
+    $this->user->givePermissionTo('manage-stations');
+    $station = Station::factory()->create(['event_configuration_id' => $this->linkedConfig->id]);
+    $device = StationDevice::factory()->withToken('device-token')->create(['station_id' => $station->id]);
+
+    Livewire::actingAs($this->user)
+        ->withCookie(StationMode::COOKIE, 'device-token')
+        ->test(Landing::class)
+        ->call('exitStationMode')
+        ->assertRedirect(route('stations.index'));
+
+    expect($device->fresh()->isRevoked())->toBeTrue()
+        ->and(session('viewing_event_id'))->toBe($this->linked->id);
+});
+
+test('leaving station mode at an unrelated event leaves no override', function () {
+    $other = Event::factory()->create(['start_time' => now()->addDays(60), 'end_time' => now()->addDays(61)]);
+    $otherConfig = EventConfiguration::factory()->create(['event_id' => $other->id, 'callsign' => 'N1XYZ']);
+    $station = Station::factory()->create(['event_configuration_id' => $otherConfig->id]);
+    $device = StationDevice::factory()->create(['station_id' => $station->id]);
+    $this->startSession();
+    StationMode::startSession($device, $this->user->id);
+
+    StationMode::endSession(request());
+
+    expect(session('viewing_event_id'))->toBeNull();
 });
