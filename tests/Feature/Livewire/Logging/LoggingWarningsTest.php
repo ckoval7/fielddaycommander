@@ -100,7 +100,7 @@ test('live logging warns for event, gota, operator, shift and guest operator cal
 
     Livewire::test(LoggingInterface::class, ['operatingSession' => $this->session])
         ->set('exchangeInput', "{$callsign} 1B CT")
-        ->assertSet('participantWarning', strtoupper($callsign).' is a participant in this event. Contacts with your own participants earn no QSO credit.')
+        ->assertSet('participantWarning', strtoupper($callsign).' is a participant in this event. Under the rules, contacts with your own participants don\'t count for QSO credit.')
         ->assertSee('is a participant in this event');
 })->with(['W1CLUB', 'W1GOTA', 'k1opr/p', 'N2SHF', 'KD9GST']);
 

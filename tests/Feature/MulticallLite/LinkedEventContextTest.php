@@ -251,7 +251,9 @@ test('resuming a session at the other call switches this browser to that call', 
 test('the participant warning names the shared site when events are linked', function () {
     $warning = app(LoggingWarningService::class)->participantWarning('w1aw', $this->linkedConfig->id);
 
-    expect($warning)->toContain('W1AW is taking part at your site');
+    expect($warning)->toContain('W1AW is taking part at your site')
+        ->toContain("Under the rules, contacts with anyone at your site, including the other callsign, don't count for QSO credit.")
+        ->not->toContain('earn no QSO credit');
 });
 
 test('deleting a primary from its own page is refused while events are linked', function () {
