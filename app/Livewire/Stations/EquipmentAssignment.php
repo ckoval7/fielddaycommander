@@ -13,6 +13,7 @@ use App\Models\OperatingSession;
 use App\Models\Station;
 use App\Models\User;
 use App\Notifications\Equipment\EquipmentReassigned;
+use App\Services\EquipmentCommitmentGuard;
 use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Carbon;
@@ -283,7 +284,7 @@ class EquipmentAssignment extends Component
                 $q->where('event_id', $this->eventModel->id)
                     ->whereIn('status', ['committed', 'delivered']);
             })
-            ->availableForEvent($this->eventModel->id);
+            ->availableForEvent($this->eventModel->id, $this->eventModel->siblingEventIds());
 
         return $this->applyEquipmentFilters($query)->take(50)->get();
     }
@@ -737,6 +738,19 @@ class EquipmentAssignment extends Component
             return;
         }
 
+        $guard = app(EquipmentCommitmentGuard::class);
+
+        if ($fromCatalog && ($overlap = $guard->overlapMessage($equipmentId, $this->eventModel))) {
+            $this->dispatch('toast', [
+                'title' => 'Cannot Assign Equipment',
+                'description' => $overlap,
+                'icon' => 'phosphor-warning-circle',
+                'css' => 'alert-error',
+            ]);
+
+            return;
+        }
+
         // Check for equipment conflicts
         $conflictCheck = $this->checkEquipmentConflict($equipmentId, $this->stationId);
         if ($conflictCheck['is_conflicted']) {
@@ -770,8 +784,16 @@ class EquipmentAssignment extends Component
             return;
         }
 
-        // Collect warnings for band compatibility and power limits
+        // Collect warnings for linked events, band compatibility and power limits
         $warnings = [];
+
+        $siblingWarning = $guard->siblingCommitmentWarning([$equipmentId], $this->eventModel);
+        if ($siblingWarning !== null) {
+            $warnings[] = [
+                'title' => 'Linked Event',
+                'message' => $siblingWarning,
+            ];
+        }
 
         $bandCheck = $this->validateBandCompatibility($equipmentId, $this->stationId);
         if ($bandCheck['warning_message']) {

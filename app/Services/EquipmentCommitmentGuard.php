@@ -7,7 +7,9 @@ namespace App\Services;
 
 use App\Models\EquipmentEvent;
 use App\Models\Event;
+use App\Models\Station;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 
 /**
  * Overlap checks and sibling warnings for committing equipment to events.
@@ -17,6 +19,8 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class EquipmentCommitmentGuard
 {
+    private const RULE_6_2 = "ARRL rule 6.2 doesn't allow a radio to be used under two callsigns.";
+
     /**
      * Whether the equipment has an active commitment to another event that
      * overlaps the given one. Commitments to sibling events don't count.
@@ -104,7 +108,56 @@ class EquipmentCommitmentGuard
         $message = "Also committed to {$callsigns}'s event.";
 
         if ($event->eventType?->code === 'FD') {
-            $message .= " ARRL rule 6.2 doesn't allow a radio to be used under two callsigns. Site gear like generators and tents is fine.";
+            $message .= ' '.self::RULE_6_2." Site gear like generators and tents is fine.";
+        }
+
+        return $message;
+    }
+
+    /**
+     * Stations of the other events at the same site that use the radio as
+     * their primary radio.
+     *
+     * @return Collection<int, Station>
+     */
+    public function siblingPrimaryRadioStations(int $radioId, Event $event): Collection
+    {
+        $siblingIds = $this->otherSiblingIds($event);
+
+        if ($siblingIds === []) {
+            return collect();
+        }
+
+        return Station::query()
+            ->with('eventConfiguration')
+            ->where('radio_equipment_id', $radioId)
+            ->whereHas('eventConfiguration', fn (Builder $query) => $query->whereIn('event_id', $siblingIds))
+            ->orderBy('name')
+            ->get();
+    }
+
+    /**
+     * The warning to show when the radio is already the primary radio at a
+     * station of another event at the same site, or null when it isn't.
+     */
+    public function siblingPrimaryRadioWarning(int $radioId, Event $event): ?string
+    {
+        $stations = $this->siblingPrimaryRadioStations($radioId, $event);
+
+        if ($stations->isEmpty()) {
+            return null;
+        }
+
+        $where = $stations
+            ->map(fn (Station $station) => $station->eventConfiguration?->callsign
+                ? "{$station->name} ({$station->eventConfiguration->callsign})"
+                : $station->name)
+            ->implode(', ');
+
+        $message = "This radio is also the primary radio at {$where}.";
+
+        if ($event->eventType?->code === 'FD') {
+            $message .= ' '.self::RULE_6_2;
         }
 
         return $message;

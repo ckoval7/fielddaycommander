@@ -11,6 +11,7 @@ use App\Models\Event;
 use App\Models\EventConfiguration;
 use App\Models\OperatingSession;
 use App\Models\Station;
+use App\Services\EquipmentCommitmentGuard;
 use App\Services\EventContextService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -191,6 +192,53 @@ class StationForm extends Component
     }
 
     /**
+     * The warning to show when the chosen radio is already the primary radio
+     * at a station of another event at the same site, or null.
+     */
+    #[Computed]
+    public function radioSiblingWarning(): ?string
+    {
+        $event = $this->selectedEvent?->event;
+
+        if (! $this->radio_equipment_id || ! $event) {
+            return null;
+        }
+
+        return app(EquipmentCommitmentGuard::class)->siblingPrimaryRadioWarning($this->radio_equipment_id, $event);
+    }
+
+    /**
+     * Callsigns of the other events at the same site, keyed by the ID of each
+     * radio that is a primary radio at one of their stations.
+     *
+     * @return array<int, string>
+     */
+    private function siblingPrimaryRadioCallsigns(): array
+    {
+        $event = $this->selectedEvent?->event;
+
+        if (! $event) {
+            return [];
+        }
+
+        $siblingIds = array_values(array_diff($event->siblingEventIds(), [$event->id]));
+
+        if ($siblingIds === []) {
+            return [];
+        }
+
+        return Station::query()
+            ->with('eventConfiguration')
+            ->whereNotNull('radio_equipment_id')
+            ->whereHas('eventConfiguration', fn ($q) => $q->whereIn('event_id', $siblingIds))
+            ->get()
+            ->mapWithKeys(fn (Station $station) => [
+                $station->radio_equipment_id => $station->eventConfiguration?->callsign ?: $station->name,
+            ])
+            ->all();
+    }
+
+    /**
      * Search for available radio equipment.
      * Called on mount and when user types in the searchable select.
      */
@@ -221,10 +269,12 @@ class StationForm extends Component
             ? Equipment::where('id', $this->radio_equipment_id)->get()
             : collect();
 
+        $siblingRadioCallsigns = $this->siblingPrimaryRadioCallsigns();
+
         $this->availableRadios = $query->get()
             ->merge($selectedRadio)
             ->unique('id')
-            ->map(function ($equipment) {
+            ->map(function ($equipment) use ($siblingRadioCallsigns) {
                 $label = "{$equipment->make} {$equipment->model}";
 
                 // Show power output if available
@@ -235,8 +285,11 @@ class StationForm extends Component
                 // Show owner info
                 $label .= ' - '.$equipment->owner_name;
 
-                // Show current commitment status if assigned to event
-                if ($this->event_configuration_id && $equipment->current_commitment) {
+                // Flag radios already in use at a station of a linked event
+                if (isset($siblingRadioCallsigns[$equipment->id])) {
+                    $label .= ' [Primary radio at '.$siblingRadioCallsigns[$equipment->id].']';
+                } elseif ($this->event_configuration_id && $equipment->current_commitment) {
+                    // Show current commitment status if assigned to event
                     $commitment = $equipment->current_commitment;
                     if ($commitment->event_id !== $this->selectedEvent?->event_id) {
                         $label .= ' [Committed to '.$commitment->event->name.']';
@@ -320,12 +373,22 @@ class StationForm extends Component
         // Emit event to refresh parent list
         $this->dispatch('station-saved');
 
-        $toastData = [
-            'title' => 'Success',
-            'description' => $successMessage,
-            'icon' => 'phosphor-check-circle',
-            'css' => 'alert-success',
-        ];
+        unset($this->selectedEvent, $this->radioSiblingWarning);
+        $siblingWarning = $this->radioSiblingWarning;
+
+        $toastData = $siblingWarning === null
+            ? [
+                'title' => 'Success',
+                'description' => $successMessage,
+                'icon' => 'phosphor-check-circle',
+                'css' => 'alert-success',
+            ]
+            : [
+                'title' => $successMessage,
+                'description' => $siblingWarning,
+                'icon' => 'phosphor-warning',
+                'css' => 'alert-warning',
+            ];
 
         // Close modal, redirect, or stay on page
         if ($this->showModal) {
