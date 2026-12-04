@@ -146,11 +146,6 @@
                     </div>
                 @endif
 
-                <div class="card-actions justify-end mt-4">
-                    <x-button type="submit" spinner="saveProfile" class="btn-primary">
-                        Save Changes
-                    </x-button>
-                </div>
             </div>
         </div>
 
@@ -428,12 +423,20 @@
                     </div>
                 @endif
 
-                <div class="card-actions justify-end mt-4">
-                    <x-button type="submit" spinner="saveProfile" class="btn-primary">
-                        Save Changes
-                    </x-button>
-                </div>
             </div>
+        </div>
+
+        {{-- One save for the whole tab, kept in reach while scrolling --}}
+        <div class="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-3 border-t border-base-300 bg-base-100/95 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:rounded-box sm:border sm:px-4 sm:shadow">
+            @if($this->hasUnsavedReminderChanges)
+                <span class="flex items-center gap-1.5 text-sm text-base-content/70">
+                    <x-icon name="phosphor-warning-circle" class="w-4 h-4 shrink-0" />
+                    Reminder changes aren't saved yet.
+                </span>
+            @endif
+            <x-button type="submit" spinner="saveProfile" class="btn-primary max-sm:w-full">
+                Save Changes
+            </x-button>
         </div>
     </div>
 </x-form>

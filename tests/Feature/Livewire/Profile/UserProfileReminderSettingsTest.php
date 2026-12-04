@@ -12,22 +12,56 @@ beforeEach(function () {
 });
 
 describe('bulletin reminder settings', function () {
-    test('can add a bulletin reminder minute', function () {
-        Livewire::actingAs($this->user)
+    test('adding a bulletin reminder minute waits for the profile save', function () {
+        $component = Livewire::actingAs($this->user)
             ->test(UserProfile::class)
             ->set('bulletinReminderMinute', 5)
             ->call('addBulletinReminderMinute')
-            ->assertHasNoErrors();
+            ->assertHasNoErrors()
+            ->assertSet('bulletinReminderMinutes', [5, 15])
+            ->assertSee("Reminder changes aren't saved yet.", false);
+
+        expect($this->user->fresh()->getBulletinReminderMinutes())->toBe([15]);
+
+        $component->call('saveProfile')
+            ->assertHasNoErrors()
+            ->assertDontSee("Reminder changes aren't saved yet.", false);
 
         expect($this->user->fresh()->getBulletinReminderMinutes())->toBe([5, 15]);
+    });
+
+    test('a typed bulletin reminder minute that was not added is saved with the profile', function () {
+        Livewire::actingAs($this->user)
+            ->test(UserProfile::class)
+            ->set('bulletinReminderMinute', 30)
+            ->call('saveProfile')
+            ->assertHasNoErrors()
+            ->assertSet('bulletinReminderMinute', null);
+
+        expect($this->user->fresh()->getBulletinReminderMinutes())->toBe([15, 30]);
+    });
+
+    test('saving rejects an out-of-range bulletin reminder list', function () {
+        Livewire::actingAs($this->user)
+            ->test(UserProfile::class)
+            ->set('bulletinReminderMinutes', [5, 90])
+            ->call('saveProfile')
+            ->assertHasErrors(['bulletinReminderMinutes.1']);
+
+        expect($this->user->fresh()->getBulletinReminderMinutes())->toBe([15]);
     });
 
     test('can remove a bulletin reminder minute', function () {
         $this->user->setBulletinReminderMinutes([5, 15]);
 
-        Livewire::actingAs($this->user)
+        $component = Livewire::actingAs($this->user)
             ->test(UserProfile::class)
-            ->call('removeBulletinReminderMinute', 15);
+            ->call('removeBulletinReminderMinute', 15)
+            ->assertSet('bulletinReminderMinutes', [5]);
+
+        expect($this->user->fresh()->getBulletinReminderMinutes())->toBe([5, 15]);
+
+        $component->call('saveProfile')->assertHasNoErrors();
 
         expect($this->user->fresh()->getBulletinReminderMinutes())->toBe([5]);
     });
@@ -70,22 +104,56 @@ describe('bulletin reminder settings', function () {
 });
 
 describe('shift reminder settings', function () {
-    test('can add a shift reminder minute', function () {
-        Livewire::actingAs($this->user)
+    test('adding a shift reminder minute waits for the profile save', function () {
+        $component = Livewire::actingAs($this->user)
             ->test(UserProfile::class)
             ->set('shiftReminderMinute', 5)
             ->call('addShiftReminderMinute')
-            ->assertHasNoErrors();
+            ->assertHasNoErrors()
+            ->assertSet('shiftReminderMinutes', [5, 15])
+            ->assertSee("Reminder changes aren't saved yet.", false);
+
+        expect($this->user->fresh()->getShiftReminderMinutes())->toBe([15]);
+
+        $component->call('saveProfile')
+            ->assertHasNoErrors()
+            ->assertDontSee("Reminder changes aren't saved yet.", false);
 
         expect($this->user->fresh()->getShiftReminderMinutes())->toBe([5, 15]);
+    });
+
+    test('a typed shift reminder minute that was not added is saved with the profile', function () {
+        Livewire::actingAs($this->user)
+            ->test(UserProfile::class)
+            ->set('shiftReminderMinute', 30)
+            ->call('saveProfile')
+            ->assertHasNoErrors()
+            ->assertSet('shiftReminderMinute', null);
+
+        expect($this->user->fresh()->getShiftReminderMinutes())->toBe([15, 30]);
+    });
+
+    test('saving rejects an out-of-range shift reminder list', function () {
+        Livewire::actingAs($this->user)
+            ->test(UserProfile::class)
+            ->set('shiftReminderMinutes', [5, 90])
+            ->call('saveProfile')
+            ->assertHasErrors(['shiftReminderMinutes.1']);
+
+        expect($this->user->fresh()->getShiftReminderMinutes())->toBe([15]);
     });
 
     test('can remove a shift reminder minute', function () {
         $this->user->setShiftReminderMinutes([5, 15]);
 
-        Livewire::actingAs($this->user)
+        $component = Livewire::actingAs($this->user)
             ->test(UserProfile::class)
-            ->call('removeShiftReminderMinute', 15);
+            ->call('removeShiftReminderMinute', 15)
+            ->assertSet('shiftReminderMinutes', [5]);
+
+        expect($this->user->fresh()->getShiftReminderMinutes())->toBe([5, 15]);
+
+        $component->call('saveProfile')->assertHasNoErrors();
 
         expect($this->user->fresh()->getShiftReminderMinutes())->toBe([5]);
     });
@@ -174,6 +242,12 @@ describe('shift category toggle and email', function () {
             ->call('toggleAllCategories', true)
             ->assertSet('notify_shift_checkin_reminder', true);
     });
+});
+
+test('the profile tab has a single save button', function () {
+    $html = Livewire::actingAs($this->user)->test(UserProfile::class)->html();
+
+    expect(substr_count($html, 'Save Changes'))->toBe(1);
 });
 
 test('reminder remove buttons are labelled tap targets', function () {
