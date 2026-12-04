@@ -49,20 +49,29 @@
         @elseif($this->items->isEmpty())
             <x-alert icon="phosphor-info" class="alert-info">
                 No safety checklist items are available for this event.
+                @can('manage-shifts')
+                    <a href="{{ route('site-safety.manage') }}" class="link" wire:navigate>Add items</a> to build a General Safety checklist.
+                @endcan
             </x-alert>
         @else
             @php
                 $checklistTypes = $this->checklistTypes;
                 $allItems = $this->items;
-                $canEdit = $this->canEdit;
+                $bonusTypes = collect($checklistTypes)->filter(fn ($t) => $t->earnsBonus() && $allItems->contains('checklist_type', $t));
+                $hasGeneralItems = $allItems->contains('checklist_type', \App\Enums\ChecklistType::General);
+                $requiredRoles = $bonusTypes->map(fn ($t) => $t->label())->join(' or ');
             @endphp
 
-            @if(!$canEdit)
-                @php
-                    $requiredRoles = collect($checklistTypes)->map(fn($t) => $t->label())->join(' or ');
-                @endphp
+            @if($bonusTypes->isNotEmpty() && !$this->canEdit)
                 <x-alert icon="phosphor-lock" class="alert-warning">
-                    Only volunteers assigned to a <strong>{{ $requiredRoles }}</strong> shift for this event can check off items.
+                    Only volunteers assigned to a <strong>{{ $requiredRoles }}</strong> shift for this event can check off {{ $requiredRoles }} items.
+                    @if($hasGeneralItems && !$this->canEditGeneral)
+                        General Safety items can be checked off by anyone with a shift at this event.
+                    @endif
+                </x-alert>
+            @elseif($hasGeneralItems && !$this->canEditGeneral)
+                <x-alert icon="phosphor-lock" class="alert-warning">
+                    Only volunteers with a shift at this event can check off items.
                 </x-alert>
             @endif
 
@@ -70,6 +79,7 @@
                 @foreach($checklistTypes as $type)
                     @php
                         $typeItems = $allItems->filter(fn ($item) => $item->checklist_type === $type);
+                        $canEdit = $this->canEditType($type);
                     @endphp
 
                     @if($typeItems->isNotEmpty())
@@ -78,7 +88,9 @@
                                 <div class="flex items-center gap-2">
                                     <x-icon name="phosphor-shield-check" class="w-5 h-5" />
                                     <span>{{ $type->label() }}</span>
-                                    <x-badge :value="$type->bonusPoints() . ' bonus points'" class="badge-warning badge-sm" />
+                                    @if($type->earnsBonus())
+                                        <x-badge :value="$type->bonusPoints() . ' bonus points'" class="badge-warning badge-sm" />
+                                    @endif
                                 </div>
                             </x-slot:title>
 

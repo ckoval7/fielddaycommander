@@ -10,6 +10,7 @@
         <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between mb-6">
             <div>
                 <h1 class="text-2xl md:text-3xl font-bold">{{ $headerText }}</h1>
+                <x-site-events :event="$this->siteEvent" linked-only />
                 @if($isManual)
                     <span class="badge badge-warning mt-1">Manual Override Active</span>
                 @endif

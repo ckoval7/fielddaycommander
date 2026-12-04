@@ -8,6 +8,7 @@ namespace App\Livewire\StationMode;
 use App\Models\AuditLog;
 use App\Models\StationDevice;
 use App\Models\User;
+use App\Services\EventContextService;
 use App\Services\UserResolverService;
 use App\Support\DemoCookie;
 use App\Support\StationMode;
@@ -255,6 +256,7 @@ class Landing extends Component
     {
         $device->update(['revoked_at' => now()]);
         StationMode::forgetCookie();
+        app(EventContextService::class)->followStationEvent($device->station?->event_configuration_id);
 
         AuditLog::log(
             action: 'station.device_exited',

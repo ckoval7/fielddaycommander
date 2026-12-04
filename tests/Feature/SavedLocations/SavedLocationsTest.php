@@ -246,9 +246,49 @@ test('adds a saved location from the list page', function () {
         ->and($location->guestbook_detection_radius)->toBe(500);
 });
 
-test('an untouched event never shows the save offer on load', function () {
+test('an existing event\'s unsaved location is offered for saving on load', function () {
     $this->config->update(['city' => 'Plano', 'grid_square' => 'EM12', 'saved_location_id' => null]);
 
+    $form = editEvent($this->event)
+        ->assertSee('Save this location for next time');
+
+    expect($form->instance()->locationOffer)->toBe('new');
+
+    $form->set('saveNewLocation', true)
+        ->assertSet('newLocationName', 'Plano')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $saved = SavedLocation::where('name', 'Plano')->firstOrFail();
+    expect($saved->grid_square)->toBe('EM12')
+        ->and($this->config->fresh()->saved_location_id)->toBe($saved->id);
+});
+
+test('an existing event whose location is already saved shows no offer on load', function () {
+    $this->config->update([
+        'city' => 'Newington',
+        'grid_square' => 'FN31PR',
+        'latitude' => 41.7146,
+        'longitude' => -72.7275,
+        'state' => 'CT',
+        'section_id' => $this->section->id,
+        'talk_in_frequency' => '146.52 MHz FM',
+        'public_directions' => 'Follow the signs to the pavilion.',
+        'guestbook_detection_radius' => 750,
+        'guestbook_local_subnets' => ['192.168.1.0/24'],
+        'saved_location_id' => null,
+    ]);
+
+    expect(editEvent($this->event)->instance()->locationOffer)->toBeNull();
+});
+
+test('an existing event that started from a saved location shows no offer on load', function () {
+    $this->config->update(['city' => 'Somewhere Else', 'saved_location_id' => $this->location->id]);
+
+    expect(editEvent($this->event)->instance()->locationOffer)->toBeNull();
+});
+
+test('an existing event with no location shows no offer', function () {
     expect(editEvent($this->event)->instance()->locationOffer)->toBeNull();
 });
 

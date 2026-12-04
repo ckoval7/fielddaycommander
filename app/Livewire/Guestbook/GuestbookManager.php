@@ -74,8 +74,9 @@ class GuestbookManager extends Component
     {
         Gate::authorize('manage-guestbook');
 
-        $this->event = $event;
-        $this->eventConfig = $event->eventConfiguration;
+        // Linked events at one site share the primary event's guestbook.
+        $this->event = $event->siteEvent();
+        $this->eventConfig = $event->scheduleConfiguration();
     }
 
     public function updated(string $property): void
@@ -96,13 +97,13 @@ class GuestbookManager extends Component
     }
 
     /**
-     * Entries belonging to this event's configuration.
+     * Entries signed at this event's site.
      *
      * @return Builder<GuestbookEntry>
      */
     protected function eventEntries(): Builder
     {
-        return GuestbookEntry::where('event_configuration_id', $this->eventConfig?->id);
+        return $this->eventConfig?->siteGuestbookEntries() ?? GuestbookEntry::query()->whereRaw('1 = 0');
     }
 
     /**

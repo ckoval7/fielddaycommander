@@ -10,6 +10,7 @@ use App\Models\Event;
 use App\Models\EventConfiguration;
 use App\Models\GuestbookEntry;
 use App\Models\User;
+use App\Services\EventContextService;
 use Livewire\Livewire;
 
 test('guestbook list is accessible to guests', function () {
@@ -227,4 +228,29 @@ test('guestbook list shows only entries for active event', function () {
     Livewire::test(GuestbookList::class)
         ->assertSee('Active Event')
         ->assertDontSee('Other Event');
+});
+
+test('guestbook list on a linked event shows the guestbook shared with its primary event', function () {
+    $primary = Event::factory()->create([
+        'start_time' => now()->addDays(3),
+        'end_time' => now()->addDays(4),
+    ]);
+    $primaryConfig = EventConfiguration::factory()->create(['event_id' => $primary->id]);
+    $linked = Event::factory()->create([
+        'start_time' => now()->subHours(12),
+        'end_time' => now()->addHours(12),
+        'linked_event_id' => $primary->id,
+    ]);
+    EventConfiguration::factory()->create(['event_id' => $linked->id]);
+
+    GuestbookEntry::factory()->create([
+        'event_configuration_id' => $primaryConfig->id,
+        'first_name' => 'Shared',
+        'last_name' => 'Visitor',
+    ]);
+
+    expect(app(EventContextService::class)->getGuestbookEvent()?->id)->toBe($primary->id);
+
+    Livewire::test(GuestbookList::class)
+        ->assertSee('Shared');
 });

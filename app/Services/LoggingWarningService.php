@@ -91,8 +91,8 @@ class LoggingWarningService
         );
 
         return $isSharedSite
-            ? strtoupper(trim($callsign)).' is taking part at your site. Contacts with anyone at your site, including the other callsign, earn no QSO credit.'
-            : strtoupper(trim($callsign)).' is a participant in this event. Contacts with your own participants earn no QSO credit.';
+            ? strtoupper(trim($callsign)).' is taking part at your site. Under the rules, contacts with anyone at your site, including the other callsigns there, don\'t count for QSO credit.'
+            : strtoupper(trim($callsign)).' is a participant in this event. Under the rules, contacts with your own participants don\'t count for QSO credit.';
     }
 
     /**

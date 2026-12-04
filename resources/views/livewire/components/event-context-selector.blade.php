@@ -13,8 +13,9 @@
         title="{{ $contextEvent ? 'Change event' : 'Select event' }}"
     >
         @if($contextEvent)
-            <span class="font-semibold text-sm text-base-content truncate min-w-0" title="{{ $contextEvent->name }}">
-                {{ $contextEvent->name }}
+            @php $contextEventName = $siteEvents->isNotEmpty() ? $contextEvent->siteDisplayName() : $contextEvent->name; @endphp
+            <span class="font-semibold text-sm text-base-content truncate min-w-0" title="{{ $contextEventName }}">
+                {{ $contextEventName }}
             </span>
             @switch($gracePeriodStatus)
                 @case('active')

@@ -13,6 +13,8 @@
         progress-indicator
     />
 
+    <x-site-events :event="$this->event" linked-only />
+
     @if(! $this->event)
         <x-alert icon="phosphor-info" class="alert-info">
             <strong class="block">Not taking responses right now</strong>
@@ -58,9 +60,18 @@
             </div>
         </x-card>
     @else
-        <x-alert icon="phosphor-info" class="alert-info">
-            Shift sign-ups aren't open yet. Let the organizers know you plan to participate, on the air or helping set up, and roughly when you're free. To change your answers later, send the form again with the same email.
-        </x-alert>
+        @if($this->shiftsOpen)
+            <x-alert icon="phosphor-info" class="alert-info">
+                Shift sign-ups are open, so you can pick your shifts on the schedule. You can still use this form to let the organizers know you plan to participate and roughly when you're free. To change your answers later, send the form again with the same email.
+                <x-slot:actions class="flex-wrap max-sm:w-full">
+                    <x-button label="View the Schedule" icon="phosphor-calendar" class="btn-sm" link="{{ route('schedule.index') }}" />
+                </x-slot:actions>
+            </x-alert>
+        @else
+            <x-alert icon="phosphor-info" class="alert-info">
+                Shift sign-ups aren't open yet. Let the organizers know you plan to participate, on the air or helping set up, and roughly when you're free. To change your answers later, send the form again with the same email.
+            </x-alert>
+        @endif
 
         <form wire:submit="save">
             {{-- Honeypot field: hidden from people, bots fill it in --}}

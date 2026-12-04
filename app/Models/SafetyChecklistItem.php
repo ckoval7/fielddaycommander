@@ -245,7 +245,9 @@ class SafetyChecklistItem extends Model
     // Methods
 
     /**
-     * Checklist types that apply to an event's operating class.
+     * Checklist types that apply to an event's operating class: the bonus
+     * checklist its class allows, if any, then the general checklist every
+     * event has.
      *
      * ARRL 7.3.17 limits the Safety Officer bonus to Class A; 7.3.18 Site
      * Responsibilities covers Classes B through F.
@@ -257,11 +259,13 @@ class SafetyChecklistItem extends Model
         $operatingClass = $eventConfiguration->operatingClass;
         $classLetter = $operatingClass ? preg_replace('/\d+/', '', $operatingClass->code) : null;
 
-        return match ($classLetter) {
+        $bonusTypes = match ($classLetter) {
             'A' => [ChecklistType::SafetyOfficer],
             'B', 'C', 'D', 'E', 'F' => [ChecklistType::SiteResponsibilities],
             default => [],
         };
+
+        return [...$bonusTypes, ChecklistType::General];
     }
 
     /**
@@ -270,6 +274,7 @@ class SafetyChecklistItem extends Model
      * Class A → safety_officer items
      * Class B/C/D/E/F → site_responsibilities items
      * Classes H/I/O/M → no checklist seeded
+     * The general checklist has no default items.
      */
     public static function seedDefaults(EventConfiguration $eventConfiguration): void
     {

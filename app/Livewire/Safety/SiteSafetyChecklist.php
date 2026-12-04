@@ -71,7 +71,46 @@ class SiteSafetyChecklist extends Component
     }
 
     /**
-     * Whether the current user can edit checklist items.
+     * Whether the current user can check off items on a checklist of the
+     * given type.
+     */
+    public function canEditType(ChecklistType $type): bool
+    {
+        return $type->earnsBonus() ? $this->canEdit : $this->canEditGeneral;
+    }
+
+    /**
+     * Whether the current user can check off general safety items: anyone
+     * who can check off bonus items, manage shifts, or has a shift at this
+     * event.
+     */
+    #[Computed]
+    public function canEditGeneral(): bool
+    {
+        if (! $this->eventConfig || ! Auth::check() || StationMode::isActive()) {
+            return false;
+        }
+
+        if ($this->canEdit || Auth::user()->can('manage-shifts')) {
+            return true;
+        }
+
+        $scheduleConfigId = $this->eventConfig->event?->scheduleConfiguration()?->id ?? $this->eventConfig->id;
+
+        return ShiftAssignment::query()
+            ->where('user_id', Auth::id())
+            ->whereIn('status', [
+                ShiftAssignment::STATUS_SCHEDULED,
+                ShiftAssignment::STATUS_CHECKED_IN,
+                ShiftAssignment::STATUS_CHECKED_OUT,
+            ])
+            ->whereHas('shift', fn ($q) => $q->where('event_configuration_id', $scheduleConfigId))
+            ->exists();
+    }
+
+    /**
+     * Whether the current user can check off bonus checklist items (Safety
+     * Officer or Site Responsibilities).
      */
     #[Computed]
     public function canEdit(): bool
@@ -104,13 +143,13 @@ class SiteSafetyChecklist extends Component
      */
     public function toggleItem(int $itemId): void
     {
-        if (! $this->canEdit) {
+        if (! $this->eventConfig) {
             return;
         }
 
         $item = SafetyChecklistItem::findOrFail($itemId);
 
-        if ($item->event_configuration_id !== $this->eventConfig->id) {
+        if ($item->event_configuration_id !== $this->eventConfig->id || ! $this->canEditType($item->checklist_type)) {
             return;
         }
 
@@ -153,13 +192,13 @@ class SiteSafetyChecklist extends Component
      */
     public function updateNotes(int $itemId, ?string $notes): void
     {
-        if (! $this->canEdit) {
+        if (! $this->eventConfig) {
             return;
         }
 
         $item = SafetyChecklistItem::findOrFail($itemId);
 
-        if ($item->event_configuration_id !== $this->eventConfig->id) {
+        if ($item->event_configuration_id !== $this->eventConfig->id || ! $this->canEditType($item->checklist_type)) {
             return;
         }
 
@@ -215,14 +254,11 @@ class SiteSafetyChecklist extends Component
      */
     protected function claimIfGateMet(ChecklistType $checklistType): void
     {
-        if (! $this->checklistGateMet($checklistType)) {
+        $bonusTypeCode = $checklistType->bonusTypeCode();
+
+        if ($bonusTypeCode === null || ! $this->checklistGateMet($checklistType)) {
             return;
         }
-
-        $bonusTypeCode = match ($checklistType) {
-            ChecklistType::SafetyOfficer => 'safety_officer',
-            ChecklistType::SiteResponsibilities => 'site_responsibilities',
-        };
 
         $event = $this->eventConfig?->event;
         $bonusType = $event ? BonusType::resolveFor($event, $bonusTypeCode) : null;
@@ -263,13 +299,10 @@ class SiteSafetyChecklist extends Component
      */
     protected function revokeIfGateNotMet(ChecklistType $checklistType): void
     {
-        $bonusTypeCode = match ($checklistType) {
-            ChecklistType::SafetyOfficer => 'safety_officer',
-            ChecklistType::SiteResponsibilities => 'site_responsibilities',
-        };
-
+        $bonusTypeCode = $checklistType->bonusTypeCode();
         $event = $this->eventConfig?->event;
-        if (! $event) {
+
+        if ($bonusTypeCode === null || ! $event) {
             return;
         }
 

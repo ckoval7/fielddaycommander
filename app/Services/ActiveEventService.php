@@ -79,12 +79,16 @@ class ActiveEventService
     /**
      * Get the event the public guestbook belongs to right now: the running
      * event, or one in its setup window. Ignores a past event being browsed,
-     * so the form and the entry list always agree.
+     * so the form and the entry list always agree. Linked events at one site
+     * share the primary event's guestbook, so this is always a site's
+     * primary event.
      */
     public function getGuestbookEvent(): ?Event
     {
-        return $this->getActiveEvent()
+        $event = $this->getActiveEvent()
             ?? Event::inSetupWindow()->orderBy('start_time')->with('eventConfiguration')->first();
+
+        return $event?->siteEvent()->loadMissing('eventConfiguration');
     }
 
     /**
@@ -101,11 +105,13 @@ class ActiveEventService
     /**
      * Get the event taking interest-form responses: the running or next
      * upcoming event whose interest form is turned on. Past events never
-     * take responses.
+     * take responses. Linked events share their primary event's form, so
+     * only a site's primary event takes responses.
      */
     public function getOpenInterestEvent(): ?Event
     {
         return Event::where('end_time', '>=', appNow())
+            ->whereNull('linked_event_id')
             ->whereHas('eventConfiguration', fn ($query) => $query->where('interest_form_enabled', true))
             ->orderBy('start_time')
             ->with('eventConfiguration')

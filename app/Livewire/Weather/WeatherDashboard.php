@@ -5,8 +5,8 @@
 
 namespace App\Livewire\Weather;
 
+use App\Models\Event;
 use App\Models\Setting;
-use App\Services\EventContextService;
 use App\Services\WeatherService;
 use App\Support\WmoCode;
 use Carbon\Carbon;
@@ -60,7 +60,7 @@ class WeatherDashboard extends Component
             }
         }
 
-        $config = app(EventContextService::class)->getEventConfiguration();
+        $config = app(WeatherService::class)->locationConfiguration();
         $city = $config !== null ? trim((string) $config->city) : '';
         $state = $config !== null ? trim((string) $config->state) : '';
 
@@ -69,6 +69,16 @@ class WeatherDashboard extends Component
         }
 
         return $city.', '.$state;
+    }
+
+    /**
+     * The event whose location the forecast is for. Linked events at one
+     * site share it, so the page lists every callsign there.
+     */
+    #[Computed]
+    public function siteEvent(): ?Event
+    {
+        return app(WeatherService::class)->locationConfiguration()?->event;
     }
 
     protected function pageTitle(): string

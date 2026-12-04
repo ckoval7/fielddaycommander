@@ -79,12 +79,19 @@ class AppBrand extends Component
     }
 
     /**
-     * Resolve event name: Active event > Site name > Default.
+     * Resolve event name: Active event's site name > Site name > Default.
      */
     protected function resolveEventName(?string $siteName): string
     {
+        $event = $this->activeEvent?->event;
+
+        if ($event !== null) {
+            // A site name replaces the callsign line, so a linked call adds its callsign here.
+            return $event->siteDisplayName(withCallsign: filled($siteName));
+        }
+
         if ($this->activeEvent) {
-            return $this->activeEvent->event->name ?? ($siteName ?: config('app.name'));
+            return $siteName ?: config('app.name');
         }
 
         return $siteName ?: config('app.name');

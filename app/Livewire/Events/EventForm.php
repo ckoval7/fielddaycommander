@@ -114,6 +114,24 @@ class EventForm extends Component
     public ?string $rules_version = null;
 
     /**
+     * The year was typed by hand, so the event name and start date no longer
+     * set it.
+     */
+    public bool $yearEdited = false;
+
+    /**
+     * A rules version was picked by hand, so a new year keeps it instead of
+     * switching to that year's default.
+     */
+    public bool $rulesVersionPicked = false;
+
+    /**
+     * The year before the field's current update, kept between the updating
+     * and updated hooks of one request.
+     */
+    private ?int $previousYear = null;
+
+    /**
      * Field Day Class A, B or F only: setup began before the contest started, so
      * the station may operate just 24 consecutive hours from its first
      * contact (rule 3.2). Other classes always have that limit.
@@ -327,6 +345,59 @@ class EventForm extends Component
         }
 
         $this->defaultRulesVersionIfUnset();
+    }
+
+    /**
+     * The year the name or start date points to, name first.
+     */
+    private function detectedYear(): ?int
+    {
+        return $this->yearInName() ?? $this->startTimeYear();
+    }
+
+    private function yearInName(): ?int
+    {
+        return $this->name !== null && preg_match('/(?<!\d)(20\d{2})(?!\d)/', $this->name, $matches)
+            ? (int) $matches[1]
+            : null;
+    }
+
+    private function startTimeYear(): ?int
+    {
+        if (blank($this->start_time)) {
+            return null;
+        }
+
+        try {
+            return Carbon::parse($this->start_time)->year;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * Set the event year. Unless a rules version was picked by hand, an event
+     * still on the old year's default rules moves to the new year's default.
+     */
+    private function changeYear(?int $year, bool $autofillDates): void
+    {
+        if ($year === null || $year === $this->year) {
+            return;
+        }
+
+        $previousDefault = $this->defaultRuleSet()?->version();
+        $this->year = $year;
+
+        $onDefaultRules = $this->rules_version === null || $this->rules_version === $previousDefault;
+
+        if (! $this->rulesVersionLocked && ! $this->rulesVersionPicked && $onDefaultRules) {
+            $this->rules_version = null;
+            $this->defaultRulesVersionIfUnset();
+        }
+
+        if ($autofillDates && $this->mode !== 'edit') {
+            $this->autofillEventDates();
+        }
     }
 
     private function defaultRulesVersionIfUnset(): void
@@ -827,6 +898,10 @@ class EventForm extends Component
 
     public function updating($property, $value): void
     {
+        if ($property === 'year') {
+            $this->previousYear = $this->year;
+        }
+
         // Prevent updates to locked fields BEFORE the value changes
         // A submit resends unchanged fields (100 as "100"); only a real change counts.
         $isRealChange = trim((string) data_get($this, $property)) !== trim((string) (is_array($value) ? json_encode($value) : $value));
@@ -889,17 +964,37 @@ class EventForm extends Component
         $this->defaultRulesVersionIfUnset();
     }
 
+    public function updatedRulesVersion(): void
+    {
+        $this->rules_version = filled($this->rules_version) ? $this->rules_version : null;
+        $this->rulesVersionPicked = $this->rules_version !== null;
+        $this->defaultRulesVersionIfUnset();
+    }
+
+    /**
+     * A typed year wins over the name and start date. Clearing the field hands
+     * the year back to them.
+     */
+    public function updatedYear(): void
+    {
+        $typedYear = $this->year;
+        $this->year = $this->previousYear;
+        $this->yearEdited = $typedYear !== null;
+
+        $this->changeYear($typedYear ?? $this->detectedYear(), autofillDates: true);
+    }
+
+    public function updatedStartTime(): void
+    {
+        if (! $this->yearEdited && $this->yearInName() === null) {
+            $this->changeYear($this->startTimeYear(), autofillDates: false);
+        }
+    }
+
     public function updated($property): void
     {
-        // Auto-calculate year from name if it contains a year
-        if ($property === 'name' && preg_match('/\d{4}/', $this->name, $matches)) {
-            $previousYear = $this->year;
-            $this->year = (int) $matches[0];
-
-            // Recalculate Field Day dates when year changes
-            if ($this->year !== $previousYear && $this->mode !== 'edit') {
-                $this->autofillEventDates();
-            }
+        if ($property === 'name' && ! $this->yearEdited) {
+            $this->changeYear($this->detectedYear(), autofillDates: true);
         }
 
         // Clear GOTA fields if class doesn't allow GOTA
@@ -1013,6 +1108,24 @@ class EventForm extends Component
             ->get()
             ->map(fn (Event $event): string => $event->eventConfiguration->callsign ?? $event->name)
             ->all();
+    }
+
+    /**
+     * The event whose guestbook this one shares when it's linked, as
+     * "CALLSIGN · Name", or null when it keeps its own guestbook.
+     */
+    #[Computed]
+    public function sharedGuestbookSource(): ?string
+    {
+        $targetId = $this->normalizedLinkedEventId();
+
+        if ($targetId === null) {
+            return null;
+        }
+
+        $target = Event::withTrashed()->with('eventConfiguration:id,event_id,callsign')->find($targetId);
+
+        return $target ? $this->linkOptionLabel($target) : null;
     }
 
     private function linkOptionLabel(Event $event): string
@@ -1151,20 +1264,27 @@ class EventForm extends Component
 
     /**
      * What the form offers to do with the location on save: 'new' when a
-     * location was typed that matches no saved location, 'changed' when it
+     * location was typed, or an existing event's location matches no saved
+     * location, 'changed' when it
      * started from a saved location and was edited, or null.
      */
     #[Computed]
     public function locationOffer(): ?string
     {
-        if (! $this->locationEdited || ! auth()->user()?->can('create', SavedLocation::class)) {
+        if (! auth()->user()?->can('create', SavedLocation::class)) {
             return null;
         }
 
         $selected = $this->saved_location_id ? SavedLocation::find($this->saved_location_id) : null;
 
         if ($selected !== null) {
-            return $this->matchesSavedLocation($selected) ? null : 'changed';
+            return $this->locationEdited && ! $this->matchesSavedLocation($selected) ? 'changed' : null;
+        }
+
+        // A new event offers once a location is typed; an existing or cloned
+        // event already has one worth saving.
+        if (! $this->locationEdited && $this->mode === 'create') {
+            return null;
         }
 
         $typed = collect(self::LOCATION_PROPERTIES)->contains(fn (string $property): bool => filled($this->{$property}));
@@ -1698,11 +1818,12 @@ class EventForm extends Component
             'start_time' => ['required', 'date'],
             'end_time' => ['required', 'date', 'after:start_time'],
             'setup_started_early' => ['boolean'],
-            'callsign' => ['required', 'string', 'max:20', 'regex:/^[A-Z0-9\/]+$/i'],
+            'callsign' => ['required', 'string', 'max:20', 'regex:/^[A-Z0-9\/]+$/i', $this->siteCallsignRule()],
             'club_name' => ['nullable', 'string', 'max:255'],
             'section_id' => ['required', Rule::exists('sections', 'id')->whereNotIn('code', $this->foldedSectionCodes())],
             'operating_class_id' => ['required', 'exists:operating_classes,id'],
             'transmitter_count' => ['required', 'integer', 'min:1', 'max:99'],
+            'year' => ['required', 'integer', 'between:2000,2099'],
             'rules_version' => ['nullable', 'string', 'max:16', 'regex:/^[A-Za-z0-9._-]+$/'],
             'event_type_id' => ['required', 'exists:event_types,id', function (string $attribute, mixed $value, \Closure $fail): void {
                 $problem = $this->linkedEventsProblem();
@@ -1806,8 +1927,70 @@ class EventForm extends Component
                 'string',
                 'max:20',
                 'regex:/^[A-Z0-9\/]+$/i',
+                $this->siteCallsignRule(),
             ],
         ];
+    }
+
+    /**
+     * A callsign used by another event at the same site, as its callsign or
+     * its GOTA callsign, can't be used again here.
+     */
+    private function siteCallsignRule(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail): void {
+            $taken = $this->siteCallsignOwner(is_string($value) ? $value : '');
+
+            if ($taken !== null) {
+                $fail("This callsign is already used at this site by {$taken}.");
+            }
+        };
+    }
+
+    /**
+     * The other event at this form's site that already uses the callsign, as
+     * its option label, or null when none does.
+     */
+    private function siteCallsignOwner(string $callsign): ?string
+    {
+        $callsign = strtoupper(trim($callsign));
+
+        if ($callsign === '') {
+            return null;
+        }
+
+        $owner = $this->otherSiteEvents()->first(function (Event $event) use ($callsign): bool {
+            $configuration = $event->eventConfiguration;
+
+            return $configuration !== null && in_array($callsign, [
+                strtoupper((string) $configuration->callsign),
+                strtoupper((string) $configuration->gota_callsign),
+            ], true);
+        });
+
+        return $owner === null ? null : $this->linkOptionLabel($owner);
+    }
+
+    /**
+     * The other events at the site this form's event would run at: the
+     * picked primary and its other linked events, or the events linked to
+     * this one.
+     *
+     * @return Collection<int, Event>
+     */
+    private function otherSiteEvents(): Collection
+    {
+        $siteId = $this->normalizedLinkedEventId() ?? $this->eventId;
+
+        if ($siteId === null) {
+            return new Collection;
+        }
+
+        return Event::query()
+            ->with('eventConfiguration:id,event_id,callsign,gota_callsign')
+            ->where(fn ($query) => $query->where('id', $siteId)->orWhere('linked_event_id', $siteId))
+            ->when($this->eventId !== null, fn ($query) => $query->whereKeyNot($this->eventId))
+            ->get();
     }
 
     /**

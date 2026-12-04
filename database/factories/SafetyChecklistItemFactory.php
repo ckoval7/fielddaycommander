@@ -24,7 +24,7 @@ class SafetyChecklistItemFactory extends Factory
     {
         return [
             'event_configuration_id' => EventConfiguration::factory(),
-            'checklist_type' => fake()->randomElement(ChecklistType::cases()),
+            'checklist_type' => fake()->randomElement([ChecklistType::SafetyOfficer, ChecklistType::SiteResponsibilities]),
             'label' => fake()->sentence(),
             'help_text' => null,
             'is_required' => false,
@@ -59,5 +59,10 @@ class SafetyChecklistItemFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'checklist_type' => ChecklistType::SiteResponsibilities,
         ]);
+    }
+
+    public function general(): static
+    {
+        return $this->state(['checklist_type' => ChecklistType::General]);
     }
 }

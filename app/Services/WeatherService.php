@@ -6,6 +6,7 @@
 namespace App\Services;
 
 use App\Events\WeatherAlertChanged;
+use App\Models\EventConfiguration;
 use App\Models\Setting;
 use App\Support\GeoJsonGeometry;
 use Illuminate\Contracts\Cache\Repository;
@@ -56,6 +57,27 @@ class WeatherService
         return Cache::store(config('demo.enabled') ? config('demo.shared_cache_store') : null);
     }
 
+    /**
+     * The configuration whose location the weather is for. Linked events at
+     * one site share one forecast, so this is the site's primary event's
+     * configuration, falling back to the context event's own when the
+     * primary has no location set.
+     */
+    public function locationConfiguration(): ?EventConfiguration
+    {
+        $event = $this->eventContextService->getContextEvent();
+        $siteConfig = $event?->siteEvent()->eventConfiguration;
+
+        if ($siteConfig !== null && $this->hasWeatherLocation($siteConfig)) {
+            return $siteConfig;
+        }
+
+        return $event?->eventConfiguration ?? $siteConfig;
+    }
+
+    /**
+     * @return array{lat: float, lon: float, state: string}|null
+     */
     public function getActiveEventCoordinates(): ?array
     {
         if (config('demo.enabled')) {
@@ -66,9 +88,9 @@ class WeatherService
             ];
         }
 
-        $config = $this->eventContextService->getContextEvent()?->eventConfiguration;
+        $config = $this->locationConfiguration();
 
-        if (! $config || ! $config->has_location || ! $config->state) {
+        if (! $config || ! $this->hasWeatherLocation($config)) {
             return null;
         }
 
@@ -77,6 +99,11 @@ class WeatherService
             'lon' => (float) $config->longitude,
             'state' => $config->state,
         ];
+    }
+
+    private function hasWeatherLocation(EventConfiguration $config): bool
+    {
+        return $config->has_location && (bool) $config->state;
     }
 
     /**

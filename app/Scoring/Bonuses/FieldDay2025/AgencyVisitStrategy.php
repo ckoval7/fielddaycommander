@@ -35,7 +35,7 @@ class AgencyVisitStrategy extends AbstractBonusStrategy
             return;
         }
 
-        $qualifies = $config->guestbookEntries()
+        $qualifies = $config->siteGuestbookEntries()
             ->where('visitor_category', VisitorCategory::Agency)
             ->where('is_verified', true)
             ->exists();

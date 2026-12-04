@@ -38,7 +38,7 @@
                 <div class="md:col-span-6">
                     <x-input
                         label="Event Name"
-                        wire:model.blur="name"
+                        wire:model.live.debounce.500ms="name"
                         autocapitalize="words"
                         required
                         icon="phosphor-calendar"
@@ -65,7 +65,7 @@
                 <div class="md:col-span-2">
                     <x-select
                         label="Scoring Rules"
-                        wire:model="rules_version"
+                        wire:model.live="rules_version"
                         :options="$this->rulesVersionOptions"
                         option-label="name"
                         option-value="id"
@@ -79,13 +79,13 @@
                 <div class="md:col-span-2">
                     <x-input
                         label="Year"
-                        wire:model="year"
+                        wire:model.live.blur="year"
                         type="number"
+                        inputmode="numeric"
                         min="2020"
                         max="2099"
-                        readonly
                         icon="phosphor-calendar-dots"
-                        hint="Auto-detected from event name"
+                        hint="From the name or start date. You can edit it."
                     />
                 </div>
 
@@ -153,9 +153,17 @@
                             placeholder="No other event"
                         />
                         <p class="text-sm text-base-content/70 mt-2">
-                            Use this when a second callsign operates from the same site at the same time. Both events are current, so each person picks the call they're working, and they share one volunteer schedule. Stations, logs, and scores stay separate.
+                            Link events that run at the same site at the same time. Each is a separate entry with its own callsign, stations, log, and score, and they share one volunteer schedule.
                             @if(empty($this->linkableEvents))
                                 Only events of the same type with overlapping dates can be picked.
+                            @endif
+                        </p>
+                        <p class="text-sm text-base-content/70 mt-2" data-testid="site-link-gota-note">
+                            To add a GOTA station, use
+                            @if($this->allowsGota || $has_gota_station)
+                                <a href="#gota-station" class="link">GOTA Station</a> on this form.
+                            @else
+                                the GOTA Station card on this form. It appears when the operating class allows GOTA.
                             @endif
                         </p>
                     @endif
@@ -490,6 +498,7 @@
 
         <!-- Section 5: GOTA Station -->
         @if($this->allowsGota || $has_gota_station)
+            <div id="gota-station" class="scroll-mt-20">
             <x-card class="mb-6">
                 <x-slot:title>GOTA Station (Get On The Air)</x-slot:title>
 
@@ -530,6 +539,7 @@
                     @endif
                 </div>
             </x-card>
+            </div>
         @elseif($operating_class_id && !$this->allowsGota)
             <x-alert icon="phosphor-warning" class="alert-warning mb-6">
                 The selected operating class does not permit a GOTA station.
@@ -613,6 +623,14 @@
         <x-card class="mb-6">
             <x-slot:title>Guestbook Settings</x-slot:title>
 
+            @if($this->sharedGuestbookSource)
+                <x-alert icon="phosphor-info" class="alert-info">
+                    <div class="text-sm">
+                        Linked events share one guestbook. Visitors sign the guestbook for
+                        <strong>{{ $this->sharedGuestbookSource }}</strong>, so change these settings in that event.
+                    </div>
+                </x-alert>
+            @else
             <div class="space-y-4">
                 <x-toggle
                     label="Enable Guestbook"
@@ -665,6 +683,7 @@
                     />
                 @endif
             </div>
+            @endif
         </x-card>
 
         @if($this->locationOffer)
@@ -737,6 +756,9 @@
     <x-modal wire:model="showDeleteShiftsModal" title="Delete this event's shifts?" persistent box-class="max-h-[90dvh] overflow-y-auto overscroll-contain">
         <p>
             A linked event uses the other event's volunteer schedule, so this event's own shifts and shift roles won't be used any more. Nobody is signed up for them.
+        </p>
+        <p class="mt-3">
+            Each linked event is a separate entry with its own callsign. To add a GOTA station, use GOTA Station on this form.
         </p>
         <p class="mt-3">Delete them and link the events?</p>
 

@@ -353,3 +353,78 @@ test('shifts added after the confirmation prompt are asked about again', functio
     expect(Shift::where('event_configuration_id', $this->secondConfig->id)->count())->toBe(2)
         ->and($this->second->fresh()->linked_event_id)->toBeNull();
 });
+
+test('refuses a link when the callsign matches the other event\'s callsign', function () {
+    $this->secondConfig->update(['callsign' => 'W1AW']);
+
+    editForm($this->second)
+        ->set('linked_event_id', $this->primary->id)
+        ->call('save')
+        ->assertHasErrors('callsign');
+
+    expect($this->second->fresh()->linked_event_id)->toBeNull();
+});
+
+test('refuses a callsign that matches a linked event\'s GOTA callsign', function () {
+    $this->primary->eventConfiguration->update(['gota_callsign' => 'K1ABC']);
+
+    editForm($this->second)
+        ->set('linked_event_id', $this->primary->id)
+        ->call('save')
+        ->assertHasErrors('callsign');
+});
+
+test('refuses a GOTA callsign used by another event at the site', function () {
+    $this->second->update(['linked_event_id' => $this->primary->id]);
+    $third = Event::factory()->create(['name' => 'Third', 'linked_event_id' => $this->primary->id] + $this->window);
+    EventConfiguration::factory()->create(['event_id' => $third->id, 'callsign' => 'N1XYZ']);
+
+    editForm($this->second)
+        ->set('has_gota_station', true)
+        ->set('gota_callsign', 'n1xyz')
+        ->call('save')
+        ->assertHasErrors('gota_callsign');
+});
+
+test('the primary can\'t take a linked event\'s callsign', function () {
+    $this->second->update(['linked_event_id' => $this->primary->id]);
+
+    editForm($this->primary)
+        ->set('callsign', 'K1ABC')
+        ->call('save')
+        ->assertHasErrors('callsign');
+});
+
+test('the link help points GOTA stations to the GOTA Station card', function () {
+    $this->secondConfig->operatingClass->update(['allows_gota' => true]);
+
+    editForm($this->second)
+        ->assertSeeHtml('data-testid="site-link-gota-note"')
+        ->assertSeeHtml('href="#gota-station"')
+        ->assertSeeHtml('id="gota-station"');
+});
+
+test('the link help explains where GOTA lives when the class has no GOTA', function () {
+    $this->secondConfig->operatingClass->update(['allows_gota' => false]);
+    $this->secondConfig->update(['has_gota_station' => false]);
+
+    editForm($this->second)
+        ->assertSeeHtml('data-testid="site-link-gota-note"')
+        ->assertDontSeeHtml('href="#gota-station"')
+        ->assertSee('appears when the operating class allows GOTA');
+});
+
+test('a linked event points to the shared guestbook instead of showing its own settings', function () {
+    editForm($this->second)
+        ->assertSee('Enable Guestbook')
+        ->set('linked_event_id', $this->primary->id)
+        ->assertDontSee('Enable Guestbook')
+        ->assertSee('Linked events share one guestbook')
+        ->assertSee('W1AW · Site Primary');
+});
+
+test('an unlinked event keeps its own guestbook settings', function () {
+    editForm($this->primary)
+        ->assertSee('Enable Guestbook')
+        ->assertDontSee('Linked events share one guestbook');
+});

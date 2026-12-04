@@ -365,7 +365,7 @@
                             @can('manage-guestbook')
                                 @php $activeEvent = app(\App\Services\EventContextService::class)->getContextEvent(); @endphp
                                 @if($activeEvent)
-                                    <x-menu-item title="Manage Guestbook" icon="phosphor-notebook" link="{{ route('events.guestbook', $activeEvent->id) }}" exact :active="request()->routeIs('events.guestbook')" />
+                                    <x-menu-item title="Manage Guestbook" icon="phosphor-notebook" link="{{ route('events.guestbook', $activeEvent->siteEvent()->id) }}" exact :active="request()->routeIs('events.guestbook')" />
                                 @endif
                             @endcan
 

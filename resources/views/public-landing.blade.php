@@ -34,7 +34,7 @@
     $callsign = $siteName ?: ($eventConfig?->callsign ?? config('app.name'));
 
     // Event name
-    $eventName = $activeEvent?->name ?? ($siteName ?: config('app.name'));
+    $eventName = $activeEvent?->siteDisplayName(withCallsign: filled($siteName)) ?? ($siteName ?: config('app.name'));
 
     // Tagline
     $tagline = $siteTagline ?: ($eventConfig?->tagline ?? config('branding.default_tagline'));
@@ -166,6 +166,12 @@
         @if($activeEvent && $eventConfig)
             <div class="border-t border-base-300 pt-8">
                 <h2 class="text-2xl font-bold text-center mb-6">Live Stats</h2>
+
+                @if($activeEvent->hasSiteSiblings())
+                    <livewire:components.site-callsign-stats :event-id="$activeEvent->id" />
+
+                    <h3 class="text-lg font-semibold text-center mb-3">{{ $eventConfig->callsign }} details</h3>
+                @endif
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
                     {{-- QSO Count --}}

@@ -24,6 +24,7 @@ class NotificationService
         string $message,
         ?string $url = null,
         ?string $groupKey = null,
+        ?int $eventId = null,
     ): void {
         if (! $user->isSubscribedTo($category)) {
             return;
@@ -45,6 +46,7 @@ class NotificationService
             message: $message,
             url: $url,
             groupKey: $effectiveGroupKey,
+            eventId: $eventId,
         ));
 
         $this->broadcastSafely($user->id);
@@ -62,8 +64,9 @@ class NotificationService
         string $message,
         ?string $url = null,
         ?string $groupKey = null,
+        ?int $eventId = null,
     ): void {
-        NotifyAllUsers::dispatch($category, $title, $message, $url, $groupKey);
+        NotifyAllUsers::dispatch($category, $title, $message, $url, $groupKey, $eventId);
     }
 
     /**
@@ -75,11 +78,12 @@ class NotificationService
         string $message,
         ?string $url = null,
         ?string $groupKey = null,
+        ?int $eventId = null,
     ): void {
         $users = User::all();
 
         foreach ($users as $user) {
-            $this->notify($user, $category, $title, $message, $url, $groupKey);
+            $this->notify($user, $category, $title, $message, $url, $groupKey, $eventId);
         }
     }
 

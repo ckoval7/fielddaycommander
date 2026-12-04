@@ -275,5 +275,7 @@ class StationMode
         session()->invalidate();
         session()->regenerateToken();
         $request->attributes->remove('station_mode.session_device');
+
+        app(EventContextService::class)->followStationEvent($device?->station?->event_configuration_id);
     }
 }

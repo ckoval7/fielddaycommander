@@ -8,17 +8,20 @@ use App\Livewire\Components\EventCountdown;
 use App\Livewire\Events\EventDashboard;
 use App\Livewire\Events\EventsList;
 use App\Livewire\Logging\StationSelect;
+use App\Livewire\StationMode\Landing;
 use App\Models\Band;
 use App\Models\Event;
 use App\Models\EventConfiguration;
 use App\Models\Mode;
 use App\Models\OperatingSession;
+use App\Models\Setting;
 use App\Models\Station;
 use App\Models\StationDevice;
 use App\Models\User;
 use App\Services\EventContextService;
 use App\Services\LoggingWarningService;
 use App\Support\StationMode;
+use App\View\Components\AppBrand;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
@@ -251,7 +254,9 @@ test('resuming a session at the other call switches this browser to that call', 
 test('the participant warning names the shared site when events are linked', function () {
     $warning = app(LoggingWarningService::class)->participantWarning('w1aw', $this->linkedConfig->id);
 
-    expect($warning)->toContain('W1AW is taking part at your site');
+    expect($warning)->toContain('W1AW is taking part at your site')
+        ->toContain("Under the rules, contacts with anyone at your site, including the other callsigns there, don't count for QSO credit.")
+        ->not->toContain('earn no QSO credit');
 });
 
 test('deleting a primary from its own page is refused while events are linked', function () {
@@ -294,4 +299,104 @@ test('a call that ended early drops out of the switcher and reads as past', func
     $service->setViewingEvent($this->primary->id);
 
     expect($service->isViewingPastEvent())->toBeTrue();
+});
+
+test('ending a station-mode session keeps the browser on the station\'s call', function () {
+    $station = Station::factory()->create(['event_configuration_id' => $this->linkedConfig->id]);
+    $device = StationDevice::factory()->create(['station_id' => $station->id]);
+    $this->startSession();
+    StationMode::startSession($device, $this->user->id);
+
+    StationMode::endSession(request());
+
+    $service = app(EventContextService::class);
+    $service->clearContextCache();
+
+    expect(Auth::check())->toBeFalse()
+        ->and(session('viewing_event_id'))->toBe($this->linked->id)
+        ->and($service->getContextEvent()->id)->toBe($this->linked->id);
+});
+
+test('ending a station-mode session on the primary leaves no override', function () {
+    $station = Station::factory()->create(['event_configuration_id' => $this->primaryConfig->id]);
+    $device = StationDevice::factory()->create(['station_id' => $station->id]);
+    $this->startSession();
+    StationMode::startSession($device, $this->user->id);
+
+    StationMode::endSession(request());
+
+    expect(session('viewing_event_id'))->toBeNull();
+});
+
+test('exiting station mode keeps the browser on the station\'s call', function () {
+    Permission::firstOrCreate(['name' => 'manage-stations']);
+    $this->user->givePermissionTo('manage-stations');
+    $station = Station::factory()->create(['event_configuration_id' => $this->linkedConfig->id]);
+    $device = StationDevice::factory()->withToken('device-token')->create(['station_id' => $station->id]);
+
+    Livewire::actingAs($this->user)
+        ->withCookie(StationMode::COOKIE, 'device-token')
+        ->test(Landing::class)
+        ->call('exitStationMode')
+        ->assertRedirect(route('stations.index'));
+
+    expect($device->fresh()->isRevoked())->toBeTrue()
+        ->and(session('viewing_event_id'))->toBe($this->linked->id);
+});
+
+test('leaving station mode at an unrelated event leaves no override', function () {
+    $other = Event::factory()->create(['start_time' => now()->addDays(60), 'end_time' => now()->addDays(61)]);
+    $otherConfig = EventConfiguration::factory()->create(['event_id' => $other->id, 'callsign' => 'N1XYZ']);
+    $station = Station::factory()->create(['event_configuration_id' => $otherConfig->id]);
+    $device = StationDevice::factory()->create(['station_id' => $station->id]);
+    $this->startSession();
+    StationMode::startSession($device, $this->user->id);
+
+    StationMode::endSession(request());
+
+    expect(session('viewing_event_id'))->toBeNull();
+});
+
+test('the header shows the site\'s event name with the linked call\'s callsign', function () {
+    $this->actingAs($this->user);
+    app(EventContextService::class)->setViewingEvent($this->linked->id);
+
+    $brand = new AppBrand;
+
+    expect($brand->callsign)->toBe('K1ABC')
+        ->and($brand->eventName)->toBe('Site Primary');
+});
+
+test('with a site name set, the header adds the linked call\'s callsign to the site\'s event name', function () {
+    Setting::set('site_name', 'Hilltop Radio Club');
+    $this->actingAs($this->user);
+    app(EventContextService::class)->setViewingEvent($this->linked->id);
+
+    expect((new AppBrand)->eventName)->toBe('Site Primary · K1ABC');
+
+    app(EventContextService::class)->setViewingEvent($this->primary->id);
+
+    expect((new AppBrand)->eventName)->toBe('Site Primary · W1AW');
+});
+
+test('an unlinked event keeps its own name in the header', function () {
+    Setting::set('site_name', 'Hilltop Radio Club');
+    $this->linked->update(['linked_event_id' => null]);
+    $this->actingAs($this->user);
+    app(EventContextService::class)->setViewingEvent($this->linked->id);
+
+    expect((new AppBrand)->eventName)->toBe('Site Second Call');
+});
+
+test('the event menu shows the site\'s event name for a linked call', function () {
+    $this->actingAs($this->user);
+    app(EventContextService::class)->setViewingEvent($this->linked->id);
+
+    Livewire::test(EventContextSelector::class)
+        ->assertSeeHtml('title="Site Primary"');
+});
+
+test('stored event names are not changed by the header', function () {
+    expect($this->linked->fresh()->name)->toBe('Site Second Call')
+        ->and($this->linked->fresh()->siteDisplayName())->toBe('Site Primary');
 });

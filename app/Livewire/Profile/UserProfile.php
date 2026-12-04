@@ -88,8 +88,22 @@ class UserProfile extends Component
 
     public ?int $shiftReminderMinute = null;
 
+    /**
+     * Shift reminder intervals in minutes, saved with the rest of the profile.
+     *
+     * @var list<int>
+     */
+    public array $shiftReminderMinutes = [];
+
     // Bulletin reminder settings (relocated from W1awBulletinForm)
     public ?int $bulletinReminderMinute = null;
+
+    /**
+     * Bulletin reminder intervals in minutes, saved with the rest of the profile.
+     *
+     * @var list<int>
+     */
+    public array $bulletinReminderMinutes = [];
 
     // Activity tab properties
     public int $activityLimit = 15;
@@ -169,10 +183,31 @@ class UserProfile extends Component
         $this->notifyShiftConfirmation = $categories['shift_confirmation'] ?? true;
         $this->shift_reminder_email = $preferences['shift_reminder_email'] ?? false;
         $this->weatherAlertEmail = $preferences['weather_alert_email'] ?? false;
+        $this->shiftReminderMinutes = self::normalizeMinutes($user->getShiftReminderMinutes());
+        $this->bulletinReminderMinutes = self::normalizeMinutes($user->getBulletinReminderMinutes());
     }
 
     public function saveProfile(): void
     {
+        // A time typed into a reminder box but not added yet is saved too.
+        if ($this->shiftReminderMinute !== null && ! $this->stageReminderMinute('shiftReminderMinute', 'shiftReminderMinutes')) {
+            return;
+        }
+
+        if ($this->bulletinReminderMinute !== null && ! $this->stageReminderMinute('bulletinReminderMinute', 'bulletinReminderMinutes')) {
+            return;
+        }
+
+        $this->validate([
+            'shiftReminderMinutes' => ['array', 'max:5'],
+            'shiftReminderMinutes.*' => ['integer', 'min:1', 'max:60', 'distinct'],
+            'bulletinReminderMinutes' => ['array', 'max:5'],
+            'bulletinReminderMinutes.*' => ['integer', 'min:1', 'max:60', 'distinct'],
+        ]);
+
+        $this->shiftReminderMinutes = self::normalizeMinutes($this->shiftReminderMinutes);
+        $this->bulletinReminderMinutes = self::normalizeMinutes($this->bulletinReminderMinutes);
+
         $this->validate([
             'first_name' => ['required', 'string', 'max:255'],
             'last_name' => ['required', 'string', 'max:255'],
@@ -209,8 +244,8 @@ class UserProfile extends Component
                     'system_announcements' => $this->system_announcements,
                     'shift_reminder_email' => $this->shift_reminder_email,
                     'weather_alert_email' => $this->weatherAlertEmail,
-                    'bulletin_reminder_minutes' => $user->getBulletinReminderMinutes(),
-                    'shift_reminder_minutes' => $user->getShiftReminderMinutes(),
+                    'bulletin_reminder_minutes' => $this->bulletinReminderMinutes,
+                    'shift_reminder_minutes' => $this->shiftReminderMinutes,
                     'categories' => [
                         'new_section' => $this->notify_new_section,
                         'guestbook' => $this->notify_guestbook,
@@ -262,86 +297,101 @@ class UserProfile extends Component
             && $this->notifyShiftConfirmation;
     }
 
-    public function getShiftReminderMinutesProperty(): array
+    /**
+     * Whether the reminder lists differ from what's saved, so the page can
+     * say the changes still need saving.
+     */
+    #[Computed]
+    public function hasUnsavedReminderChanges(): bool
     {
-        return auth()->user()->getShiftReminderMinutes();
+        $user = auth()->user();
+
+        return self::normalizeMinutes($this->shiftReminderMinutes) !== self::normalizeMinutes($user->getShiftReminderMinutes())
+            || self::normalizeMinutes($this->bulletinReminderMinutes) !== self::normalizeMinutes($user->getBulletinReminderMinutes());
     }
 
+    /**
+     * Add the typed shift reminder time to the list. It's saved with the
+     * profile.
+     */
     public function addShiftReminderMinute(): void
     {
-        $this->validate([
-            'shiftReminderMinute' => 'required|integer|min:1|max:60',
-        ]);
-
-        $current = auth()->user()->getShiftReminderMinutes();
-
-        if (count($current) >= 5) {
-            $this->addError('shiftReminderMinute', 'Remove a reminder before adding another. You can set up to 5.');
-
-            return;
-        }
-
-        if (in_array((int) $this->shiftReminderMinute, $current, true)) {
-            $this->addError('shiftReminderMinute', 'Choose a different time. This reminder is already set.');
-
-            return;
-        }
-
-        $current[] = (int) $this->shiftReminderMinute;
-        sort($current);
-        auth()->user()->setShiftReminderMinutes($current);
-
-        $this->shiftReminderMinute = null;
-        $this->success('Shift reminder added.');
+        $this->stageReminderMinute('shiftReminderMinute', 'shiftReminderMinutes');
     }
 
+    /**
+     * Take a shift reminder time off the list. It's saved with the profile.
+     */
     public function removeShiftReminderMinute(int $minutes): void
     {
-        $current = auth()->user()->getShiftReminderMinutes();
-        $current = array_values(array_filter($current, fn ($m) => $m !== $minutes));
-        auth()->user()->setShiftReminderMinutes($current);
-        $this->success('Shift reminder removed.');
+        $this->shiftReminderMinutes = array_values(array_filter($this->shiftReminderMinutes, fn (int $m) => $m !== $minutes));
     }
 
-    public function getBulletinReminderMinutesProperty(): array
-    {
-        return auth()->user()->getBulletinReminderMinutes();
-    }
-
+    /**
+     * Add the typed bulletin reminder time to the list. It's saved with the
+     * profile.
+     */
     public function addBulletinReminderMinute(): void
     {
-        $this->validate([
-            'bulletinReminderMinute' => 'required|integer|min:1|max:60',
-        ]);
-
-        $current = auth()->user()->getBulletinReminderMinutes();
-
-        if (count($current) >= 5) {
-            $this->addError('bulletinReminderMinute', 'Remove a reminder before adding another. You can set up to 5.');
-
-            return;
-        }
-
-        if (in_array((int) $this->bulletinReminderMinute, $current, true)) {
-            $this->addError('bulletinReminderMinute', 'Choose a different time. This reminder is already set.');
-
-            return;
-        }
-
-        $current[] = (int) $this->bulletinReminderMinute;
-        sort($current);
-        auth()->user()->setBulletinReminderMinutes($current);
-
-        $this->bulletinReminderMinute = null;
-        $this->success('Bulletin reminder added.');
+        $this->stageReminderMinute('bulletinReminderMinute', 'bulletinReminderMinutes');
     }
 
+    /**
+     * Take a bulletin reminder time off the list. It's saved with the profile.
+     */
     public function removeBulletinReminderMinute(int $minutes): void
     {
-        $current = auth()->user()->getBulletinReminderMinutes();
-        $current = array_values(array_filter($current, fn ($m) => $m !== $minutes));
-        auth()->user()->setBulletinReminderMinutes($current);
-        $this->success('Bulletin reminder removed.');
+        $this->bulletinReminderMinutes = array_values(array_filter($this->bulletinReminderMinutes, fn (int $m) => $m !== $minutes));
+    }
+
+    /**
+     * Reminder minutes as sorted, unique integers.
+     *
+     * @param  array<int, int|string>  $minutes
+     * @return list<int>
+     */
+    private static function normalizeMinutes(array $minutes): array
+    {
+        $normalized = array_unique(array_map('intval', $minutes));
+        sort($normalized);
+
+        return array_values($normalized);
+    }
+
+    /**
+     * Validate the typed reminder time and add it to its list, or add an
+     * error to the field and return false.
+     *
+     * @param  'shiftReminderMinute'|'bulletinReminderMinute'  $field
+     * @param  'shiftReminderMinutes'|'bulletinReminderMinutes'  $listProperty
+     */
+    private function stageReminderMinute(string $field, string $listProperty): bool
+    {
+        $this->validate([
+            $field => 'required|integer|min:1|max:60',
+        ]);
+
+        $current = self::normalizeMinutes($this->{$listProperty});
+        $minute = (int) $this->{$field};
+
+        if (count($current) >= 5) {
+            $this->addError($field, 'Remove a reminder before adding another. You can set up to 5.');
+
+            return false;
+        }
+
+        if (in_array($minute, $current, true)) {
+            $this->addError($field, 'Choose a different time. This reminder is already set.');
+
+            return false;
+        }
+
+        $current[] = $minute;
+
+        $this->{$listProperty} = self::normalizeMinutes($current);
+        $this->{$field} = null;
+
+        return true;
     }
 
     public function changePassword(): void
