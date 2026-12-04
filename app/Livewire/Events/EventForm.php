@@ -337,6 +337,10 @@ class EventForm extends Component
             if ($this->mode === 'clone') {
                 $this->prepareClone();
             }
+
+            // A stored year that the name and start date don't point to was
+            // typed by hand, so renaming the event keeps it.
+            $this->yearEdited = $this->year !== null && $this->year !== $this->detectedYear();
         }
 
         if ($this->mode === 'create') {
