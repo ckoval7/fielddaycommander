@@ -53,8 +53,8 @@
                         autocapitalize="words"
                         required
                         icon="phosphor-calendar"
-                        hint="e.g., Field Day 2025"
-                        placeholder="Field Day 2025"
+                        hint="e.g., Field Day {{ now()->year }}"
+                        placeholder="Field Day {{ now()->year }}"
                     />
                 </div>
 

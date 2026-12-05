@@ -491,8 +491,17 @@ class WeatherService
             return;
         }
 
+        $isFirstCheck = Setting::get('weather.alert_fingerprint') === null;
+
         Setting::set('weather.alerts', $alerts);
         Setting::set('weather.alert_fingerprint', $fingerprint);
+
+        // The first check on a new install has nothing to compare against, so
+        // finding no alerts isn't news and nobody is told an alert lifted.
+        if ($alerts === [] && $isFirstCheck && ! $broadcastUnchanged) {
+            return;
+        }
+
         try {
             WeatherAlertChanged::dispatch($alerts, $alerts !== [], $manual);
         } catch (\Throwable $e) {

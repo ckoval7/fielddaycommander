@@ -22,7 +22,7 @@
                     <span class="font-semibold">IP Address:</span> {{ request()->ip() }}
                 </p>
                 <p class="text-sm">
-                    <span class="font-semibold">Last Account Sign-In:</span> {{ $user->last_login_at?->format('F j, Y g:i A') ?? 'Unknown' }}
+                    <span class="font-semibold">Last Account Sign-In:</span> {{ toLocalTime($user->last_login_at)?->format('F j, Y ' . timeFormat() . ' T') ?? 'Unknown' }}
                 </p>
             </div>
         </div>

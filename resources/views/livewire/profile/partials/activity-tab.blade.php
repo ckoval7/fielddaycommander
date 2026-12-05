@@ -42,7 +42,7 @@
                                     <span class="font-semibold">{{ $activity->action_label }}</span>
                                 </p>
                                 <p class="text-xs text-gray-500">
-                                    {{ $activity->created_at->format('F j, Y g:i A') }}
+                                    {{ toLocalTime($activity->created_at)?->format('F j, Y ' . timeFormat() . ' T') }}
                                     @if($activity->ip_address)
                                         · {{ $activity->ip_address }}
                                     @endif

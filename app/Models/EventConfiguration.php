@@ -16,6 +16,7 @@ use App\Scoring\Dto\ScoreBreakdown;
 use App\Scoring\Exceptions\UnknownRuleSet;
 use App\Scoring\RuleSetFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -403,6 +404,19 @@ class EventConfiguration extends Model
     public function w1awBulletin(): HasOne
     {
         return $this->hasOne(W1awBulletin::class);
+    }
+
+    /**
+     * Call signs are always capitals, including GOTA call signs saved in
+     * lower case before the event form uppercased them.
+     *
+     * @return Attribute<?string, ?string>
+     */
+    protected function gotaCallsign(): Attribute
+    {
+        $upper = fn (?string $value): ?string => $value === null ? null : mb_strtoupper(trim($value));
+
+        return Attribute::make(get: $upper, set: $upper);
     }
 
     public function getHasLocationAttribute(): bool
@@ -919,13 +933,20 @@ class EventConfiguration extends Model
     }
 
     /**
-     * Check if configuration is locked (has contacts OR event has started).
+     * Check if configuration is locked: it has contacts, or it's a site's main
+     * callsign whose event has started. A callsign added to a site partway
+     * through stays editable until it logs its first contact; its start time
+     * and event type come from the main callsign, which keeps its own lock.
      */
     public function isLocked(): bool
     {
         // If has contacts, it's locked
         if ($this->hasContacts()) {
             return true;
+        }
+
+        if ($this->event?->linked_event_id !== null) {
+            return false;
         }
 
         // If event has started, it's locked

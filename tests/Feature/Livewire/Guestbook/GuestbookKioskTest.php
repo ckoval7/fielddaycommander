@@ -48,6 +48,16 @@ describe('kiosk page', function () {
             ->assertDontSee('<header', false);
     });
 
+    test('names the club and the event so visitors know whose station it is', function () {
+        Setting::set('site_name', 'Springfield ARC');
+        $this->event->update(['name' => 'Field Day at the Park']);
+
+        $this->get(route('guestbook.kiosk'))
+            ->assertOk()
+            ->assertSee('Springfield ARC')
+            ->assertSee('Field Day at the Park');
+    });
+
     test('puts the form above the recent entries', function () {
         $html = $this->get(route('guestbook.kiosk'))->getContent();
 

@@ -43,7 +43,7 @@
                     autocapitalize="words"
                     label="Organization Name"
                     name="organization_name"
-                    :value="old('organization_name')"
+                    :value="old('organization_name', ($siteName = session('setup_wizard.step2.site_name')) !== 'Field Day Commander' ? $siteName : null)"
                     icon="phosphor-buildings"
                     placeholder="e.g., Springfield Amateur Radio Club"
                     required
@@ -99,9 +99,18 @@
                         selected: '{{ old('timezone') }}',
                         selectedLabel: '{{ old('timezone') ? str_replace('_', ' ', old('timezone')) : '' }}',
                         timezones: @js($timezones),
+                        init() {
+                            if (this.selected) return;
+                            const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+                            const match = this.timezones.find(t => t.id === browserTz);
+                            if (match) {
+                                this.selected = match.id;
+                                this.selectedLabel = match.name;
+                            }
+                        },
                         get filtered() {
                             if (!this.search) return this.timezones;
-                            const q = this.search.toLowerCase();
+                            const q = this.search.toLowerCase().replaceAll('_', ' ');
                             return this.timezones.filter(t => t.name.toLowerCase().includes(q));
                         },
                         select(tz) {

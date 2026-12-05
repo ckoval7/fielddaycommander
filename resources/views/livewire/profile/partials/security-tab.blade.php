@@ -10,7 +10,7 @@
 
             @if($user->password_changed_at)
                 <p class="text-sm text-gray-500">
-                    Last changed: {{ $user->password_changed_at->format('F j, Y g:i A') }}
+                    Last changed: {{ toLocalTime($user->password_changed_at)?->format('F j, Y ' . timeFormat() . ' T') }}
                 </p>
             @endif
 

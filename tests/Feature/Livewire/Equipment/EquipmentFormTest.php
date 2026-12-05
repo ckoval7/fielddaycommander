@@ -366,3 +366,23 @@ test('description and notes have maximum lengths', function () {
         ->call('save')
         ->assertHasErrors(['description' => 'max', 'notes' => 'max']);
 });
+
+test('a new radio added from the station form goes back to the station form', function () {
+    $this->actingAs($this->user);
+
+    Livewire::withQueryParams(['return' => '/stations/create'])
+        ->test(EquipmentForm::class, ['equipment' => null])
+        ->set('make', 'Icom')
+        ->set('model', 'IC-7300')
+        ->set('type', 'radio')
+        ->call('save')
+        ->assertRedirect(url('/stations/create'));
+});
+
+test('a return address that leaves the site is ignored', function (string $return) {
+    $this->actingAs($this->user);
+
+    Livewire::withQueryParams(['return' => $return])
+        ->test(EquipmentForm::class, ['equipment' => null])
+        ->assertSet('returnTo', null);
+})->with(['//evil.example', '/\\evil.example', 'https://evil.example/x', 'javascript:alert(1)']);

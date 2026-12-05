@@ -483,6 +483,7 @@ class EventForm extends Component
 
         $this->callsign = $organization->callsign;
         $this->club_name = $organization->name;
+        $this->public_contact_email ??= $organization->email ?: null;
     }
 
     private function loadEvent(): void
@@ -1609,6 +1610,8 @@ class EventForm extends Component
         }
 
         $this->callsign = strtoupper(trim((string) $this->callsign));
+        $this->gota_callsign = filled($this->gota_callsign) ? strtoupper(trim($this->gota_callsign)) : null;
+        $this->state = filled($this->state) ? strtoupper(trim($this->state)) : null;
         $this->tidySiteCallsigns();
         $this->newLocationName = SavedLocation::tidyName($this->newLocationName);
 

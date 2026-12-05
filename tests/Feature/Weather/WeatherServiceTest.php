@@ -1378,3 +1378,22 @@ test('disableNws removes NWS alerts but keeps the manual alert', function () {
 
     EventFacade::assertDispatched(WeatherAlertChanged::class, fn ($e) => $e->hasAlerts === true && $e->manual === false);
 });
+
+test('the first alert check on a new install says nothing when there are no alerts', function () {
+    EventFacade::fake([WeatherAlertChanged::class]);
+
+    Http::fake([
+        'api.weather.gov/points/*' => Http::response([
+            'properties' => [
+                'forecastZone' => 'https://api.weather.gov/zones/forecast/CTZ009',
+                'county' => 'https://api.weather.gov/zones/county/CTC003',
+            ],
+        ], 200),
+        'api.weather.gov/alerts/active*' => Http::response(['features' => []], 200),
+    ]);
+
+    makeWeatherService()->checkAlerts(41.3083, -72.9279);
+
+    expect(Setting::get('weather.alert_fingerprint'))->not->toBeNull();
+    EventFacade::assertNotDispatched(WeatherAlertChanged::class);
+});
