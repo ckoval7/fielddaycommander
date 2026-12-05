@@ -397,6 +397,20 @@ Keep the ZIP private. Its `settings.env` holds the `APP_KEY` needed for two-fact
 docker compose exec app supervisorctl start octane reverb queue-worker scheduler
 ```
 
+### Run a hosted club's event on Docker
+
+To run your event on a Docker server at your operating site, open **Local server** in your club management portal and choose **Move to a local server**. Download the file from that page when it's ready.
+
+Your Docker server needs the same version of Field Day Commander as the hosted site or a newer version. Follow the [steps for restoring a ZIP on Docker](#move-data-between-docker-and-the-windows-server). Use the `APP_KEY` from the ZIP's `settings.env` in the Docker host's `.env` so the backup you upload uses your club's key.
+
+After the event, run this command on the Docker host to save a ZIP. The `--for-check-in` option requires the server to have your club's move information before writing the backup.
+
+```bash
+docker compose exec -T app php artisan backup:create --stdout --for-check-in > fd-commander-check-in.zip
+```
+
+If the command fails, delete the ZIP. On the **Local server** page, upload the completed ZIP under **Bring your club back** and keep the page open until the upload finishes. You can also use any backup Field Day Commander made on that server after you restored the move file.
+
 ## Rebuilding
 
 After pulling new code:

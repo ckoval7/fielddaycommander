@@ -66,7 +66,16 @@ if (-not $result.ok) {
     exit 1
 }
 
+# A hosting check-out file: say how the club goes back afterwards.
+$hosted = if ($backup.has_checkout) {
+    "You can use this server for your event. When you're done, open Back Up Field Day Commander from the Start menu. " +
+    "Upload the backup under Bring your club back on the Local server page of your club management portal.`n`n"
+} else {
+    ''
+}
+
 Show-Message (
     "Backup restored. The server is running again.`n`n" +
+    $hosted +
     "To undo this restore, restore this file:`n$(Split-Path -Leaf $result.safety_backup)"
 ) | Out-Null

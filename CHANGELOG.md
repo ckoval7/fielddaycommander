@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- You can move your club from hosted Field Day Commander to a server at your operating site for the event. Once you've restored the move file on Windows or [Docker](DOCKER.md#run-a-hosted-clubs-event-on-docker), you can upload a backup from that server on the club management portal's **Local server** page to reopen your hosted site with your event data.
+
 ## 26.12.1 - 2026-12-05
 
 ### Added
