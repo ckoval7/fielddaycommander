@@ -20,8 +20,8 @@
 /* Call sign fields show what's typed in capitals. Mary's <x-input> puts its
  * class on the wrapper, and inputs don't inherit text-transform, so this
  * reaches the input inside. The placeholder keeps its own case. */
-@utility callsign-caps {
-    & input:not(:placeholder-shown) {
+@layer components {
+    .callsign-caps input:not(:placeholder-shown) {
         text-transform: uppercase;
     }
 }
