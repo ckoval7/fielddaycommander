@@ -1407,26 +1407,28 @@ class EventForm extends Component
 
         $selected = $this->saved_location_id ? SavedLocation::find($this->saved_location_id) : null;
 
-        if ($selected !== null) {
-            return $this->locationEdited && ! $this->matchesSavedLocation($selected) ? 'changed' : null;
-        }
+        return match (true) {
+            $selected !== null => $this->locationEdited && ! $this->matchesSavedLocation($selected) ? 'changed' : null,
+            $this->hasUnsavedLocation() => 'new',
+            default => null,
+        };
+    }
 
-        // A new event offers once a location is typed; an existing or cloned
-        // event already has one worth saving.
+    /**
+     * Whether the form holds a location that matches no saved location. A new
+     * event offers once a location is typed; an existing or cloned event
+     * already has one worth saving.
+     */
+    private function hasUnsavedLocation(): bool
+    {
         if (! $this->locationEdited && $this->mode === 'create') {
-            return null;
+            return false;
         }
 
         $typed = collect(self::LOCATION_PROPERTIES)->contains(fn (string $property): bool => filled($this->{$property}));
 
-        if (! $typed) {
-            return null;
-        }
-
-        $matchesExisting = SavedLocation::query()->get()
+        return $typed && ! SavedLocation::query()->get()
             ->contains(fn (SavedLocation $location): bool => $this->matchesSavedLocation($location));
-
-        return $matchesExisting ? null : 'new';
     }
 
     /**
@@ -2046,13 +2048,10 @@ class EventForm extends Component
             return $this->savedSiteCallsignOwner($callsign);
         }
 
-        foreach ($this->formSiteCallsigns() as $otherAttribute => [$otherCallsign, $owner]) {
-            if ($otherAttribute !== $attribute && $otherCallsign === $callsign) {
-                return $owner;
-            }
-        }
+        $match = collect($this->formSiteCallsigns())
+            ->first(fn (array $entry, string $otherAttribute): bool => $otherAttribute !== $attribute && $entry[0] === $callsign);
 
-        return null;
+        return $match[1] ?? null;
     }
 
     /**

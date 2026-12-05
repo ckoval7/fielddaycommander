@@ -352,19 +352,12 @@ class EquipmentForm extends Component
      */
     private function redirectRouteAfterSave(): string
     {
-        if ($this->returnTo !== null) {
-            return url($this->returnTo);
-        }
-
-        if ($this->isClubEquipment) {
-            return route('equipment.club');
-        }
-
-        if (! $this->equipmentId && auth()->user()->can('edit-any-equipment') && $this->owner_user_id !== auth()->id()) {
-            return route('equipment.all');
-        }
-
-        return route('equipment.index');
+        return match (true) {
+            $this->returnTo !== null => url($this->returnTo),
+            $this->isClubEquipment => route('equipment.club'),
+            ! $this->equipmentId && auth()->user()->can('edit-any-equipment') && $this->owner_user_id !== auth()->id() => route('equipment.all'),
+            default => route('equipment.index'),
+        };
     }
 
     /**

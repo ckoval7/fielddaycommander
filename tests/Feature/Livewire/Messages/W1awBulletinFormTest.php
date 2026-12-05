@@ -271,7 +271,7 @@ describe('per-event naming', function () {
             ->set('scheduleFrequencies', '7.040')
             ->set('scheduleScheduledAt', now()->addDay()->format('Y-m-d\TH:i'))
             ->set('scheduleSource', 'K4WFD')
-            ->call('addScheduleEntry')
+            ->call('saveScheduleEntry')
             ->assertHasNoErrors();
 
         expect(BulletinScheduleEntry::where('event_id', $this->event->id)->value('source'))->toBe('K4WFD');
@@ -390,7 +390,7 @@ describe('schedule entries are scoped to the current event', function () {
             ->set('scheduleFrequencies', '7.0475')
             ->set('scheduleScheduledAt', now()->addDay()->format('Y-m-d\TH:i'))
             ->set('scheduleSource', 'W1AW')
-            ->call('updateScheduleEntry')
+            ->call('saveScheduleEntry')
             ->assertNotFound();
 
         expect($this->otherEntry->fresh()->frequencies)->toBe($this->otherEntry->frequencies);

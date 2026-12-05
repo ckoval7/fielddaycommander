@@ -88,17 +88,21 @@ class CallsignLookupService
             return null;
         }
 
-        $cacheKey = "callsign_lookup.{$callsign}";
-        $cached = Cache::get($cacheKey);
+        $cached = Cache::get(self::cacheKey($callsign));
 
         if (is_array($cached)) {
             return $cached === [] ? null : CallsignLookupResult::fromArray($cached);
         }
 
-        if (Cache::has(self::UNREACHABLE_KEY)) {
-            return null;
-        }
+        return Cache::has(self::UNREACHABLE_KEY) ? null : $this->fetchAndCache($baseUrl, $callsign);
+    }
 
+    /**
+     * Ask the callbook server and cache the answer, or pause lookups for a
+     * while when it can't be reached.
+     */
+    private function fetchAndCache(string $baseUrl, string $callsign): ?CallsignLookupResult
+    {
         try {
             $result = $this->fetch($baseUrl, $callsign);
         } catch (ConnectionException $e) {
@@ -119,12 +123,17 @@ class CallsignLookupService
         }
 
         Cache::put(
-            $cacheKey,
+            self::cacheKey($callsign),
             $result?->toArray() ?? [],
             $result ? self::FOUND_TTL_SECONDS : self::NOT_FOUND_TTL_SECONDS,
         );
 
         return $result;
+    }
+
+    private static function cacheKey(string $callsign): string
+    {
+        return "callsign_lookup.{$callsign}";
     }
 
     /**
@@ -168,12 +177,19 @@ class CallsignLookupService
             return false;
         }
 
-        $status = $response->json('hamdb.messages.status');
+        $found = $response->json('hamdb.messages.status') === 'OK' && ($record['call'] ?? null) === $callsign;
 
-        if ($status !== 'OK' || ($record['call'] ?? null) !== $callsign) {
-            return null;
-        }
+        return $found ? self::resultFromRecord($callsign, $record) : null;
+    }
 
+    /**
+     * The licensee in a HamDB record, or null for a club or other
+     * non-individual license.
+     *
+     * @param  array<string, mixed>  $record
+     */
+    protected static function resultFromRecord(string $callsign, array $record): ?CallsignLookupResult
+    {
         $firstName = self::tidyName((string) ($record['fname'] ?? ''));
         $lastName = self::tidyName((string) ($record['name'] ?? ''));
 
