@@ -49,11 +49,12 @@ return [
 
     /*
      * HamDB-compatible callbook used to suggest names from call signs (turned
-     * on and off in System Preferences). Point HAMDB_URL at a local mirror
-     * that serves the same /v1/{call}/json/{app} API; empty uses HamDB.org.
+     * on and off in System Preferences). Empty uses the Field Day Commander
+     * mirror. Point HAMDB_URL at any server that serves the same
+     * /v1/{call}/json/{app} API, such as https://api.hamdb.org.
      */
     'hamdb' => [
-        'url' => env('HAMDB_URL') ?: 'https://api.hamdb.org',
+        'url' => env('HAMDB_URL') ?: 'https://callsign.fieldday.tools',
     ],
 
 ];

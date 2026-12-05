@@ -13,8 +13,9 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Looks up licensees on HamDB.org, or a mirror set by HAMDB_URL, so forms
- * can suggest a name and license class. Field sites often have no internet,
+ * Looks up licensees on the Field Day Commander call sign mirror, or another
+ * HamDB-compatible server set by HAMDB_URL, so forms can suggest a name and
+ * license class. Field sites often have no internet,
  * so every failure returns null quickly and nothing waits on this service.
  */
 class CallsignLookupService
@@ -27,20 +28,29 @@ class CallsignLookupService
      */
     protected const APP_NAME = 'fielddaycommander';
 
+    /**
+     * The public mirror only answers clients that name themselves this way.
+     * Like APP_NAME, it never identifies the club or the person.
+     */
+    protected const USER_AGENT_PRODUCT = 'FieldDayCommander';
+
+    protected const USER_AGENT_URL = 'https://fieldday.tools';
+
     protected const FOUND_TTL_SECONDS = 7 * 24 * 3600;
 
     protected const NOT_FOUND_TTL_SECONDS = 24 * 3600;
 
     /**
-     * HamDB can take several seconds to answer for a call it hasn't looked up
-     * recently, then answers in milliseconds once it has.
+     * The mirror answers in milliseconds. By the time a slower answer arrives
+     * the person has usually typed the name, so a late answer isn't useful.
      */
-    protected const RESPONSE_TIMEOUT_SECONDS = 8;
+    protected const RESPONSE_TIMEOUT_SECONDS = 3;
 
     /**
-     * After HamDB can't be reached or answers with an error, skip lookups for
+     * After the server can't be reached or answers with an error (a 404 or a
+     * 429 rate limit included), skip lookups for
      * this long so an offline site doesn't wait on a timeout for every
-     * callsign typed. A slow answer from a reachable HamDB doesn't count.
+     * callsign typed. A slow answer from a reachable server doesn't count.
      */
     protected const UNREACHABLE_TTL_SECONDS = 300;
 
@@ -93,12 +103,12 @@ class CallsignLookupService
             $result = $this->fetch($baseUrl, $callsign);
         } catch (ConnectionException $e) {
             if (self::isSlowResponse($e)) {
-                Log::warning('Callsign lookup timed out waiting for HamDB', ['callsign' => $callsign]);
+                Log::warning('Callsign lookup timed out waiting for the callbook server', ['callsign' => $callsign]);
 
                 return null;
             }
 
-            Log::warning('Callsign lookup could not reach HamDB; pausing lookups for five minutes', ['error' => $e->getMessage()]);
+            Log::warning('Callsign lookup could not reach the callbook server; pausing lookups for five minutes', ['error' => $e->getMessage()]);
             $result = false;
         }
 
@@ -147,6 +157,7 @@ class CallsignLookupService
         $response = Http::connectTimeout(2)
             ->timeout(self::RESPONSE_TIMEOUT_SECONDS)
             ->acceptJson()
+            ->withUserAgent(self::userAgent())
             ->get(sprintf('%s/v1/%s/json/%s', $baseUrl, strtolower($callsign), self::APP_NAME));
 
         $record = $response->successful() ? $response->json('hamdb.callsign') : null;
@@ -184,6 +195,14 @@ class CallsignLookupService
             lastName: $lastName,
             licenseClass: self::LICENSE_CLASSES[$record['class'] ?? ''] ?? null,
         );
+    }
+
+    /**
+     * "FieldDayCommander/<version> (+https://fieldday.tools)".
+     */
+    protected static function userAgent(): string
+    {
+        return sprintf('%s/%s (+%s)', self::USER_AGENT_PRODUCT, config('app.version'), self::USER_AGENT_URL);
     }
 
     /**
