@@ -690,9 +690,9 @@
                     <x-alert icon="phosphor-info" class="alert-info">
                         <div class="text-sm">
                             <strong>Location-based Check-in:</strong>
-                            Anyone can sign online. Set latitude and longitude in <strong>Event Location</strong> to let visitors sign in person from within the detection radius.
-                            Visitors on a listed subnet can sign in person without sharing their location.
-                            Location checks need HTTPS. On plain HTTP, list your event network to restrict in-person entries.
+                            The guestbook picks In Person for visitors within the detection radius of the latitude and longitude in <strong>Event Location</strong>, and for visitors on a listed subnet, who don't need to share their location.
+                            Everyone else starts on Online. Visitors can always change it.
+                            Location checks need HTTPS.
                         </div>
                     </x-alert>
 
@@ -728,7 +728,7 @@
                         rows="4"
                         icon="phosphor-globe"
                         :placeholder="'192.168.1.0/24'.PHP_EOL.'10.0.0.0/8'"
-                        hint="Enter one network per line in CIDR notation, such as 192.168.1.0/24 or fd00::/64. Visitors on these networks can sign in person without sharing their location."
+                        hint="Enter one network per line in CIDR notation, such as 192.168.1.0/24 or fd00::/64. Visitors on these networks start on In Person without sharing their location."
                     />
                 @endif
             </div>

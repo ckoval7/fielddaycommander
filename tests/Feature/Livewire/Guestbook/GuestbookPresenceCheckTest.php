@@ -80,14 +80,16 @@ describe('local subnets', function () {
         expect(GuestbookEntry::sole()->presence_type)->toBe(PresenceType::InPerson);
     });
 
-    test('a visitor off the listed subnets is refused in person with a clear message', function () {
+    test('a visitor off the listed subnets starts on Online and may still sign in person', function () {
         $this->eventConfig->update(['guestbook_local_subnets' => ['10.0.0.0/8']]);
 
-        signGuestbookInPerson(Livewire::test(GuestbookForm::class))
-            ->assertHasErrors(['presence_type'])
-            ->assertSee('Connect to the event network to sign in person, or choose Online.');
+        $component = Livewire::test(GuestbookForm::class)
+            ->assertSet('onEventNetwork', false)
+            ->assertSet('presence_type', PresenceType::Online->value);
 
-        expect(GuestbookEntry::count())->toBe(0);
+        signGuestbookInPerson($component)->assertHasNoErrors();
+
+        expect(GuestbookEntry::sole()->presence_type)->toBe(PresenceType::InPerson);
     });
 
     test('a visitor off the listed subnets can still sign online', function () {
@@ -108,7 +110,7 @@ describe('local subnets', function () {
 
         expect($this->eventConfig->fresh()->guestbookSubnets())->toBe(['10.0.0.0/8']);
 
-        signGuestbookInPerson(Livewire::test(GuestbookForm::class))->assertHasErrors(['presence_type']);
+        Livewire::test(GuestbookForm::class)->assertSet('onEventNetwork', false);
     });
 
     test('a kiosk on a listed subnet takes in-person entries', function () {
@@ -119,14 +121,12 @@ describe('local subnets', function () {
         expect(GuestbookEntry::count())->toBe(1);
     });
 
-    test('a kiosk off the listed subnets refuses in-person entries', function () {
+    test('a kiosk off the listed subnets still takes in-person entries', function () {
         $this->eventConfig->update(['guestbook_local_subnets' => ['10.0.0.0/8']]);
 
-        signGuestbookInPerson(Livewire::test(GuestbookForm::class, ['kiosk' => true]))
-            ->assertHasErrors(['presence_type'])
-            ->assertSee('This kiosk is off the event network');
+        signGuestbookInPerson(Livewire::test(GuestbookForm::class, ['kiosk' => true]))->assertHasNoErrors();
 
-        expect(GuestbookEntry::count())->toBe(0);
+        expect(GuestbookEntry::count())->toBe(1);
     });
 
     test('a linked event uses the primary event\'s guestbook subnets', function () {
@@ -177,23 +177,25 @@ describe('event coordinates', function () {
         expect(GuestbookEntry::sole()->presence_type)->toBe(PresenceType::InPerson);
     });
 
-    test('a visitor the browser places outside the radius is refused in person', function () {
+    test('a visitor the browser places outside the radius starts on Online and may switch to In Person', function () {
         $component = Livewire::test(GuestbookForm::class)
             ->call('reportPosition', 40.0150, -105.2705)
             ->assertSet('presence_type', PresenceType::Online->value)
             ->assertSet('nearEvent', false);
 
-        signGuestbookInPerson($component)
-            ->assertHasErrors(['presence_type'])
-            ->assertSee('To sign in person, allow location access and tap Check location again.');
+        signGuestbookInPerson($component)->assertHasNoErrors();
+
+        expect(GuestbookEntry::sole()->presence_type)->toBe(PresenceType::InPerson);
     });
 
-    test('a visitor who blocks location is refused in person over HTTPS', function () {
-        $component = Livewire::test(GuestbookForm::class)->call('locationUnavailable');
+    test('a visitor who blocks location starts on Online and may switch to In Person', function () {
+        $component = Livewire::test(GuestbookForm::class)
+            ->call('locationUnavailable')
+            ->assertSet('presence_type', PresenceType::Online->value);
 
-        signGuestbookInPerson($component)->assertHasErrors(['presence_type']);
+        signGuestbookInPerson($component)->assertHasNoErrors();
 
-        expect(GuestbookEntry::count())->toBe(0);
+        expect(GuestbookEntry::count())->toBe(1);
     });
 
     test('blocking location after a nearby reading clears it', function () {
@@ -201,9 +203,8 @@ describe('event coordinates', function () {
             ->call('reportPosition', 39.7392, -104.9903)
             ->assertSet('nearEvent', true)
             ->call('locationUnavailable')
-            ->assertSet('nearEvent', false);
-
-        signGuestbookInPerson($component)->assertHasErrors(['presence_type']);
+            ->assertSet('nearEvent', false)
+            ->assertSet('presence_type', PresenceType::Online->value);
     });
 
     test('the browser cannot mark itself near the event', function () {
@@ -218,11 +219,9 @@ describe('event coordinates', function () {
         signGuestbookInPerson($component)->assertHasNoErrors();
     });
 
-    test('the refusal mentions the event Wi-Fi when subnets are listed', function () {
-        $this->eventConfig->update(['guestbook_local_subnets' => ['10.0.0.0/8']]);
-
-        signGuestbookInPerson(Livewire::test(GuestbookForm::class))
-            ->assertSee('To sign in person, connect to the event network or allow location access and tap Check location again.');
+    test('a visitor the form guessed is online is told they can choose In Person', function () {
+        expect(Livewire::test(GuestbookForm::class)->instance()->inPersonHint)
+            ->toBe("If you're at the event, choose In Person.");
     });
 
     test('a kiosk with coordinates but no subnets takes in-person entries, as before', function () {
