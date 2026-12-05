@@ -1317,7 +1317,7 @@ class EventForm extends Component
             }
         }
 
-        foreach ($this->siteCallsigns as $row) {
+        foreach ($this->siteCallsigns as $index => $row) {
             $values = [
                 'callsign' => (string) $row['callsign'],
                 'operating_class_id' => (int) $row['operating_class_id'],
@@ -1330,7 +1330,7 @@ class EventForm extends Component
             if ($entry !== null) {
                 $service->updateEntry($entry, $values);
             } elseif ($row['event_id'] === null) {
-                $service->createEntry($event, $values);
+                $this->siteCallsigns[$index]['event_id'] = $service->createEntry($event, $values)->id;
             }
         }
 
@@ -1567,6 +1567,41 @@ class EventForm extends Component
 
     public function save(): void
     {
+        if (! $this->persist()) {
+            return;
+        }
+
+        session()->flash('toast', ['title' => 'Success', 'description' => 'Event saved.', 'type' => 'success']);
+        $this->redirect(route('events.index'), navigate: true);
+    }
+
+    /**
+     * Power and Stations button on a site callsign row. A row that hasn't
+     * been saved yet has no event to configure, so save the form first and
+     * then open the new callsign's own settings.
+     */
+    public function configureSiteCallsign(string $key): void
+    {
+        if (collect($this->siteCallsigns)->firstWhere('key', $key) === null || ! $this->persist()) {
+            return;
+        }
+
+        $eventId = collect($this->siteCallsigns)->firstWhere('key', $key)['event_id'] ?? null;
+
+        if ($eventId === null) {
+            return;
+        }
+
+        session()->flash('toast', ['title' => 'Success', 'description' => 'Event saved.', 'type' => 'success']);
+        $this->redirect(route('events.edit', $eventId), navigate: true);
+    }
+
+    /**
+     * Validate and save the form. Returns false when it stays on the form,
+     * either with an error or a warning about fields that locked mid-edit.
+     */
+    private function persist(): bool
+    {
         $this->authorizeMode();
 
         if ($this->linked_event_id !== null) {
@@ -1588,7 +1623,7 @@ class EventForm extends Component
                 if (appNow() > $newEndTime) {
                     $this->addError('end_time', 'Cannot set the end date before the current time on an active event.');
 
-                    return;
+                    return false;
                 }
             }
         }
@@ -1611,11 +1646,10 @@ class EventForm extends Component
                 timeout: 10000,
             );
 
-            return;
+            return false;
         }
 
-        session()->flash('toast', ['title' => 'Success', 'description' => 'Event saved.', 'type' => 'success']);
-        $this->redirect(route('events.index'), navigate: true);
+        return true;
     }
 
     private function createEvent(array $validated): void

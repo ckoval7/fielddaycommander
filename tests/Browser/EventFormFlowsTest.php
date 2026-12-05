@@ -277,6 +277,33 @@ it('lists the other callsigns at the site in Station Configuration', function (i
     'desktop 1280' => [1280, 800, false],
 ]);
 
+it('opens a newly added callsign\'s settings from its row before the form is saved', function (int $width, int $height, bool $touch) {
+    $second = upcomingLinkedSite();
+    $primaryId = $second->event->linked_event_id;
+    $this->actingAs($second->admin);
+
+    $page = openFormAt("/events/{$primaryId}/edit", $width, $height, $touch);
+    $page->click('[data-testid="add-site-callsign"]');
+    $page->wait(0.8)->type('[wire\\:model="siteCallsigns.1.callsign"]', 'N1TRD');
+    $page->select('select[wire\\:model\\.live="siteCallsigns.1.operating_class_id"]', (string) $second->config->operating_class_id);
+    $page->wait(0.8);
+
+    $button = '[data-testid="site-callsign-row"] button[wire\\:click^="configureSiteCallsign"]';
+    $page->assertVisible($button);
+    $page->script("() => document.querySelector('[data-testid=\\\"add-site-callsign\\\"]').scrollIntoView({ block: 'center' })");
+    $page->wait(0.3)->screenshot(false, "site-callsign-new-row-{$width}");
+    LayoutAudit::assertClean($page);
+
+    $page->click($button);
+    waitForScript($page, "location.pathname !== '/events/{$primaryId}/edit'");
+    $third = EventConfiguration::where('callsign', 'N1TRD')->firstOrFail()->event;
+    $page->assertPathIs("/events/{$third->id}/edit")->assertNoJavaScriptErrors();
+    expect($third->linked_event_id)->toBe($primaryId);
+})->with([
+    'phone 360' => [360, 740, true],
+    'desktop 1280' => [1280, 800, false],
+]);
+
 it('shows a linked callsign where its shared settings live', function (int $width, int $height, bool $touch) {
     $second = upcomingLinkedSite();
     $this->actingAs($second->admin);
