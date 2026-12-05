@@ -371,7 +371,6 @@
       <a class="sidebar-link" href="#user-roles">User Roles</a>
       <a class="sidebar-link" href="#stations">Stations</a>
       <a class="sidebar-link" href="#station-mode">Station Mode</a>
-      <a class="sidebar-link" href="#linked-events">More Than One Callsign at One Site</a>
       <a class="sidebar-link" href="#scheduling">Volunteer Scheduling</a>
       <a class="sidebar-link" href="#equipment">Equipment Tracking</a>
       <a class="sidebar-link" href="#safety">Safety Checklists</a>
@@ -395,6 +394,7 @@
     </div>
     <div class="sidebar-section">
       <div class="sidebar-section-title">Advanced</div>
+      <a class="sidebar-link" href="#linked-events">More Than One Callsign at One Site</a>
       <a class="sidebar-link" href="#offline">Offline Resilience</a>
       <a class="sidebar-link" href="#paper-transcription">Paper Log Transcription</a>
       <a class="sidebar-link" href="#network">Network Setup</a>
@@ -1004,35 +1004,6 @@
 
     <p>If a station is <a href="#stations">marked unavailable</a>, the station-mode screen shows a warning. Operators can still sign in to view the log, but they can't start a session until the station is marked ready.</p>
 
-    <h2 id="linked-events">More Than One Callsign at One Site</h2>
-
-    <h3>Add Callsigns</h3>
-    <p>On the main event's <strong>Station Configuration</strong> card, open <strong>More callsigns at this site</strong> and choose <strong>Add Callsign</strong>. Enter a unique callsign, operating class, and transmitter count. If the class allows GOTA, you can enter a separate GOTA callsign. Save the main event to create or update the other entries. Use <strong>Power and Stations</strong> to open a saved callsign's event form.</p>
-
-    <p>Set the event name, type, scoring rules, dates, section, location, public visitor details, and guestbook settings on the main event. The other callsigns pick up those settings when you save. A callsign's row fields lock when it has contacts or its event starts. That also locks the site's event type and start date.</p>
-
-    <h3>Share the Schedule and Guestbook</h3>
-    <p>All callsigns share shift roles, shifts, sign-ups, check-in, <strong>My Shifts</strong>, shift reminders, and the bulletin schedule and its reminders. Each callsign counts the shared volunteers and keeps its own stations, log, score, photos, safety checklist, and copy of the bulletin.</p>
-
-    <p>Visitors sign a shared guestbook, and <strong>Manage Guestbook</strong> opens it from any callsign. A verified Elected Official or Agency visit counts toward the corresponding bonus for every linked event that offers it.</p>
-
-    <h3>Switch Callsigns</h3>
-    <p>Use the callsign buttons in the sidebar's event menu to switch between current callsigns at the site. A callsign that ends early drops out of the switcher. The header countdown names the callsign you're working. A browser in station mode uses its station's callsign and hides the switcher. It stays on that callsign after sign-out or after leaving station mode. Resuming a session at another callsign switches the browser to that callsign.</p>
-
-    <p>The site name, logo, and tagline stay the same as you switch. Change them in <strong>System Settings &gt; Site Branding</strong>. If you haven't set a site name, the header uses the main event's callsign. The public page has a tab for each callsign with its own QSO count, score, band and mode grid, and sections worked. Switching tabs keeps the main event heading in place and updates the address so you can share that tab. In station mode the public page stays on the station's callsign. New section, QSO milestone, photo, and station notifications name the callsign they belong to. Open a notification to switch to that callsign.</p>
-
-    <h3>Commit Equipment and Log Contacts</h3>
-    <p>To commit gear that's already booked, use <strong>Commit to Another Event</strong> in the item's menu. You can also select already committed items for bulk commit. It reports which items are already committed to this event or another overlapping event. You'll see a warning when gear is committed to another callsign at the site, when you assign that gear to a station, or when you choose a primary radio already used as a primary radio by another callsign. For ARRL Field Day, the warning cites rule 6.2, which bars using a radio under more than one callsign.</p>
-
-    <p>If you log another callsign from the site or a site participant's callsign, the logger warns that those contacts don't count for QSO credit under the event rules.</p>
-
-    <h3>Remove or Clone Callsigns</h3>
-    <p>Choose <strong>Remove</strong> on a callsign's row and confirm if it has contacts. When you save, an entry with contacts is archived with its log. An entry without contacts is deleted. If you delete the main event by itself from the events list or its dashboard, the next callsign takes over the volunteer schedule, guestbook, and bulletin schedule. To remove the whole site, check the confirmation box and choose <strong>Delete All</strong>. Entries with contacts are archived in either case.</p>
-
-    <p>The events list shows a row per site with all its callsigns. Archived entries keep their own rows. Cloning the main event brings along its other callsigns as new entries.</p>
-
-    <p>On Docker or Helm, publish extra ports if you run external logger listeners for another callsign. See <a href="https://github.com/ckoval7/fielddaycommander/blob/main/DOCKER.md#running-two-callsigns">Running two callsigns in DOCKER.md</a> and the <a href="https://github.com/ckoval7/fielddaycommander/blob/main/charts/fd-commander/README.md#running-two-callsigns">Helm chart instructions</a>.</p>
-
     <!-- ═══════════════════════════════════════════ -->
     <!--  SCHEDULING                                -->
     <!-- ═══════════════════════════════════════════ -->
@@ -1531,6 +1502,39 @@
     <p>Each log entry shows the timestamp, the user who performed the action, the action type, and the IP address. Clicking an entry opens a detail modal with the full context, including any changes made. Critical security events are flagged with a warning indicator.</p>
 
     <p>You can filter the log by user, action type, date range, or IP address. Quick-filter buttons let you jump to the last 24 hours, last 7 days, or last 30 days. Results are paginated with 25, 50, 100, or 250 entries per page. The full filtered set can be downloaded as a CSV via the <strong>Export CSV</strong> button.</p>
+
+    <!-- ═══════════════════════════════════════════ -->
+    <!--  MORE THAN ONE CALLSIGN                    -->
+    <!-- ═══════════════════════════════════════════ -->
+
+    <h2 id="linked-events">More Than One Callsign at One Site</h2>
+
+    <h3>Add Callsigns</h3>
+    <p>On the main event's <strong>Station Configuration</strong> card, open <strong>More callsigns at this site</strong> and choose <strong>Add Callsign</strong>. Enter a unique callsign, operating class, and transmitter count. If the class allows GOTA, you can enter a separate GOTA callsign. Save the main event to create or update the other entries. Use <strong>Power and Stations</strong> to open a saved callsign's event form.</p>
+
+    <p>Set the event name, type, scoring rules, dates, section, location, public visitor details, and guestbook settings on the main event. The other callsigns pick up those settings when you save. A callsign's row fields lock when it has contacts or its event starts. That also locks the site's event type and start date.</p>
+
+    <h3>Share the Schedule and Guestbook</h3>
+    <p>All callsigns share shift roles, shifts, sign-ups, check-in, <strong>My Shifts</strong>, shift reminders, and the bulletin schedule and its reminders. Each callsign counts the shared volunteers and keeps its own stations, log, score, photos, safety checklist, and copy of the bulletin.</p>
+
+    <p>Visitors sign a shared guestbook, and <strong>Manage Guestbook</strong> opens it from any callsign. A verified Elected Official or Agency visit counts toward the corresponding bonus for every linked event that offers it.</p>
+
+    <h3>Switch Callsigns</h3>
+    <p>Use the callsign buttons in the sidebar's event menu to switch between current callsigns at the site. A callsign that ends early drops out of the switcher. The header countdown names the callsign you're working. A browser in station mode uses its station's callsign and hides the switcher. It stays on that callsign after sign-out or after leaving station mode. Resuming a session at another callsign switches the browser to that callsign.</p>
+
+    <p>The site name, logo, and tagline stay the same as you switch. Change them in <strong>System Settings &gt; Site Branding</strong>. If you haven't set a site name, the header uses the main event's callsign. The public page has a tab for each callsign with its own QSO count, score, band and mode grid, and sections worked. Switching tabs keeps the main event heading in place and updates the address so you can share that tab. In station mode the public page stays on the station's callsign. New section, QSO milestone, photo, and station notifications name the callsign they belong to. Open a notification to switch to that callsign.</p>
+
+    <h3>Commit Equipment and Log Contacts</h3>
+    <p>To commit gear that's already booked, use <strong>Commit to Another Event</strong> in the item's menu. You can also select already committed items for bulk commit. It reports which items are already committed to this event or another overlapping event. You'll see a warning when gear is committed to another callsign at the site, when you assign that gear to a station, or when you choose a primary radio already used as a primary radio by another callsign. For ARRL Field Day, the warning cites rule 6.2, which bars using a radio under more than one callsign.</p>
+
+    <p>If you log another callsign from the site or a site participant's callsign, the logger warns that those contacts don't count for QSO credit under the event rules.</p>
+
+    <h3>Remove or Clone Callsigns</h3>
+    <p>Choose <strong>Remove</strong> on a callsign's row and confirm if it has contacts. When you save, an entry with contacts is archived with its log. An entry without contacts is deleted. If you delete the main event by itself from the events list or its dashboard, the next callsign takes over the volunteer schedule, guestbook, and bulletin schedule. To remove the whole site, check the confirmation box and choose <strong>Delete All</strong>. Entries with contacts are archived in either case.</p>
+
+    <p>The events list shows a row per site with all its callsigns. Archived entries keep their own rows. Cloning the main event brings along its other callsigns as new entries.</p>
+
+    <p>On Docker or Helm, publish extra ports if you run external logger listeners for another callsign. See <a href="https://github.com/ckoval7/fielddaycommander/blob/main/DOCKER.md#running-two-callsigns">Running two callsigns in DOCKER.md</a> and the <a href="https://github.com/ckoval7/fielddaycommander/blob/main/charts/fd-commander/README.md#running-two-callsigns">Helm chart instructions</a>.</p>
 
     <!-- ═══════════════════════════════════════════ -->
     <!--  OFFLINE RESILIENCE                        -->
