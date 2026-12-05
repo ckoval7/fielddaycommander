@@ -182,14 +182,13 @@ class GuestbookForm extends Component
     }
 
     /**
-     * How a visitor who isn't confirmed at the event can still sign in person.
+     * What to tell a visitor the form guessed is online. Location and local
+     * subnets only pick the default; the visitor can always change it.
      */
     #[Computed]
     public function inPersonHint(): string
     {
-        return $this->hasLocalSubnets
-            ? 'To sign in person, connect to the event network or allow location access and tap Check location again.'
-            : 'To sign in person, allow location access and tap Check location again.';
+        return "If you're at the event, choose In Person.";
     }
 
     /**
@@ -299,12 +298,6 @@ class GuestbookForm extends Component
         // Validate the form
         $validated = $this->validate();
 
-        if ($validated['presence_type'] === PresenceType::InPerson->value && ! $this->canSignInPerson()) {
-            $this->addError('presence_type', $this->inPersonRefusal());
-
-            return;
-        }
-
         // Parse the name into first and last
         $nameParts = $this->parseFullName($validated['name']);
 
@@ -345,54 +338,6 @@ class GuestbookForm extends Component
 
         // Emit event for GuestbookList to refresh
         $this->dispatch('guestbook-entry-created');
-    }
-
-    /**
-     * Whether this visitor may sign as In Person.
-     *
-     * With no coordinates and no local subnets there is nothing to check, so
-     * the visitor's choice stands. Otherwise a visitor on a listed subnet
-     * always may, and so may one whose browser placed them within the
-     * detection radius. A kiosk never asks for location, so it must be on a
-     * listed subnet when the event lists any. Browsers only share location
-     * over HTTPS, so on a plain-HTTP site with coordinates but no subnets
-     * there is no way to check, and the visitor's choice stands.
-     */
-    protected function canSignInPerson(): bool
-    {
-        if (! $this->hasEventLocation && ! $this->hasLocalSubnets) {
-            return true;
-        }
-
-        if ($this->onEventNetwork) {
-            return true;
-        }
-
-        if ($this->kiosk) {
-            return ! $this->hasLocalSubnets;
-        }
-
-        if ($this->nearEvent) {
-            return true;
-        }
-
-        return ! $this->hasLocalSubnets && ! request()->isSecure();
-    }
-
-    /**
-     * Why an In Person entry was refused, and what to do about it.
-     */
-    protected function inPersonRefusal(): string
-    {
-        if ($this->kiosk) {
-            return 'This kiosk is off the event network and can\'t take In Person entries. Ask an organizer to add its network under Local Subnets in Guestbook Settings.';
-        }
-
-        if (! $this->hasEventLocation) {
-            return 'Your visit couldn\'t be confirmed. Connect to the event network to sign in person, or choose Online.';
-        }
-
-        return 'Your visit couldn\'t be confirmed. '.$this->inPersonHint.' You can also choose Online.';
     }
 
     /**

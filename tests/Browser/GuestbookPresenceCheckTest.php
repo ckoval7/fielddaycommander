@@ -72,31 +72,20 @@ it('lets a phone on a listed subnet sign in person with location blocked', funct
     expect(GuestbookEntry::where('first_name', 'Nora')->sole()->presence_type)->toBe(PresenceType::InPerson);
 });
 
-it('refuses an in-person entry from a phone off the network with location blocked', function () {
+it('lets a phone off the network with location blocked switch to In Person and sign', function () {
     $this->scene->config->update(['guestbook_local_subnets' => ['10.0.0.0/8']]);
 
     $page = visit('/guestbook')->on()->mobile()->resize(360, 740);
     guestbookWaitForText($page, 'Location access is blocked. Online is selected.');
-    $page->assertSee('To sign in person, connect to the event network or allow location access and tap Check location again.');
+    $page->assertSee("If you're at the event, choose In Person.");
+    LayoutAudit::assertClean($page);
 
     $page->click('input[value="in_person"]');
     guestbookSign($page, 'Remy Remote');
-    guestbookWaitForText($page, "Your visit couldn't be confirmed.");
-
-    // The floating error summary covers the form by design; close it to check the inline message
-    $page->click('[aria-label="Hide error summary"]');
-    $page->wait(0.5);
-    LayoutAudit::assertClean($page);
-
-    expect(GuestbookEntry::where('first_name', 'Remy')->exists())->toBeFalse();
-
-    // Online still works for the same visitor
-    $page->click('input[value="online"]');
-    $page->click('button[type="submit"]:has-text("Sign Guestbook")');
     guestbookWaitForText($page, 'Your guestbook entry has been recorded.');
     $page->assertNoJavaScriptErrors();
 
-    expect(GuestbookEntry::where('first_name', 'Remy')->sole()->presence_type)->toBe(PresenceType::Online);
+    expect(GuestbookEntry::where('first_name', 'Remy')->sole()->presence_type)->toBe(PresenceType::InPerson);
 });
 
 it('lets a phone the browser places within the radius sign in person', function () {
