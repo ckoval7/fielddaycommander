@@ -5,7 +5,6 @@
 <div
     x-data="{
         hasLocation: @js($this->hasEventLocation),
-        hasSubnets: @js($this->hasLocalSubnets),
         onEventNetwork: @js($this->onEventNetwork),
         inPersonHint: @js($kiosk ? '' : $this->inPersonHint),
         kiosk: @js($kiosk),
@@ -28,32 +27,22 @@
 
             if (this.hasLocation) {
                 this.detectLocation();
-            } else if (this.hasSubnets) {
-                this.locationStatus = 'online';
-                this.locationMessage = 'To sign in person, connect to the event network.';
             }
         },
 
         detectLocation() {
             {{-- Browsers only allow location on HTTPS, and field sites often serve plain HTTP.
-                 With local subnets listed, the event network is the only way to sign in person;
-                 otherwise leave the choice to the visitor rather than guessing they're remote. --}}
+                 Leave the choice to the visitor rather than guessing they're remote. --}}
             if (!window.isSecureContext) {
                 this.locationStatus = 'unsupported';
-                if (this.hasSubnets) {
-                    this.locationMessage = 'This page can\'t check your location. Online is selected. To sign in person, connect to the event network.';
-                    $wire.locationUnavailable();
-                } else {
-                    this.locationMessage = 'Choose In Person or Online below.';
-                    $wire.clearPresenceType();
-                }
+                this.locationMessage = 'Choose In Person or Online below.';
+                $wire.clearPresenceType();
                 return;
             }
 
             if (!navigator.geolocation) {
                 this.locationStatus = 'unsupported';
-                this.locationMessage = 'Your browser can\'t check your location. Online is selected.'
-                    + (this.hasSubnets ? ' To sign in person, connect to the event network.' : '');
+                this.locationMessage = `Your browser can't check your location. Online is selected. ${this.inPersonHint}`;
                 $wire.locationUnavailable();
                 return;
             }
@@ -63,7 +52,7 @@
 
             navigator.geolocation.getCurrentPosition(
                 async (position) => {
-                    {{-- The server measures the distance and decides; the browser only reports where it is --}}
+                    {{-- The server measures the distance and picks the default; the browser only reports where it is --}}
                     const result = await $wire.reportPosition(position.coords.latitude, position.coords.longitude);
 
                     if (!result) {
@@ -79,8 +68,7 @@
                         this.locationMessage = `You're within the event's check-in radius (${this.formatDistance(result.distance)} away). In Person is selected.`;
                     } else {
                         this.locationStatus = 'online';
-                        this.locationMessage = `You're outside the event's check-in radius (${this.formatDistance(result.distance)} away). Online is selected.`
-                            + (this.hasSubnets ? ' To sign in person, connect to the event network.' : '');
+                        this.locationMessage = `You're outside the event's check-in radius (${this.formatDistance(result.distance)} away). Online is selected. ${this.inPersonHint}`;
                     }
                 },
                 (error) => {
