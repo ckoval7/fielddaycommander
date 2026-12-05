@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Run a Hosted Event on a Local Server - Field Day Commander</title>
+<meta name="description" content="Move your hosted club to a Field Day Commander server at the site, run the event there, and bring the event data back to your hosted site.">
+<link rel="canonical" href="https://fielddaycommander.org/how-to/local-server.html">
+<meta property="og:site_name" content="Field Day Commander">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Run a Hosted Event on a Local Server - Field Day Commander">
+<meta property="og:description" content="Move your hosted club to a Field Day Commander server at the site, run the event there, and bring the event data back to your hosted site.">
+<meta property="og:url" content="https://fielddaycommander.org/how-to/local-server.html">
+<meta property="og:image" content="https://fielddaycommander.org/og-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Field Day Commander dashboard during Field Day: total score, QSOs per hour, sections worked, and QSOs per band">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Run a Hosted Event on a Local Server - Field Day Commander">
+<meta name="twitter:description" content="Move your hosted club to a Field Day Commander server at the site, run the event there, and bring the event data back to your hosted site.">
+<meta name="twitter:image" content="https://fielddaycommander.org/og-image.png">
+<meta name="twitter:image:alt" content="Field Day Commander dashboard during Field Day: total score, QSOs per hour, sections worked, and QSOs per band">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../fd-commander.css">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<div class="topo-bg"></div>
+
+<nav></nav>
+<script src="../nav.js"></script>
+
+<section class="page-hero" style="padding-bottom:2rem;">
+  <div class="container">
+    <h1>Run a Hosted Event on a <span class="gradient">Local Server</span></h1>
+    <p>Move your hosted club to a Field Day Commander server at the operating site, run the event there, and bring the results back.</p>
+  </div>
+</section>
+
+<section style="padding-top:0;">
+  <div class="container">
+    <div class="guide-layout">
+      <div class="guide-breadcrumb">
+        <a href="index.html">How-To Guides</a> &rsaquo; Run a Hosted Event on a Local Server
+      </div>
+
+      <p>If your club is hosted on fieldday.tools and the operating site has poor internet, you can run the event on a Field Day Commander server at the site instead, whether that's a Linux, Docker, or Windows install. Your hosted site is closed while you're away, and you bring the event data back to it afterward.</p>
+      <p>Everything here happens in your club management portal, the page you sign in to at fieldday.tools, and on the server at the site.</p>
+
+      <h2>What You Need</h2>
+      <ul>
+        <li>Access to your club management portal as the club's owner.</li>
+        <li>A Field Day Commander server at the site, running Field Day Commander 26.12.2 or newer, and at least the version your hosted site runs. The <strong>Local server</strong> page shows the exact minimum. Set one up with the <a href="install.html">Linux install guide</a>, the <a href="../fd-commander-docs.html#docker">Docker instructions</a>, or the <a href="windows-server.html">Windows installer</a>. Linux and Docker are the recommended options.</li>
+        <li>A way to keep the download private. It's a full copy of your club's data.</li>
+      </ul>
+
+      <h2>Step 1: Move Your Club</h2>
+      <p>In your club management portal, open <strong>Local server</strong> from the menu. Starting the move closes your hosted site, takes a backup, and prepares a download with all your club's data. You'll get an email when the download is ready, usually within a few minutes.</p>
+      <p>Type your club's site name (the part before <code>.fieldday.tools</code>) or the full address in the confirmation box under <strong>Move to a local server</strong>, then press <strong>Move to a local server</strong>.</p>
+      <p>The hosted site closes to visitors as soon as you start. Members can sign in there again once it reopens.</p>
+      <div class="callout info">
+        <div class="callout-title">Update needed</div>
+        <p>If the page says “Your hosted site needs a Field Day Commander update before you can move it,” your hosted site is on a version that's too old for this. Contact support from the portal's <strong>Support</strong> page.</p>
+      </div>
+
+      <h2>Step 2: Download the File</h2>
+      <p>When the email arrives, return to the <strong>Local server</strong> page. The <strong>Your club is on your local server</strong> card has a <strong>Download the file</strong> button with the file size beside it. You can download it again from that page as long as the hosted site is closed.</p>
+      <div class="callout danger">
+        <div class="callout-title">Keep the file private</div>
+        <p>The file includes the site's secret key. With that key, anyone who gets the file can read the saved secrets for members' authenticator apps and generate their two-factor sign-in codes. Keep the file as private as a password.</p>
+      </div>
+
+      <h2>Step 3: Restore It on the Local Server</h2>
+      <p>Do this before the event, with time to spare. Use the section for the kind of server you have.</p>
+
+      <h3>Linux server</h3>
+      <p>Copy the downloaded ZIP to your home folder on the server first, for example with <code>scp</code> (see <a href="ssh-basics.html">SSH Basics</a>). Replace <code>&lt;file&gt;</code> below with its filename. These commands put the file where the app can read it, stop the services, and restore it.</p>
+      <div class="code-block">
+        <div class="command-header"><strong>On the server</strong><span>Terminal or SSH session</span></div>
+        <pre class="command-body"><span class="cmd">sudo -u fdcommander mkdir -p /var/www/fd-commander/storage/backups</span>
+<span class="cmd">sudo install -o fdcommander -m 600 ~/&lt;file&gt; /var/www/fd-commander/storage/backups/</span>
+<span class="cmd">sudo systemctl stop fdcommander fdcommander-queue fdcommander-scheduler fdcommander-reverb</span>
+<span class="cmd">cd /var/www/fd-commander</span>
+<span class="cmd">sudo -u fdcommander php artisan backup:restore storage/backups/&lt;file&gt; --force --no-settings</span></pre>
+      </div>
+      <p>The command shows what's in the backup, saves a safety backup of the server's current data, and loads the backup, running any database updates.</p>
+      <div class="callout warning">
+        <div class="callout-title">If the restore reports partial data</div>
+        <p>If the restore says the data may be partly restored, restore the safety backup it names before you start the services again.</p>
+      </div>
+      <p>Next, copy your club's key into the server's settings. The restore leaves <code>.env</code> alone, because it belongs to root. Show the key from the ZIP, then open <code>.env</code> and replace its <code>APP_KEY</code> line with that one. Keep everything else, including the database password. Using your club's key matters: the backup you upload later has to use it, or the hosted site will refuse the backup.</p>
+      <div class="code-block">
+        <div class="command-header"><strong>On the server</strong><span>Terminal or SSH session</span></div>
+        <pre class="command-body"><span class="cmd">unzip -p ~/&lt;file&gt; settings.env | grep APP_KEY</span>
+<span class="cmd">sudo nano /var/www/fd-commander/.env</span></pre>
+      </div>
+      <p>Then apply the key, start the services, and delete the ZIP from your home folder, since it holds the key:</p>
+      <div class="code-block">
+        <div class="command-header"><strong>On the server</strong><span>Terminal or SSH session</span></div>
+        <pre class="command-body"><span class="cmd">sudo -u fdcommander php artisan optimize</span>
+<span class="cmd">sudo systemctl start fdcommander fdcommander-queue fdcommander-scheduler fdcommander-reverb</span>
+<span class="cmd">rm ~/&lt;file&gt;</span></pre>
+      </div>
+
+      <h3>Docker server</h3>
+      <p>The download is a ZIP file. Copy it to the Docker host, then replace <code>&lt;file&gt;</code> below with its filename. These commands stop the services, copy the file into the app container, and restore it.</p>
+      <div class="code-block">
+        <div class="command-header"><strong>On the Docker host</strong><span>Terminal or SSH session, in the folder with docker-compose.yml</span></div>
+        <pre class="command-body"><span class="cmd">docker compose exec app supervisorctl stop octane reverb queue-worker scheduler</span>
+<span class="cmd">docker compose exec app mkdir -p /app/storage/backups</span>
+<span class="cmd">docker compose cp &lt;file&gt; app:/app/storage/backups/</span>
+<span class="cmd">docker compose exec app php artisan backup:restore /app/storage/backups/&lt;file&gt; --force</span></pre>
+      </div>
+      <div class="callout warning">
+        <div class="callout-title">If the restore reports partial data</div>
+        <p>If the MySQL restore says the data may be partly restored, restore the safety backup it names before you start the services again.</p>
+      </div>
+      <p>Next, open the ZIP and find <code>settings.env</code>. Copy its <code>APP_KEY</code> line into the <code>.env</code> file on the Docker host. Keep the host's own <code>DB_PASSWORD</code> and <code>DB_ROOT_PASSWORD</code>. Using your club's key matters: the backup you upload later has to use it, or the hosted site will refuse the backup.</p>
+      <p>Then apply the key and bring the services back up:</p>
+      <div class="code-block">
+        <div class="command-header"><strong>On the Docker host</strong><span>Terminal or SSH session, in the folder with docker-compose.yml</span></div>
+        <pre class="command-body"><span class="cmd">docker compose up -d</span></pre>
+      </div>
+      <h3>Windows server</h3>
+      <ol>
+        <li>Copy the downloaded file to the server.</li>
+        <li>In the Start menu's <strong>Field Day Commander</strong> folder, open <strong>Restore Field Day Commander from a Backup</strong> and approve the administrator prompt.</li>
+        <li>Choose the downloaded file, review what's shown, and confirm.</li>
+      </ol>
+      <p>When it finishes, the tool says the server can be used for the event.</p>
+
+      <p>Members sign in on the local server with the same accounts they use on the hosted site, because it's a copy of the same data. Two-factor codes keep working because the key came across.</p>
+
+      <h2>Step 4: Run the Event</h2>
+      <p>Run the event on the local server as usual. Operators connect to it the way they would to any Field Day Commander server. The <a href="lan-setup.html">LAN guide</a> covers the network at the site.</p>
+
+      <h3>Send visitors to the local server (optional)</h3>
+      <p>While your hosted site is closed, visitors to its address see a copy of your club's public page from before the move. If the local server can be reached from the internet, you can send them there instead. On the <strong>Local server</strong> page, under <strong>Your public page</strong>, enter the server's web address in <strong>Local server address</strong> and press <strong>Use this address</strong>. The address has to start with <code>http://</code> or <code>https://</code> and can't be under <code>fieldday.tools</code>. Visitors then land on the same page on the local server. Press <strong>Show the away page</strong> to go back to the copy.</p>
+
+      <h2>Step 5: Make a Backup After the Event</h2>
+      <p>Take a fresh backup after the last contact, so it has everything. Any backup made on the local server after you restored the download can be uploaded, but the last one holds the whole event.</p>
+
+      <h3>Linux server</h3>
+      <div class="code-block">
+        <div class="command-header"><strong>On the server</strong><span>Terminal or SSH session</span></div>
+        <pre class="command-body"><span class="cmd">cd /var/www/fd-commander</span>
+<span class="cmd">sudo -u fdcommander php artisan backup:create --for-check-in</span></pre>
+      </div>
+      <p>The command saves the ZIP in <code>/var/www/fd-commander/storage/backups</code> and prints the file's path. The <code>--for-check-in</code> option makes it fail unless the server was set up from the move download.</p>
+      <p>The ZIP belongs to <code>fdcommander</code>, so copy it to your home folder as yourself first, then copy it to the computer you'll upload from, as in <a href="backup-restore.html#copying-backups-off-the-server">Copy Backups Manually</a>. Replace <code>&lt;path&gt;</code> with the path the command printed.</p>
+      <div class="code-block">
+        <div class="command-header"><strong>On the server</strong><span>Terminal or SSH session</span></div>
+        <pre class="command-body"><span class="cmd">sudo install -o "$USER" -m 600 &lt;path&gt; ~/</span></pre>
+      </div>
+      <p>The upload needs this ZIP. The files made by the regular <code>backup.sh</code> schedule in <a href="backup-restore.html">Back Up and Restore</a> can't be uploaded.</p>
+
+      <h3>Docker server</h3>
+      <p>This command writes the backup to <code>fd-commander-check-in.zip</code> in the current folder.</p>
+      <div class="code-block">
+        <div class="command-header"><strong>On the Docker host</strong><span>Terminal or SSH session, in the folder with docker-compose.yml</span></div>
+        <pre class="command-body"><span class="cmd">docker compose exec -T app php artisan backup:create --stdout --for-check-in &gt; fd-commander-check-in.zip</span></pre>
+      </div>
+      <p>Keep the <code>-T</code>, which preserves the ZIP's bytes. The <code>--for-check-in</code> option makes the command fail unless the server has your club's move information. If it fails, delete the ZIP, because it isn't a usable backup.</p>
+
+      <h3>Windows server</h3>
+      <p>In the Start menu's <strong>Field Day Commander</strong> folder, open <strong>Back Up Field Day Commander</strong> and approve the administrator prompt. The message says the backup can be used to reopen your hosted site and to upload it under <strong>Bring your club back</strong> on the <strong>Local server</strong> page. It offers to show the file in File Explorer.</p>
+
+      <h2>Step 6: Upload the Backup</h2>
+      <ol>
+        <li>Open <strong>Local server</strong> in your club management portal.</li>
+        <li>Under <strong>Bring your club back</strong>, choose the file in <strong>Local server backup</strong>.</li>
+        <li>Press <strong>Upload and bring back</strong>. A progress bar shows the percentage as the file uploads in parts. Keep the page open until it finishes.</li>
+      </ol>
+      <p>The hosted site checks that the backup is for your club and this move, loads it, and reopens. You'll get an email when the site is back.</p>
+      <p>If the upload went through but loading failed, a <strong>Try loading it again</strong> button appears. It retries with the backup that's already uploaded.</p>
+
+      <h2>Bring Your Site Back Without the File</h2>
+      <p>If you decide not to use the local server, or something went wrong there, use the <strong>Bring my site back without the file</strong> card. Type your site name or full address and press <strong>Bring my site back</strong>.</p>
+      <p>The hosted site reopens with the data from when you moved it. Changes made on the local server stay there, and uploading a backup is how you bring them across. If a backup was already loaded but the site didn't reopen, this button reopens it with that backup.</p>
+
+      <h2>Troubleshooting</h2>
+      <h3>This backup uses a different secret key</h3>
+      <p>The backup wasn't made on the server where you restored the download. On Linux or Docker, it can also mean the <code>APP_KEY</code> wasn't copied into <code>.env</code> before the backup. Fix the key or use the right server, then make a new backup and upload it.</p>
+      <h3>This backup is for a different club or move</h3>
+      <p>The backup came from a server set up for another club or an earlier move. Upload a backup made after you restored this move's download.</p>
+      <h3>We couldn't verify this backup</h3>
+      <p>The backup was made before you restored this move's download, or on a server that never had it. Make a new backup on the server where you restored the download.</p>
+      <h3>Your backup requires a newer version of Field Day Commander</h3>
+      <p>Your local server is newer than your hosted site. Staff are notified. Try again after they update the hosted site.</p>
+      <h3>Your hosted site needs more storage for this backup</h3>
+      <p>Contact staff through the <strong>More resources</strong> page in your portal.</p>
+      <h3>The upload stops partway, or says part of it didn't come through</h3>
+      <p>Check the internet connection on the computer you're uploading from, then upload the file again.</p>
+      <h3>The backup command fails on Linux or Docker</h3>
+      <p>The server wasn't set up from the move download. Restore the download first (Step 3), then make the backup again. On Docker, delete the ZIP the failed command left behind.</p>
+
+      <h2>Quick Reference</h2>
+      <div class="table-wrap">
+        <table class="port-table">
+          <thead><tr><th>Task</th><th>Where</th></tr></thead>
+          <tbody>
+            <tr><td>Start the move</td><td>Portal &gt; <strong>Local server</strong> &gt; <strong>Move to a local server</strong></td></tr>
+            <tr><td>Download the file</td><td><strong>Local server</strong> &gt; <strong>Download the file</strong></td></tr>
+            <tr><td>Restore on Linux</td><td><code>sudo -u fdcommander php artisan backup:restore storage/backups/&lt;file&gt; --force --no-settings</code> in <code>/var/www/fd-commander</code>, then copy the <code>APP_KEY</code> into <code>.env</code> (Step 3)</td></tr>
+            <tr><td>Restore on Docker</td><td><code>docker compose exec app php artisan backup:restore /app/storage/backups/&lt;file&gt; --force</code>, then copy the <code>APP_KEY</code> into <code>.env</code> (Step 3)</td></tr>
+            <tr><td>Restore on Windows</td><td>Start menu &gt; <strong>Field Day Commander</strong> &gt; <strong>Restore Field Day Commander from a Backup</strong></td></tr>
+            <tr><td>Back up on Linux</td><td><code>sudo -u fdcommander php artisan backup:create --for-check-in</code> in <code>/var/www/fd-commander</code></td></tr>
+            <tr><td>Back up on Docker</td><td><code>docker compose exec -T app php artisan backup:create --stdout --for-check-in &gt; fd-commander-check-in.zip</code></td></tr>
+            <tr><td>Back up on Windows</td><td>Start menu &gt; <strong>Field Day Commander</strong> &gt; <strong>Back Up Field Day Commander</strong></td></tr>
+            <tr><td>Upload the backup</td><td><strong>Local server</strong> &gt; <strong>Bring your club back</strong> &gt; <strong>Upload and bring back</strong></td></tr>
+            <tr><td>Reopen without the file</td><td><strong>Local server</strong> &gt; <strong>Bring my site back</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>For regular backups on any server, see <a href="backup-restore.html">Back Up and Restore</a>.</p>
+
+      <div class="guide-nav" role="navigation" aria-label="Guide navigation">
+        <a href="index.html">All Guides</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer></footer>
+<script src="../footer.js"></script>
+<script src="../toc.js"></script>
+<script src="guide-nav.js"></script>
+
+</body>
+</html>
