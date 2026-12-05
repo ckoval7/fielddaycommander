@@ -10,7 +10,7 @@ Work flows **feature branch → `dev` → `main`**. `CONTRIBUTING.md` is the pub
 | Branch | Holds | Only merges in from |
 |--------|-------|---------------------|
 | `main` (protected) | The latest release; tags live here | `dev`, fast-forward only, at release time |
-| `dev` (protected) | Finished work for the next release | Feature branches |
+| `dev` (protected) | Finished work for the next release; `VERSION` reads `YY.MM.N-dev` for that release (see the `release` skill) | Feature branches |
 | `feature/demo-mode` | `dev` plus demo-only code; deployed as the demo site | `dev`, plus demo-only commits |
 
 The repo is used from two checkouts that sit side by side:

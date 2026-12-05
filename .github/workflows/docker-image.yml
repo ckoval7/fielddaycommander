@@ -115,8 +115,8 @@ jobs:
 
       - run: echo "PLATFORM_PAIR=${PLATFORM//\//-}" >> "$GITHUB_ENV"
 
-      # dev's VERSION still names the last release, so a pre-release would
-      # report the wrong version. For a release this changes nothing.
+      # dev's VERSION names the next release with a -dev suffix, so a
+      # pre-release would report YY.MM.N-dev. For a release this changes nothing.
       - name: Stamp the tag's version
         env:
           VERSION: ${{ needs.meta.outputs.version }}
