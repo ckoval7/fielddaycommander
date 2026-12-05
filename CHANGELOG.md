@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 26.12.1 - 2026-12-05
+
 ### Added
 
 - Add your own items to a General Safety checklist in **Manage Safety Checklist** for any event, including Winter Field Day. Volunteers with a shift at the event and anyone who can manage shifts can check them off on **Site Safety**. General Safety items don't count toward the Safety Officer or Site Responsibilities bonus.
