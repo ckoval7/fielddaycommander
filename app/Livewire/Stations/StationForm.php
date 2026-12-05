@@ -28,8 +28,6 @@ class StationForm extends Component
     private const STATION_TYPE_ERROR = 'A station can only be one type: GOTA, VHF/UHF Only, or Satellite.';
 
     // Modal state
-    public bool $showModal = false;
-
     // Station being edited (null for create mode)
     public ?int $stationId = null;
 
@@ -414,59 +412,13 @@ class StationForm extends Component
                 'css' => 'alert-warning',
             ];
 
-        // Close modal, redirect, or stay on page
-        if ($this->showModal) {
-            $this->dispatch('toast', $toastData);
-            $this->closeModal();
-        } elseif ($this->stationId) {
+        if ($this->stationId) {
             // Update: stay on edit page, show toast
             $this->dispatch('toast', $toastData);
         } else {
             // Create: redirect to edit page on Equipment tab
             session()->flash('toast', $toastData);
             $this->redirect(route('stations.edit', $station).'?tab=equipment', navigate: true);
-        }
-    }
-
-    public function openModal(?int $stationId = null): void
-    {
-        $this->resetForm();
-        $this->stationId = $stationId;
-
-        if ($stationId) {
-            $this->loadStation();
-        }
-
-        $this->searchRadios();
-        $this->showModal = true;
-    }
-
-    public function closeModal(): void
-    {
-        $this->showModal = false;
-        $this->resetForm();
-    }
-
-    public function resetForm(): void
-    {
-        $this->reset([
-            'stationId',
-            'name',
-            'hostname',
-            'event_configuration_id',
-            'radio_equipment_id',
-            'is_gota',
-            'is_vhf_only',
-            'is_satellite',
-            'max_power_watts',
-            'power_source_description',
-            'power_source',
-        ]);
-
-        // Reset to context event (session-overridden or active event)
-        $activeEvent = app(EventContextService::class)->getContextEvent();
-        if ($activeEvent) {
-            $this->event_configuration_id = $activeEvent->eventConfiguration?->id;
         }
     }
 
@@ -495,15 +447,15 @@ class StationForm extends Component
         }
     }
 
-    private function validateStationTypeExclusivity(mixed $value, bool $hasConflict, \Closure $fail): void
-    {
-        if ($value && $hasConflict) {
-            $fail(self::STATION_TYPE_ERROR);
-        }
-    }
-
     protected function rules(): array
     {
+        /** VHF-only, satellite and GOTA are mutually exclusive station types. */
+        $exclusiveStationType = fn (bool $hasConflict): \Closure => function (string $attribute, mixed $value, \Closure $fail) use ($hasConflict): void {
+            if ($value && $hasConflict) {
+                $fail(self::STATION_TYPE_ERROR);
+            }
+        };
+
         return [
             'name' => [
                 'required',
@@ -525,8 +477,8 @@ class StationForm extends Component
                     ->ignore($this->stationId),
             ],
             'is_gota' => ['boolean', fn ($attribute, $value, $fail) => $this->validateGota($value, $fail)],
-            'is_vhf_only' => ['boolean', fn ($attribute, $value, $fail) => $this->validateStationTypeExclusivity($value, $this->is_gota || $this->is_satellite, $fail)],
-            'is_satellite' => ['boolean', fn ($attribute, $value, $fail) => $this->validateStationTypeExclusivity($value, $this->is_gota || $this->is_vhf_only, $fail)],
+            'is_vhf_only' => ['boolean', $exclusiveStationType($this->is_gota || $this->is_satellite)],
+            'is_satellite' => ['boolean', $exclusiveStationType($this->is_gota || $this->is_vhf_only)],
             'max_power_watts' => [
                 'nullable',
                 'integer',

@@ -198,10 +198,10 @@
                     @if($editingEntryId)
                         <x-button
                             label="Update Transmission"
-                            wire:click="updateScheduleEntry"
+                            wire:click="saveScheduleEntry"
                             class="btn-primary btn-sm"
                             icon="phosphor-check"
-                            spinner="updateScheduleEntry"
+                            spinner="saveScheduleEntry"
                         />
                         <x-button
                             label="Cancel"
@@ -212,10 +212,10 @@
                     @else
                         <x-button
                             label="Add Transmission"
-                            wire:click="addScheduleEntry"
+                            wire:click="saveScheduleEntry"
                             class="btn-primary btn-sm"
                             icon="phosphor-plus"
-                            spinner="addScheduleEntry"
+                            spinner="saveScheduleEntry"
                         />
                     @endif
                 </div>

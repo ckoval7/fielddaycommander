@@ -940,20 +940,12 @@ class EventConfiguration extends Model
      */
     public function isLocked(): bool
     {
-        // If has contacts, it's locked
         if ($this->hasContacts()) {
             return true;
         }
 
-        if ($this->event?->linked_event_id !== null) {
-            return false;
-        }
+        $event = $this->event;
 
-        // If event has started, it's locked
-        if ($this->event && $this->event->start_time <= appNow()) {
-            return true;
-        }
-
-        return false;
+        return $event !== null && $event->linked_event_id === null && $event->start_time <= appNow();
     }
 }
