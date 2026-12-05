@@ -6,6 +6,7 @@
 namespace App\Livewire\Events;
 
 use App\Enums\VisitorCategory;
+use App\Livewire\Concerns\DeletesSiteEvents;
 use App\Livewire\Concerns\HasBandModeGrid;
 use App\Models\AuditLog;
 use App\Models\Band;
@@ -31,6 +32,7 @@ use Livewire\Component;
 class EventDashboard extends Component
 {
     use AuthorizesRequests;
+    use DeletesSiteEvents;
     use HasBandModeGrid;
 
     public Event $event;
@@ -467,9 +469,7 @@ class EventDashboard extends Component
 
         $event = $this->event;
 
-        if ($blocker = $event->linkedEventsDeleteBlocker()) {
-            $this->dispatch('notify', title: 'Event Not Deleted', description: $blocker, type: 'error');
-
+        if ($this->offerSiteDeleteChoices($event)) {
             return;
         }
 
@@ -489,6 +489,12 @@ class EventDashboard extends Component
             session()->flash('toast', ['title' => 'Event Deleted', 'description' => "Event '{$event->name}' has been permanently deleted.", 'type' => 'success']);
         }
 
+        $this->redirect(route('events.index'), navigate: true);
+    }
+
+    protected function siteEventDeleted(string $message): void
+    {
+        session()->flash('toast', ['title' => 'Event Deleted', 'description' => $message, 'type' => 'success']);
         $this->redirect(route('events.index'), navigate: true);
     }
 
