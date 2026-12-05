@@ -11,6 +11,7 @@ use App\Support\DeveloperMode;
 use App\Support\StationMode;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -324,6 +325,20 @@ class User extends Authenticatable implements MustVerifyEmail
         }
 
         return $this->call_sign;
+    }
+
+    /**
+     * The user's first and last name, or their call sign when neither is set.
+     *
+     * @return Attribute<string, never>
+     */
+    protected function fullName(): Attribute
+    {
+        return Attribute::get(function (): string {
+            $name = trim(($this->first_name ?? '').' '.($this->last_name ?? ''));
+
+            return $name !== '' ? $name : (string) $this->call_sign;
+        });
     }
 
     /**

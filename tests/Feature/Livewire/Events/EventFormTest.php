@@ -1983,3 +1983,30 @@ test('a saved year that matches the name still follows it when the event is rena
         ->set('name', 'Field Day 2027')
         ->assertSet('year', 2027);
 });
+
+test('event form saves the GOTA callsign and state in capitals', function () {
+    $this->actingAs($this->user);
+
+    Livewire::test(EventForm::class, ['mode' => 'create'])
+        ->set('name', 'Lowercase Event')
+        ->set('event_type_id', $this->eventType->id)
+        ->set('start_time', '2025-06-28 18:00:00')
+        ->set('end_time', '2025-06-29 20:59:00')
+        ->set('callsign', 'w1aw')
+        ->set('section_id', $this->section->id)
+        ->set('operating_class_id', $this->operatingClassA->id)
+        ->set('transmitter_count', 2)
+        ->set('max_power_watts', 100)
+        ->set('uses_battery', true)
+        ->set('has_gota_station', true)
+        ->set('gota_callsign', ' k1got ')
+        ->set('city', 'Hartford')
+        ->set('state', 'ct')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $configuration = Event::where('name', 'Lowercase Event')->first()->eventConfiguration;
+
+    expect($configuration->gota_callsign)->toBe('K1GOT')
+        ->and($configuration->state)->toBe('CT');
+});

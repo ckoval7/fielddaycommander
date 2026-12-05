@@ -339,6 +339,12 @@ class ManageSchedule extends Component
             $this->shiftCapacity = $shift->capacity;
             $this->shiftIsOpen = $shift->is_open;
             $this->shiftNotes = $shift->notes ?? '';
+        } elseif ($this->event) {
+            // Start a new shift at the beginning of the event, two hours long.
+            $start = toLocalTime($this->event->start_time);
+            $end = $start?->copy()->addHours(2)->min(toLocalTime($this->event->end_time));
+            $this->shiftStartTime = $start?->format(self::DATETIME_LOCAL_FORMAT) ?? '';
+            $this->shiftEndTime = $end?->format(self::DATETIME_LOCAL_FORMAT) ?? '';
         }
 
         $this->showShiftModal = true;

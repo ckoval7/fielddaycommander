@@ -100,6 +100,16 @@ test('says to add a radio when every radio is already in use', function () {
         ->assertSee('Every radio is already the primary radio at another station.');
 });
 
+test('says no radios have been added yet on a new install', function () {
+    $this->radio->delete();
+
+    Livewire::test(StationForm::class)
+        ->set('event_configuration_id', $this->eventConfig->id)
+        ->assertSee('No radios have been added yet.')
+        ->assertDontSee('Every radio is already the primary radio at another station.')
+        ->assertSee(route('equipment.create', ['return' => '/stations/create']), false);
+});
+
 test('does not mention adding a radio while one is free', function () {
     Livewire::test(StationForm::class)
         ->set('event_configuration_id', $this->eventConfig->id)

@@ -169,7 +169,7 @@
                                                 @if($item->entry?->is_completed)
                                                     <p class="text-xs text-base-content/70 mt-1">
                                                         Completed by {{ $item->entry->completedBy?->first_name }} {{ $item->entry->completedBy?->last_name }}
-                                                        on {{ $item->entry->completed_at?->format('M j, g:i A') }}
+                                                        on {{ toLocalTime($item->entry->completed_at)?->format('M j, ' . timeFormat() . ' T') }}
                                                     </p>
                                                 @endif
 

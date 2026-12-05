@@ -222,7 +222,7 @@
                                         <div class="flex items-center gap-1">
                                             <x-icon name="phosphor-check-circle" class="w-4 h-4 text-success" />
                                             <div>
-                                                <div class="text-xs">{{ $message->sent_at->format('M j, g:ia') }}</div>
+                                                <div class="text-xs">{{ toLocalTime($message->sent_at)?->format('M j, ' . timeFormat() . ' T') }}</div>
                                                 @if($message->sentByUser)
                                                     <button
                                                         class="text-xs text-base-content/60 hover:text-primary hover:underline cursor-pointer pointer-coarse:min-h-11 pointer-coarse:min-w-11"
@@ -352,7 +352,7 @@
                                     @if($message->sent_at)
                                         <div class="flex items-center gap-1">
                                             <x-icon name="phosphor-check-circle" class="w-4 h-4 text-success" />
-                                            <span class="text-xs">{{ $message->sent_at->format('M j, g:ia') }}</span>
+                                            <span class="text-xs">{{ toLocalTime($message->sent_at)?->format('M j, ' . timeFormat() . ' T') }}</span>
                                             @if($message->sentByUser)
                                                 <button
                                                     class="text-xs text-base-content/60 hover:text-primary hover:underline cursor-pointer pointer-coarse:min-h-11 pointer-coarse:min-w-11"

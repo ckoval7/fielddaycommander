@@ -140,7 +140,7 @@
                     <div class="flex justify-between items-start gap-3">
                         <div>
                             <p class="font-medium">{{ $currentImage->uploader->first_name }} {{ $currentImage->uploader->last_name }}</p>
-                            <p class="text-sm text-base-content/70">{{ $currentImage->created_at->format('F j, Y g:i A') }}</p>
+                            <p class="text-sm text-base-content/70">{{ toLocalTime($currentImage->created_at)?->format('F j, Y ' . timeFormat() . ' T') }}</p>
                             @if($currentImage->caption)
                                 <p class="mt-2">{{ $currentImage->caption }}</p>
                             @endif
