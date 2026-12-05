@@ -116,7 +116,7 @@ class SiteBackupService
      * @param  string|null  $path  Write to exactly this file, which must not exist, instead of the backups folder
      * @param  bool  $withFiles  False to leave out uploaded files, whatever the kind
      * @param  bool  $withMailSettings  False to leave MAIL_* out of settings.env
-     * @param  bool  $forCheckIn  Put the kept checkout.json back in the file (format 2 only)
+     * @param  bool  $forCheckIn  Fail with NoCheckout unless the file can carry a kept checkout.json
      *
      * @throws SiteBackupException
      */
@@ -130,6 +130,7 @@ class SiteBackupService
     ): string {
         $checkout = $this->checkoutFor($forCheckIn);
         $inBackupsFolder = $path === null;
+        $portable = $portable || $checkout !== null;
 
         if ($path !== null) {
             if (File::exists($path)) {
@@ -153,7 +154,7 @@ class SiteBackupService
                 throw new SiteBackupException("The backup file could not be created in {$directory}.");
             }
 
-            $manifest = $this->writeBackup(new ZipStreamWriter($handle), $kind, $portable || $forCheckIn, $withFiles, $withMailSettings, $checkout)['manifest'];
+            $manifest = $this->writeBackup(new ZipStreamWriter($handle), $kind, $portable, $withFiles, $withMailSettings, $checkout)['manifest'];
 
             if (! fclose($handle)) {
                 throw new SiteBackupException("The backup could not be saved. Check the free disk space for {$directory}.");
@@ -288,18 +289,22 @@ class SiteBackupService
     }
 
     /**
-     * The kept checkout.json for a check-in file, or null when not asked for.
+     * The kept checkout.json, which goes into every backup while there is
+     * one, so any backup made after restoring a hosting check-out file can
+     * be uploaded to bring the club back to hosting. Such a backup is
+     * always format 2, which is what hosting loads.
      *
-     * @throws SiteBackupException With NoCheckout when there isn't one
+     * @throws SiteBackupException With NoCheckout when a check-in file was asked for and there isn't one
      */
     private function checkoutFor(bool $forCheckIn): ?string
     {
-        if (! $forCheckIn) {
-            return null;
+        $checkout = $this->keptCheckout();
+
+        if ($checkout === null && $forCheckIn) {
+            throw new SiteBackupException('This server was not set up from a hosting check-out file, so there is nothing to check in.', SiteBackupError::NoCheckout);
         }
 
-        return $this->keptCheckout()
-            ?? throw new SiteBackupException('This server was not set up from a hosting check-out file, so there is nothing to check in.', SiteBackupError::NoCheckout);
+        return $checkout;
     }
 
     /**

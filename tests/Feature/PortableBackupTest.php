@@ -189,6 +189,7 @@ test('the create and restore commands print one JSON object with the contract fi
         'version' => '26.11.1',
         'schema' => DB::table('migrations')->max('migration'),
         'includes_files' => true,
+        'has_checkout' => false,
     ])
         ->and($inspected['ok'])->toBeTrue()
         ->and($inspected['backup'])->toHaveKeys(['format', 'schema', 'key_fingerprint', 'tables', 'summary', 'source'])
@@ -318,6 +319,7 @@ test('a restore that fails partway on another engine says so and names the safet
 
 test('a check-out file keeps its checkout.json, and a check-in file carries it back unchanged', function () {
     $checkout = checkoutJson();
+    $before = $this->backups->create(portable: true);
     $backup = $this->backups->create(portable: true);
     rewriteBackup($backup, ['checkout.json' => $checkout]);
 
@@ -332,10 +334,21 @@ test('a check-out file keeps its checkout.json, and a check-in file carries it b
 
     expect($entries['checkout.json'])->toBe($checkout)
         ->and(json_decode($entries['backup.json'], true)['format'])->toBe(2)
-        ->and($entries)->not->toHaveKey('files/private/checkout.json')
-        ->and(portableZip($this->backups->create()))->not->toHaveKeys(['checkout.json', 'files/private/checkout.json']);
+        ->and($entries)->not->toHaveKey('files/private/checkout.json');
 
-    $this->backups->restore($this->backups->create(portable: true), safetyBackup: false);
+    // Every backup made meanwhile carries it too, in format 2, so the
+    // ordinary Back Up tool makes a file hosting can take back.
+    $automatic = $this->backups->create(BackupKind::Automatic);
+    $automaticEntries = portableZip($automatic);
+    expect($automaticEntries['checkout.json'])->toBe($checkout)
+        ->and(json_decode($automaticEntries['backup.json'], true)['format'])->toBe(2)
+        ->and($automaticEntries)->not->toHaveKey('files/private/checkout.json');
+
+    Artisan::call('backup:create', ['--json' => true]);
+    expect(json_decode(trim(Artisan::output()), true))->toMatchArray(['ok' => true, 'format' => 2, 'has_checkout' => true]);
+
+    // Restoring a backup from before the check-out unlinks the server.
+    $this->backups->restore($before, safetyBackup: false);
 
     expect(File::exists("{$this->files}/private/checkout.json"))->toBeFalse();
 });

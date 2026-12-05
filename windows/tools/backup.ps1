@@ -15,8 +15,17 @@ if (-not $result.ok) {
     exit 1
 }
 
+# A server set up from a hosting check-out file: this backup is the file
+# that brings the club back to its hosted site.
+$hosted = if ($result.has_checkout) {
+    "You can use this backup to reopen your hosted site with your event data. Upload it under Bring your club back on the Local server page of your club management portal.`n`n"
+} else {
+    ''
+}
+
 $answer = Show-Message (
     "Backup saved:`n`n$(Split-Path -Leaf $result.path)`n`n" +
+    $hosted +
     "Copy this file to a USB stick or another computer in case this computer fails.`n`n" +
     "Show it in File Explorer now?"
 ) 'Information' 'YesNo'
