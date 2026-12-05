@@ -371,7 +371,7 @@
       <a class="sidebar-link" href="#user-roles">User Roles</a>
       <a class="sidebar-link" href="#stations">Stations</a>
       <a class="sidebar-link" href="#station-mode">Station Mode</a>
-      <a class="sidebar-link" href="#linked-events">Two Callsigns at One Site</a>
+      <a class="sidebar-link" href="#linked-events">More Than One Callsign at One Site</a>
       <a class="sidebar-link" href="#scheduling">Volunteer Scheduling</a>
       <a class="sidebar-link" href="#equipment">Equipment Tracking</a>
       <a class="sidebar-link" href="#safety">Safety Checklists</a>
@@ -385,6 +385,7 @@
       <a class="sidebar-link" href="#winter-field-day">Winter Field Day</a>
       <a class="sidebar-link" href="#section-map">Section Map</a>
       <a class="sidebar-link" href="#guestbook">Visitor Guestbook</a>
+      <a class="sidebar-link" href="#call-sign-lookup">Call Sign Lookup</a>
       <a class="sidebar-link" href="#weather">Weather</a>
       <a class="sidebar-link" href="#messages">NTS Messages</a>
       <a class="sidebar-link" href="#w1aw">W1AW / WFD Bulletin</a>
@@ -437,7 +438,7 @@
 
     <div class="callout info">
       <div class="callout-title">No Internet Required at Runtime</div>
-      Field Day Commander runs offline once installed. The Linux install script downloads dependencies, so it needs internet during setup. The Windows installer bundles its dependencies and can install without internet access. After that, no external connectivity is required, though an optional weather API integration is available if your site has internet access. Do the install at home before the event.
+      Field Day Commander runs offline once installed. The Linux install script downloads dependencies, so it needs internet during setup. The Windows installer bundles its dependencies and can install without internet access. After that, you can run the event on your LAN. Live weather and <a href="#call-sign-lookup">call sign lookup</a> need the server to reach their data sources. Do the install at home before the event.
     </div>
 
     <h2>Install Steps</h2>
@@ -535,6 +536,7 @@
           <tr><td>--repo-url</td><td>(copy current directory)</td><td>Clone from this Git URL instead of copying the directory you ran the script from. The install will then be a Git checkout</td></tr>
           <tr><td>--no-seeders</td><td>off</td><td>Skip database seeders (bands, modes, sections, etc.)</td></tr>
           <tr><td>--dry-run</td><td>off</td><td>Print what would be done without making changes</td></tr>
+          <tr><td>--trusted-proxies &lt;list&gt;</td><td>Localhost only</td><td>Comma-separated proxy IP addresses or CIDR ranges. Use <code>cloudflare</code> for Cloudflare's proxy ranges</td></tr>
         </tbody>
       </table>
     </div>
@@ -567,12 +569,12 @@
     <p>Sign in with <code>admin@localhost</code> and the password you set. The app will display a prominent warning that the SYSTEM account is for initial configuration only. Your first action should be to create a personal account tied to your own callsign. Go to <strong>Administration &gt; Users</strong>, click <strong>Add User</strong>, fill in your callsign, email, name, and password, and set the role to <strong>System Administrator</strong>. Then choose <strong>Sign Out</strong> from the account menu in the top-right corner and sign back in with your personal account. From that point on the SYSTEM account can be left alone. See the <a href="how-to/first-event.html">First Event Setup how-to</a> for a detailed walkthrough.</p>
 
     <h3>Create an Event</h3>
-    <p>Click <strong>Create Event</strong> on the dashboard. The form is split into cards. Under <strong>Event Information</strong>, give the event a name and pick the event type. For Field Day, the start and end times fill in from the ARRL schedule (fourth full weekend of June, 1800 UTC Saturday to 2059 UTC Sunday). For Winter Field Day, they come from the WFDA schedule (fourth full weekend of January, 1600 UTC Saturday to 2159 UTC Sunday). The form also shows when the setup window opens. For Winter Field Day that's 24 hours before the start, Friday at 1600 UTC. The <strong>Scoring Rules</strong> dropdown lets you pick which rule year to score by. It defaults to the event's year and locks once the event starts.</p>
+    <p>Click <strong>Create Event</strong> on the dashboard. The form is split into cards. Under <strong>Event Information</strong>, give the event a name and pick the event type. For Field Day, the start and end times fill in from the ARRL schedule (fourth full weekend of June, 1800 UTC Saturday to 2059 UTC Sunday). For Winter Field Day, they come from the WFDA schedule (fourth full weekend of January, 1600 UTC Saturday to 2159 UTC Sunday). The form also shows when the setup window opens. For Winter Field Day that's 24 hours before the start, Friday at 1600 UTC. The <strong>Scoring Rules</strong> dropdown lets you pick which rule year to score by. It defaults to the event's year and locks once the event starts. <strong>Year</strong> follows the year in <strong>Event Name</strong> as you type, or uses the start date if the name has no year. Enter a year to keep it fixed, or clear the field to return to automatic updates.</p>
 
     <p>Under <strong>Event Location</strong>, the fields are technically optional, but latitude and longitude are required for the weather widget and NWS severe weather alerts to function. Fill them in if your site has internet access and you want weather data. City and state appear in auto-filled Section Manager messages, grid square is shown as a reference for operators, and talk-in frequency lets visitors know what frequency to tune to for directions to your site.</p>
 
     <h3>Saved Locations</h3>
-    <p>Use <strong>Saved location</strong> at the top of <strong>Event Location</strong> when your club returns to the same park or sets up a second callsign at the site. It copies the grid square, coordinates, city, state, section, talk-in frequency, public directions, guestbook detection radius, and local subnets into the form. You can change the copied values for this event. Later edits to the saved location leave past events as they were.</p>
+    <p>Use <strong>Saved location</strong> at the top of <strong>Event Location</strong> when your club returns to the same site. It copies the grid square, coordinates, city, state, section, talk-in frequency, public directions, guestbook detection radius, and local subnets into the form. You can change the copied values for this event. Later edits to the saved location leave past events as they were.</p>
 
     <p>If you enter a location that doesn't match a saved one, the form offers to save it for next time, using the city as the default name. If you edit a location you picked, you can update the saved location, save a new one, or keep the changes for this event only. You need permission to create events to use and manage saved locations. Open <strong>Saved Locations</strong> from the events list or follow <strong>Manage saved locations</strong> in the form. Names must be unique, ignoring case and extra spaces.</p>
 
@@ -963,7 +965,7 @@
 
     <p><strong>Primary Radio:</strong> Select the main transceiver. The dropdown pulls from all user equipment catalogs, showing the radio name, wattage, and owner. Once selected, Field Day Commander displays the radio's power capability so you can verify it fits your power class.</p>
 
-    <p><strong>Power Configuration:</strong> Set the max power output in watts. Field Day Commander validates this against the event's power limit and shows a confirmation when it's within range. Pick a <strong>Power Source</strong> (Generator, Commercial Mains, Battery, Solar, or Other) and add optional <strong>Power Source Notes</strong>. Both the power and the power source feed the power multiplier: the highest station power sets it for the whole entry, and a station on generator or commercial power rules out the 5x QRP multiplier.</p>
+    <p><strong>Power Configuration:</strong> Enter <strong>Max Power Output (Watts)</strong>. The form checks it against the event's power limit when you leave the field. Pick a <strong>Power Source</strong> (Generator, Commercial Mains, Battery, Solar, or Other) and add optional <strong>Power Source Notes</strong>. For ARRL Field Day, the highest station power sets the multiplier for the entry, and a station on generator or commercial power rules out the 5&times; QRP multiplier. For Winter Field Day, the form tells you whether the source counts as alternative power and warns if the station exceeds the event limit. Every Winter Field Day station is capped at 100 W PEP.</p>
 
     <h3>Assigning Equipment</h3>
     <p>Switch to the <strong>Equipment</strong> tab to assign additional gear beyond the primary radio. The left panel shows what's already assigned to the station. The right panel lists available equipment, filterable by type, owner, and whether it's committed to this event or from the general catalog. Use the search and filters to find equipment, then drag items from right to left to assign them.</p>
@@ -1002,18 +1004,34 @@
 
     <p>If a station is <a href="#stations">marked unavailable</a>, the station-mode screen shows a warning. Operators can still sign in to view the log, but they can't start a session until the station is marked ready.</p>
 
-    <h2 id="linked-events">Two Callsigns at One Site</h2>
-    <p>Field Day Commander gives each callsign its own event when your club runs more than one from the same site, such as two Winter Field Day entries. In the second event's form, pick the first event under <strong>Event Information &gt; Runs at the same site as</strong>. The event you pick becomes the site's primary event. Only events of the same type with overlapping dates are eligible. Links go one level deep, so an event that others link to can't itself be linked. Choose <strong>No other event</strong> to unlink.</p>
+    <h2 id="linked-events">More Than One Callsign at One Site</h2>
 
-    <p>Both events are current at the same time. A row of callsign buttons in the sidebar's event menu switches between them without a past-event banner. Opening or resuming a logging session at the other callsign switches your browser to it, and the header countdown names the callsign you're working. A browser in Station Mode always works its own station's callsign and hides the switcher.</p>
+    <h3>Add Callsigns</h3>
+    <p>On the main event's <strong>Station Configuration</strong> card, open <strong>More callsigns at this site</strong> and choose <strong>Add Callsign</strong>. Enter a unique callsign, operating class, and transmitter count. If the class allows GOTA, you can enter a separate GOTA callsign. Save the main event to create or update the other entries. Use <strong>Power and Stations</strong> to open a saved callsign's event form.</p>
 
-    <p>Shift roles, shifts, sign-ups, check-in, <strong>My Shifts</strong>, and shift reminders all use the primary event's schedule. Each event's participant count includes the shared volunteers. If the second event already has shifts, the form asks before deleting them. If anyone is signed up, you have to move or remove those sign-ups before linking. Each event keeps its own stations, log, score, bonuses, guestbook, photos, safety checklist, and NTS messages.</p>
+    <p>Set the event name, type, scoring rules, dates, section, location, public visitor details, and guestbook settings on the main event. The other callsigns pick up those settings when you save. A callsign's row fields lock when it has contacts or its event starts. That also locks the site's event type and start date.</p>
 
-    <p>Field Day Commander lets both callsigns log on the same band and mode at the same time. The band and mode conflict check only looks at stations in the same event. If you enter the other callsign or the callsign of someone taking part at your site, the logger warns that the contact earns no QSO credit.</p>
+    <h3>Share the Schedule and Guestbook</h3>
+    <p>All callsigns share shift roles, shifts, sign-ups, check-in, <strong>My Shifts</strong>, shift reminders, and the bulletin schedule and its reminders. Each callsign counts the shared volunteers and keeps its own stations, log, score, photos, safety checklist, and copy of the bulletin.</p>
 
-    <p>To commit gear to both events, use <strong>Commit to Another Event</strong> in the item's actions menu. Committing it to both events shows a warning. On ARRL Field Day, the warning says rule 6.2 bars using a radio under two callsigns. Site gear such as generators and tents can be shared.</p>
+    <p>Visitors sign a shared guestbook, and <strong>Manage Guestbook</strong> opens it from any callsign. A verified Elected Official or Agency visit counts toward the corresponding bonus for every linked event that offers it.</p>
 
-    <p>You can't delete a primary event while others are linked to it or change its type or dates in a way that would break a link. Cloning an event for next year drops the link. On Docker or Helm, publish extra ports if you run external logger listeners for the second callsign. See <a href="#docker">Docker</a> and <a href="https://github.com/ckoval7/fielddaycommander/blob/main/DOCKER.md#running-two-callsigns">Running two callsigns in DOCKER.md</a>.</p>
+    <h3>Switch Callsigns</h3>
+    <p>Use the callsign buttons in the sidebar's event menu to switch between current callsigns at the site. A callsign that ends early drops out of the switcher. The header countdown names the callsign you're working. A browser in station mode uses its station's callsign and hides the switcher. It stays on that callsign after sign-out or after leaving station mode. Resuming a session at another callsign switches the browser to that callsign.</p>
+
+    <p>The site name, logo, and tagline stay the same as you switch. Change them in <strong>System Settings &gt; Site Branding</strong>. If you haven't set a site name, the header uses the main event's callsign. The public page has a tab for each callsign with its own QSO count, score, band and mode grid, and sections worked. Switching tabs keeps the main event heading in place and updates the address so you can share that tab. In station mode the public page stays on the station's callsign. New section, QSO milestone, photo, and station notifications name the callsign they belong to. Open a notification to switch to that callsign.</p>
+
+    <h3>Commit Equipment and Log Contacts</h3>
+    <p>To commit gear that's already booked, use <strong>Commit to Another Event</strong> in the item's menu. You can also select already committed items for bulk commit. It reports which items are already committed to this event or another overlapping event. You'll see a warning when gear is committed to another callsign at the site, when you assign that gear to a station, or when you choose a primary radio already used as a primary radio by another callsign. For ARRL Field Day, the warning cites rule 6.2, which bars using a radio under more than one callsign.</p>
+
+    <p>If you log another callsign from the site or a site participant's callsign, the logger warns that those contacts don't count for QSO credit under the event rules.</p>
+
+    <h3>Remove or Clone Callsigns</h3>
+    <p>Choose <strong>Remove</strong> on a callsign's row and confirm if it has contacts. When you save, an entry with contacts is archived with its log. An entry without contacts is deleted. If you delete the main event by itself from the events list or its dashboard, the next callsign takes over the volunteer schedule, guestbook, and bulletin schedule. To remove the whole site, check the confirmation box and choose <strong>Delete All</strong>. Entries with contacts are archived in either case.</p>
+
+    <p>The events list shows a row per site with all its callsigns. Archived entries keep their own rows. Cloning the main event brings along its other callsigns as new entries.</p>
+
+    <p>On Docker or Helm, publish extra ports if you run external logger listeners for another callsign. See <a href="https://github.com/ckoval7/fielddaycommander/blob/main/DOCKER.md#running-two-callsigns">Running two callsigns in DOCKER.md</a> and the <a href="https://github.com/ckoval7/fielddaycommander/blob/main/charts/fd-commander/README.md#running-two-callsigns">Helm chart instructions</a>.</p>
 
     <!-- ═══════════════════════════════════════════ -->
     <!--  SCHEDULING                                -->
@@ -1027,9 +1045,9 @@
 
     <p>The tab shows the number of people interested and a tally for each time block. Each response shows the person's name, call sign, license class, email, chosen blocks, notes, and when it was sent. A <strong>Has account</strong> badge identifies a response tied to an account. Use <strong>Copy all emails</strong> to copy comma-separated addresses for a Bcc line. The trash button deletes a response after you confirm.</p>
 
-    <p>The public page is at <code>/interest</code> on your server, for example <code>http://fd-commander.local/interest</code>. It shows the earliest event that hasn't ended and has the form open, with <strong>Count Me In</strong> above the event name and date. If none is open, it says "Not taking responses right now" and "Check back closer to the next event." No account is needed to send a response.</p>
+    <p>The public page is at <code>/interest</code> on your server, for example <code>http://fd-commander.local/interest</code>. It shows the earliest event that hasn't ended and has the form open, with <strong>Count Me In</strong> above the event name and date. If none is open, it says "Not taking responses right now" and "Check back closer to the next event." No account is needed to send a response. Once a shift opens for sign-ups, the schedule drops the <strong>Count Me In</strong> banner and the interest form links visitors to the schedule.</p>
 
-    <p>Visitors enter their first name, last name, and email, and choose at least one time under <strong>When are you free?</strong>: Setup (before the event starts), Daytime (morning and afternoon), Evening (until about midnight), Overnight (midnight to sunrise), or Teardown (after the event ends). Call sign and license class are optional. A call sign can contain letters, numbers, and slashes. Optional notes can be up to 1,000 characters. Click <strong>Send</strong> to submit.</p>
+    <p>Visitors can start with their call sign to <a href="#call-sign-lookup">fill in their name and license class</a>. They enter their first name, last name, and email, and choose at least one time under <strong>When are you free?</strong>: Setup (before the event starts), Daytime (morning and afternoon), Evening (until about midnight), Overnight (midnight to sunrise), or Teardown (after the event ends). Call sign and license class are optional. A call sign can contain letters, numbers, and slashes. Optional notes can be up to 1,000 characters. Click <strong>Send</strong> to submit.</p>
 
     <p>To update a response, send the form again with the same email, or click <strong>Change My Response</strong> after sending it. Signed-in users see their details and earlier answers filled in, and the email is fixed to their account email. Once an approved account has a verified email matching a response, the response is tied to that account and only that account can change it. Others using that email are asked to sign in.</p>
 
@@ -1102,16 +1120,16 @@
     <!-- ═══════════════════════════════════════════ -->
 
     <h2 id="safety">Safety Checklists</h2>
-    <p>Field Day awards a bonus for documenting site safety, and which one depends on your class. Class A gets the Safety Officer checklist and its 100-point bonus. Classes B through F get the Site Responsibilities checklist and its 50-point bonus. Winter Field Day doesn't have a safety bonus, so its classes don't get a checklist. Go to <strong>Event Management &gt; Site Safety</strong> to work through it. The page shows a progress counter and lists every item with a checkbox. <a href="how-to/safety-officer-checklist.html">Work Through the Safety Checklist</a> walks through it step by step.</p>
+    <p>Field Day awards a bonus for documenting site safety, and which one depends on your class. Class A gets the Safety Officer checklist and its 100-point bonus. Classes B through F get the Site Responsibilities checklist and its 50-point bonus. Go to <strong>Event Management &gt; Site Safety</strong> to work through it. The page shows a progress counter and lists every item with a checkbox. <a href="how-to/safety-officer-checklist.html">Work Through the Safety Checklist</a> walks through it step by step.</p>
 
     <h3>The Default Checklists</h3>
     <p>The Safety Officer checklist has the 15 items from the ARRL rules, all required. Items cover the essentials you'd expect at a field site: safety officer on-site for the duration, fuel properly stored, fire extinguisher located, first aid kit on hand, CPR/AED-trained person present, NWS weather monitoring, tent stakes marked, antenna structures secured, tripping hazards cleared, site arranged to reduce hazards, stations and equipment grounded, access to police/fire/rescue, designated safety point of contact, minimizing risk to the public, and keeping everyone hydrated. The Site Responsibilities checklist has 13 similar items, 8 of them required, written for smaller setups where some items (a generator, a tent) may not apply.</p>
 
     <h3>Working Through the Checklist</h3>
-    <p>To check off items, you must be assigned to a Safety Officer or Site Responsibilities shift for the event (scheduled, checked in, or checked out, but not marked as a no-show). The shift doesn't have to be running right now, so the safety officer can walk the site during setup. Field Day Commander records who completed each item and when, and the progress counter updates in real time. The bonus is awarded automatically: Safety Officer when every item is checked, Site Responsibilities when every required item is checked and more than half the list is done. Unchecking an item takes the bonus back. On a station-mode browser the checklist is read-only.</p>
+    <p>To check off bonus items, you must be assigned to a Safety Officer or Site Responsibilities shift for the event (scheduled, checked in, or checked out, but not marked as a no-show). The shift doesn't have to be running right now, so the safety officer can walk the site during setup. Field Day Commander records who completed each item and when, and the progress counter updates in real time. The bonus is awarded automatically: Safety Officer when every item is checked, Site Responsibilities when every required item is checked and more than half the list is done. Unchecking an item takes the bonus back. On a station-mode browser the checklist is read-only.</p>
 
     <h3>Customizing the Checklist</h3>
-    <p>Go to <strong>Administration &gt; Manage Safety Checklist</strong> to add, edit, or remove items. Click <strong>Add Item</strong> to create new entries. Each item has a <strong>Checklist Type</strong> (Safety Officer or Site Responsibilities) that sets which checklist it belongs to. If your club has additional safety requirements beyond the ARRL defaults (like generator exhaust ventilation or lightning grounding), add them here.</p>
+    <p>Go to <strong>Administration &gt; Manage Safety Checklist</strong> to add, edit, or remove items. Click <strong>Add Item</strong> to create new entries. Use <strong>General Safety</strong> under <strong>Checklist Type</strong> for your own items, such as checking generator exhaust clearance. You can add these items to any event, including Winter Field Day. Volunteers with a shift at the event and anyone who can manage shifts can check them off on <strong>Site Safety</strong>. General Safety items earn no Safety Officer or Site Responsibilities bonus credit.</p>
 
     <!-- ═══════════════════════════════════════════ -->
     <!--  CONTACT LOGGING                           -->
@@ -1121,12 +1139,12 @@
     <p>Operators log contacts under <strong>Logging &gt; Log Contact</strong>. The station selection screen shows every station with its current status, the current operator's callsign, active band and mode, and running QSO count. An available station has a <strong>Select Station</strong> button. A station with an open session but no recent contacts shows as idle with a <strong>Take Over</strong> button, and a busy one shows <strong>In Use</strong>. A station that's been <a href="#stations">marked unavailable</a> shows "Down" with the reason, and its button is disabled. To set up several stations logging into the shared log over your LAN, see the <a href="how-to/multi-station-logging.html">Multi-Station Logging how-to</a>.</p>
 
     <h3>Starting a Session</h3>
-    <p>After selecting a station, you choose the band, mode, and power in watts before the logging interface opens. The session bar has band and mode pickers for switching without leaving the logging screen. A switch ends the current session and starts a new one on the same station with the same power. Switching is refused while offline, if the station is unavailable, or if another non-GOTA station already uses that band and mode. GOTA stations are exempt from the conflict check. The rules allow only one transmitter per band and mode at a time, so if another station already has an active session on the same band and mode, <strong>Start Session</strong> won't start a new one and names the station that's using it. GOTA stations are the exception. Once a session is running, the logging header rechecks every 30 seconds and shows a warning if another station has since landed on the same band and mode. For GOTA stations, there's an additional option to mark the session as supervised (GOTA Coach present), which enables the 100-point coach bonus if 10 or more contacts are supervised. On a <a href="#station-mode">station-mode</a> browser, the list is skipped and setup opens for that browser's station.</p>
+    <p>After selecting a station, you choose the band, mode, and power in watts before the logging interface opens. The session bar has band and mode pickers for switching without leaving the logging screen. A switch ends the current session and starts a new one on the same station with the same power. Switching is refused while offline, if the station is unavailable, or if another non-GOTA station in the same event already uses that band and mode. GOTA stations are exempt from the conflict check. The rules allow only one transmitter per band and mode at a time, so if another station in the same event already has an active session on the same band and mode, <strong>Start Session</strong> won't start a new one and names the station that's using it. GOTA stations are the exception. Once a session is running, the logging header rechecks every 30 seconds and shows a warning if another station has since landed on the same band and mode. For GOTA stations, there's an additional option to mark the session as supervised (GOTA Coach present), which enables the 100-point coach bonus if 10 or more contacts are supervised. On a <a href="#station-mode">station-mode</a> browser, the list is skipped and setup opens for that browser's station.</p>
 
     <h3>Making Contacts</h3>
     <p>The logging interface shows a sticky bar at the top with the station name, band, mode, power, and a live QSO counter. Next to the mode is an optional <strong>Sub-mode</strong> field for the specific flavor you're running (USB, FT8, RTTY, SSTV, and so on). It stays set between contacts. The entry field accepts the full exchange in one shot (callsign, class, section) with autocomplete suggestions as you type. Hit Enter to log. Below 1280px wide, the session bar uses two rows, with station, power, QSOs, and <strong>End Session</strong> above the band, mode, and sub-mode controls. <strong>End Session</strong> opens an in-app confirmation dialog. Open <strong>Advanced fields</strong> below the exchange box for <strong>Freq (MHz)</strong>, <strong>RST sent</strong>, <strong>RST rcvd</strong>, <strong>Grid</strong>, <strong>Name</strong>, and <strong>Notes</strong>. Alt+A toggles the panel, and this device remembers the choice. With it open, Tab from the exchange box moves through the fields in that order. Shift+Tab from <strong>Freq (MHz)</strong> returns to the exchange box. Enter logs or saves a recalled edit, and Esc returns to the exchange box. Frequency stays filled between contacts and across a switch if it fits the new band. The other fields clear after each contact. Frequency, reports, grid, and name appear in <strong>Details</strong>, or on the contact card line on phones. Up-arrow recall loads the advanced fields for editing too. A frequency on another band blocks logging and offers a button such as <strong>Switch to 40m</strong>. Enter switches and logs the entry, including its advanced fields. If validation fails on the new band, the entry stays with an error. Esc returns without switching.</p>
 
-    <p>Dupe checks run in real time against every contact logged by every station, so you'll see an immediate warning if the callsign has already been worked on the same band and mode. You'll also get a warning if the callsign belongs to one of your own participants (the event callsign, the GOTA callsign, or anyone operating or signed up for a shift), since contacts with your own people don't count. Neither warning blocks the contact. A class from the wrong rulebook does: Field Day events accept classes A through F and Winter Field Day events accept H, I, O, and M, and anything else is rejected with "Class X is not valid for this event." If a contact fails to sync, it appears in a failed contacts dropdown in the header with a retry button.</p>
+    <p>Dupe checks run in real time against every contact logged by every station, so you'll see an immediate warning if the callsign has already been worked on the same band and mode. You'll also get a warning if the callsign belongs to one of your own participants (the event callsign, the GOTA callsign, or anyone operating or signed up for a shift), and the warning explains the event rules on QSO credit. Neither warning blocks the contact. A class from the wrong rulebook does: Field Day events accept classes A through F and Winter Field Day events accept H, I, O, and M, and anything else is rejected with "Class X is not valid for this event." If a contact fails to sync, it appears in a failed contacts dropdown in the header with a retry button.</p>
 
     <p>On a desktop screen, a <strong>Recent QSOs</strong> list appears above the entry field. It shows this session's contacts, oldest at the top, numbered from 1, and scrolls to the newest as you log. Click a row (or arrow to it) to pull that contact back up for editing.</p>
 
@@ -1370,21 +1388,21 @@
     <!-- ═══════════════════════════════════════════ -->
 
     <h2 id="guestbook">Visitor Guestbook</h2>
-    <p>Field Day is a public event, and the ARRL awards bonus points for public outreach. The guestbook (<strong>Guestbook</strong> in the sidebar) makes it easy to track who stopped by. It can check a visitor's location to mark them as in-person, and it categorizes guests for cleaner reporting after the event.</p>
+    <p>Field Day is a public event, and the ARRL awards bonus points for public outreach. The guestbook (<strong>Guestbook</strong> in the sidebar) makes it easy to track who stopped by. It can use a visitor's location or network to suggest <strong>In Person</strong>, and it categorizes guests for cleaner reporting after the event.</p>
 
     <h3>How It Works</h3>
     <p>The guestbook page is designed to be handed to a visitor on a tablet. It shows a friendly welcome message and a simple form. No account, no password, no friction. During an active event, visitors fill it out and tap submit. When the event isn't running, the page shows a "No Active Event" notice so nobody signs a stale book.</p>
 
     <p>The form collects the following information:</p>
     <ul>
-      <li><strong>Name</strong> (required). The only mandatory field.</li>
-      <li><strong>Callsign</strong> (optional).</li>
+      <li><strong>Radio call sign (optional)</strong>. Enter it first to <a href="#call-sign-lookup">look up your name</a>.</li>
+      <li><strong>Name</strong> (required).</li>
       <li><strong>Email</strong> (optional). Useful for follow-up or club outreach after the event.</li>
       <li><strong>I am visiting as.</strong> A dropdown with eight options: General Public, Ham Club Member, Youth, ARES/RACES, Media, Agency (FEMA, etc.), ARRL Official, and Elected Official. This helps with reporting, and Elected Official and Agency visits count toward their bonuses automatically once you verify them.</li>
       <li><strong>Comments</strong> (optional). A free-text area for anything the visitor wants to say.</li>
     </ul>
 
-    <p>The form also asks <strong>How are you visiting?</strong>, where the visitor chooses <strong>In Person</strong> or <strong>Online</strong>. The system pre-selects this based on the location check (see below), but the visitor can change it. This distinction shows up in the guestbook management table so you can see at a glance who was physically present.</p>
+    <p>The form also asks <strong>How are you visiting?</strong>, where the visitor chooses <strong>In Person</strong> or <strong>Online</strong>. The system pre-selects this based on the network or location check (see below), but the visitor can change it. This distinction shows up in the guestbook management table so you can see at a glance who was physically present.</p>
 
     <h3>Setting Up the Guestbook</h3>
     <p>Guestbook settings live inside the event configuration. Go to <strong>Event Management &gt; Edit Event</strong>. The coordinates used for proximity detection are set in the <strong>Event Location</strong> section (latitude and longitude are required for this feature to work). Scroll further down to the <strong>Guestbook Settings</strong> section, which has three settings:</p>
@@ -1393,26 +1411,25 @@
 
     <p><strong>2. Set the detection radius.</strong> A slider lets you choose how far from your coordinates a visitor can be and still count as "in-person." The range is 100 to 2,000 meters. The current value displays in both metric and imperial (for example, "500m (1,640 feet)"). If your Field Day site covers a large park or fairground, increase the radius. For a smaller backyard setup, bring it down.</p>
 
-    <p><strong>3. Add local subnets (optional).</strong> If you have a known network at your site, you can enter one or more subnets in CIDR notation, one per line. For example, <code>192.168.1.0/24</code> or <code>10.0.0.0/8</code>. The location check doesn't currently use them, so they won't mark anyone as in-person.</p>
+    <p><strong>3. Add local subnets (optional).</strong> If you have a known network at your site, you can enter one or more subnets in CIDR notation, one per line. For example, <code>192.168.1.0/24</code> or <code>10.0.0.0/8</code>. IPv6 networks are accepted too. Visitors on a listed network start on <strong>In Person</strong> without sharing their location.</p>
 
     <h3>Location-Based Check-In</h3>
-    <p>When a visitor opens the guestbook page, the system tries to determine whether they are physically at your event site. It does this with browser geolocation.</p>
-
-    <p>The page asks the visitor's browser for their GPS coordinates using the standard Geolocation API. If the visitor allows the location prompt and their device has GPS (most phones do), the system compares the visitor's coordinates against the event coordinates you configured. It calculates the distance using the Haversine formula (great-circle distance on the Earth's surface). If the visitor is within the detection radius, they pass the check and are marked "in-person."</p>
-
-    <p>If the check fails or the location isn't available, the visitor can still sign the guestbook. They're recorded as "online" rather than "in-person."</p>
+    <p>For visitors outside the listed subnets, the browser can ask for their location and compare it with your event's detection radius. Visitors within the radius start on <strong>In Person</strong>. Location and subnet checks only pick a starting choice. Visitors can always choose <strong>In Person</strong> or <strong>Online</strong> themselves.</p>
 
     <h3>HTTPS and the Location Feature</h3>
-    <p>There is an important caveat with browser geolocation: <strong>modern browsers require HTTPS to use the Geolocation API.</strong> On a plain HTTP connection, the browser will silently block the location request without even showing a permission prompt. The visitor's form will still work, but the GPS check will never fire, and everyone will be marked "online."</p>
-
-    <p>This matters because Field Day Commander is a LAN-hosted application and many Field Day setups run it over plain HTTP on a local IP address (like <code>http://192.168.1.50</code>). In that scenario, the GPS-based location check will not function at all. Visitors signing the guestbook on their own phones will never get a location prompt, and the system will mark them as "online."</p>
-
-    <p>If you want GPS-based location detection to work, serve Field Day Commander over HTTPS with a certificate the browser trusts. Over plain HTTP, visitors at your site can switch <strong>How are you visiting?</strong> to <strong>In Person</strong> themselves.</p>
+    <p>Browser location checks need HTTPS with a certificate the browser trusts. Over plain HTTP on your LAN, visitors can still choose how they're visiting, and a listed subnet can still preselect <strong>In Person</strong>.</p>
 
     <h3>Managing Entries</h3>
     <p>Event managers and admins can view and manage all entries under <strong>Administration &gt; Manage Guestbook</strong>. Cards at the top count total, verified, in-person, online, and bonus-eligible visitors. Each entry shows the visitor's name, callsign (if provided), category, presence type, and timestamp, and you can filter by presence, category, and verification status. Select rows to <strong>Verify</strong>, <strong>Unverify</strong>, or <strong>Delete</strong> them in bulk, or edit an entry to fix its category and <strong>Mark as Verified</strong>. Only Elected Official and Agency visits are bonus eligible. A media visit doesn't earn the Media Publicity bonus on its own, so claim that one by hand.</p>
 
     <p><strong>Export CSV</strong> downloads the entries that match your current filters, with name, callsign, email, category, presence, verification, and sign-in time. Handy for the club's follow-up emails after the event.</p>
+
+    <h2 id="call-sign-lookup">Call Sign Lookup</h2>
+    <p>Enter a call sign in the guestbook, on the registration or event interest form, or in <strong>Users &gt; Create User</strong> to fill in the name. The interest and new user forms can also fill in the license class. You can edit the suggestions, and names you've typed stay as entered.</p>
+
+    <p>Field Day Commander uses its own lookup server at <code>callsign.fieldday.tools</code> by default. Set <code>HAMDB_URL</code> (or <code>callsignLookup.hamdbUrl</code> in Helm) to <code>https://api.hamdb.org</code> or the URL of your own HamDB-compatible server to use a different one. New lookups need the Field Day Commander server to reach that address. If you're offline, type the name yourself.</p>
+
+    <p>To turn lookup off, an admin can open <strong>System Settings &gt; System Preferences</strong> and turn off <strong>Suggest names from call signs</strong> under <strong>Call Sign Lookup</strong>. On a self-hosted install, check <code>storage/logs</code> for a warning if the lookup server can't be reached, returns an error, or takes longer than three seconds to respond.</p>
 
     <!-- ═══════════════════════════════════════════ -->
     <!--  WEATHER                                   -->
@@ -1461,7 +1478,7 @@
     <p>Both Field Day and Winter Field Day reward copying a special bulletin off the air, and each has its own page in the sidebar while an event is active. The menu item is named for your event's rulebook: <strong>W1AW Bulletin</strong> for Field Day, <strong>WFD Bulletin</strong> for Winter Field Day 2027, and <strong>WFD Special Bulletin</strong> for 2026. For Field Day, W1AW (and K6KPH on the West Coast) transmit the bulletin on the regular W1AW frequencies, and copying it earns 100 bonus points. For Winter Field Day, copying the bulletin earns its objective (OM x1). Either way, the credit comes automatically when you save the copy.</p>
 
     <h3>Transmission Schedule</h3>
-    <p>The top of the page shows a transmission schedule so your team knows exactly when to listen, with a countdown to the next one. Each entry lists the <strong>Time (UTC)</strong>, <strong>Mode</strong>, <strong>Frequencies (MHz)</strong>, and <strong>Source</strong>. Station captains, event managers, and admins use the <strong>Add Transmission</strong> form to build out the schedule from the published times. For Field Day the source is W1AW or K6KPH. For Winter Field Day you type in the sending callsign. Everyone gets a reminder 15 minutes before each transmission, and each user can change the timing (up to five reminders) under <strong>Bulletin transmission reminders</strong> on their profile.</p>
+    <p>The top of the page shows a transmission schedule so your team knows exactly when to listen, with a countdown to the next one. Each entry lists the <strong>Time (UTC)</strong>, <strong>Mode</strong>, <strong>Frequencies (MHz)</strong>, and <strong>Source</strong>. Station captains, event managers, and admins use the <strong>Add Transmission</strong> form to build out the schedule from the published times. For Field Day the source is W1AW or K6KPH. For Winter Field Day you type in the sending callsign. Everyone gets a reminder 15 minutes before each transmission, and each user can change the timing (up to five reminders) under <strong>Bulletin transmission reminders</strong> on the <strong>Profile</strong> tab. Select <strong>Save Changes</strong> at the bottom of the tab to save your reminders.</p>
 
     <h3>Bulletin Details</h3>
     <p>When someone copies the bulletin, fill in the <strong>Frequency (MHz)</strong> you received it on, the <strong>Mode</strong>, and the <strong>Received At (UTC)</strong> timestamp. Paste the full text of the bulletin into the <strong>Bulletin Text</strong> field and click <strong>Save Bulletin</strong>. Any operator who can log contacts can save it. The bulletin must be copied over the air. It won't appear on Internet bulletins or BBS sites. An accurate copy is required as proof, so Field Day Commander prints it on its own page in the ARRL Submission Sheet or the Winter Field Day Summary.</p>
@@ -1520,7 +1537,7 @@
     <!-- ═══════════════════════════════════════════ -->
 
     <h2 id="offline">Offline Resilience</h2>
-    <p>Field Day Commander has two layers of resilience. First, the entire platform runs on your LAN and doesn't need the internet. Weather is the only feature that uses it, and only if you turn it on. Second, if a browser temporarily loses its connection to the server (someone trips over the ethernet cable, Wi-Fi drops out), contacts will queue locally on the device. When the connection comes back, they'll sync automatically. A status indicator shows how many contacts are queued and when they've been synced.</p>
+    <p>Field Day Commander has two layers of resilience. First, the entire platform runs on your LAN and doesn't need the internet. Live weather needs internet access, and <a href="#call-sign-lookup">call sign lookup</a> needs access to your lookup server. Second, if a browser temporarily loses its connection to the server (someone trips over the ethernet cable, Wi-Fi drops out), contacts will queue locally on the device. When the connection comes back, they'll sync automatically. A status indicator shows how many contacts are queued and when they've been synced.</p>
 
     <p><a href="#relay">Field Day Commander Relay</a> keeps contacts from external loggers on the logging PC while the server or internet is unreachable. It sends them when the connection returns.</p>
 
@@ -1638,6 +1655,10 @@
     </div>
 
     <p>The setup script creates <code>.env</code> from <code>.env.example</code> and generates all secrets, including <code>APP_KEY</code>, <code>DB_PASSWORD</code>, and <code>REVERB_APP_KEY</code>. Run it again on an existing <code>.env</code> to fill in any missing secrets without overwriting existing values. The app will be available at <code>http://localhost</code> (or whichever port you set with <code>APP_PORT</code>). Log in as described in <a href="#first-event">First Event Setup</a>.</p>
+
+    <p>To test the next version, back up your install and follow the Docker instructions for <a href="https://github.com/ckoval7/fielddaycommander/blob/main/DOCKER.md#try-a-pre-release">trying a pre-release</a>.</p>
+
+    <p>If you're using Cloudflare's DNS proxy, add <code>cloudflare</code> to <code>TRUSTED_PROXIES</code> so login limits and the audit log use each visitor's IP. For a script install, use <code>--trusted-proxies cloudflare</code>, including other trusted proxies in the same comma-separated list. With Helm, add <code>cloudflare</code> to <code>app.trustedProxies</code>. See the <a href="https://github.com/ckoval7/fielddaycommander/blob/main/DOCKER.md#cloudflare">Cloudflare setup in DOCKER.md</a> for DNS proxy and tunnel instructions.</p>
 
     <h3>Configuration</h3>
     <p>These environment variables in <code>.env</code> are used by <code>docker-compose.yml</code>:</p>
