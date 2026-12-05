@@ -35,6 +35,13 @@ class EquipmentForm extends Component
     #[Locked]
     public bool $isClubEquipment = false;
 
+    /**
+     * A page on this site to go back to after saving, such as the station
+     * form that sent the user here to add a radio.
+     */
+    #[Locked]
+    public ?string $returnTo = null;
+
     // Manager for club equipment
     public ?int $managed_by_user_id = null;
 
@@ -74,6 +81,8 @@ class EquipmentForm extends Component
 
     public function mount(?Equipment $equipment = null): void
     {
+        $this->returnTo = self::safeReturnPath(request()->query('return'));
+
         if ($equipment) {
             $this->equipmentId = $equipment->id;
             $this->isClubEquipment = (bool) $equipment->owner_organization_id;
@@ -143,12 +152,15 @@ class EquipmentForm extends Component
     {
         // Get users with manage-event-equipment permission (Event Managers)
         return User::permission('manage-event-equipment')
+            ->excludeSystem()
             ->orderBy('first_name')
             ->orderBy('last_name')
             ->get()
             ->map(fn ($user) => [
                 'id' => $user->id,
-                'name' => $user->full_name.' ('.$user->call_sign.')',
+                'name' => $user->full_name === $user->call_sign
+                    ? $user->call_sign
+                    : $user->full_name.' ('.$user->call_sign.')',
             ]);
     }
 
@@ -160,11 +172,14 @@ class EquipmentForm extends Component
         }
 
         return User::query()
+            ->where(fn ($query) => $query->excludeSystem()->orWhereKey($this->owner_user_id))
             ->orderBy('call_sign')
             ->get()
             ->map(fn ($user) => [
                 'id' => $user->id,
-                'name' => $user->call_sign.', '.trim($user->first_name.' '.$user->last_name),
+                'name' => $user->full_name === $user->call_sign
+                    ? $user->call_sign
+                    : $user->call_sign.', '.$user->full_name,
             ]);
     }
 
@@ -337,6 +352,10 @@ class EquipmentForm extends Component
      */
     private function redirectRouteAfterSave(): string
     {
+        if ($this->returnTo !== null) {
+            return url($this->returnTo);
+        }
+
         if ($this->isClubEquipment) {
             return route('equipment.club');
         }
@@ -346,6 +365,19 @@ class EquipmentForm extends Component
         }
 
         return route('equipment.index');
+    }
+
+    /**
+     * A path on this site, or null for anything that could leave it
+     * ("//host", "/\\host", full URLs).
+     */
+    private static function safeReturnPath(mixed $path): ?string
+    {
+        if (! is_string($path) || preg_match('#^/(?![/\\\\])[\\w\\-./]*$#', $path) !== 1) {
+            return null;
+        }
+
+        return $path;
     }
 
     public function closeModal(): void

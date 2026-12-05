@@ -292,6 +292,21 @@ class LoggingInterface extends Component
     }
 
     /**
+     * Contacts logged since the operator sat down, carried across band and
+     * mode switches, which each start a new session.
+     */
+    public function runQsoCount(): int
+    {
+        $earlierIds = $this->operatingSession->switchChainIds();
+
+        $earlier = $earlierIds === []
+            ? 0
+            : (int) OperatingSession::query()->whereKey($earlierIds)->sum('qso_count');
+
+        return $earlier + (int) $this->operatingSession->qso_count;
+    }
+
+    /**
      * Sample callsign, class and section for this session's event, shown as
      * the exchange placeholder and help text.
      */

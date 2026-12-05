@@ -221,7 +221,7 @@ class UserManagement extends Component
             'password_confirmation', 'inviteMode', 'requirePasswordChange',
         ]);
         $this->inviteMode = (bool) config('mail.email_configured');
-        $this->role_id = $this->assignableRoles->first()?->id;
+        $this->role_id = ($this->assignableRoles->firstWhere('name', 'Operator') ?? $this->assignableRoles->first())?->id;
         $this->showModal = true;
     }
 

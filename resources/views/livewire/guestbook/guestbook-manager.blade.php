@@ -238,7 +238,7 @@
                                 @endif
                             </div>
                             <div class="text-sm text-base-content/60">
-                                {{ $entry->presence_type === \App\Enums\PresenceType::InPerson ? 'In Person' : 'Online' }} · {{ $entry->created_at->format('M j, Y g:i A') }}
+                                {{ $entry->presence_type === \App\Enums\PresenceType::InPerson ? 'In Person' : 'Online' }} · {{ toLocalTime($entry->created_at)?->format('M j, Y ' . timeFormat() . ' T') }}
                             </div>
 
                             @can('manage-guestbook')
@@ -320,7 +320,7 @@
 
                         @scope('cell_created_at', $entry)
                             <div class="whitespace-nowrap">{{ $entry->created_at->format('M j, Y') }}</div>
-                            <div class="text-base-content/60">{{ $entry->created_at->format('g:i A') }}</div>
+                            <div class="text-base-content/60">{{ toLocalTime($entry->created_at)?->format(timeFormat() . ' T') }}</div>
                         @endscope
 
                         @scope('actions', $entry)
@@ -396,7 +396,7 @@
                         </div>
                         <div class="col-span-2">
                             <div class="text-xs text-base-content/60">Signed</div>
-                            <div>{{ $this->editingEntry->created_at->format('F j, Y g:i A') }}</div>
+                            <div>{{ toLocalTime($this->editingEntry->created_at)?->format('F j, Y ' . timeFormat() . ' T') }}</div>
                         </div>
                         @if($this->editingEntry->comments)
                             <div class="col-span-2">
@@ -435,7 +435,7 @@
                 @if($this->editingEntry->is_verified && $this->editingEntry->verifiedBy)
                     <div class="text-sm text-base-content/60">
                         Verified by {{ $this->editingEntry->verifiedBy->first_name }} {{ $this->editingEntry->verifiedBy->last_name }}
-                        on {{ $this->editingEntry->verified_at->format('M j, Y g:i A') }}
+                        on {{ toLocalTime($this->editingEntry->verified_at)?->format('M j, Y ' . timeFormat() . ' T') }}
                     </div>
                 @endif
             </div>

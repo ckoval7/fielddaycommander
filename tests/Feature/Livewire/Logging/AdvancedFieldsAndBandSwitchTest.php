@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Services\BandModeSwitchService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
@@ -402,5 +403,28 @@ describe('log after a switch', function () {
         Livewire::test(LoggingInterface::class, ['operatingSession' => $newSession])
             ->assertSet('gotaOperatorFirstName', 'Ada')
             ->assertSet('gotaOperatorLastName', 'Lovelace');
+    });
+});
+
+describe('band/mode switch notifications and count', function () {
+    test('a switch tells nobody the station was freed or taken', function () {
+        Notification::fake();
+        User::factory()->create();
+
+        app(BandModeSwitchService::class)->switchTo($this->session, $this->forty->id, $this->phone->id);
+
+        Notification::assertNothingSent();
+    });
+
+    test('the QSO counter carries across a switch', function () {
+        $this->session->update(['qso_count' => 4]);
+        $next = app(BandModeSwitchService::class)->switchTo($this->session, $this->forty->id, $this->phone->id);
+        $next->update(['qso_count' => 2]);
+
+        $this->actingAs($this->user);
+
+        $component = Livewire::test(LoggingInterface::class, ['operatingSession' => $next]);
+
+        expect($component->instance()->runQsoCount())->toBe(6);
     });
 });

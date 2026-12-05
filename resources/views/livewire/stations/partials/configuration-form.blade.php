@@ -113,8 +113,12 @@
 
     @unless($this->hasUnassignedRadio)
         <x-alert icon="phosphor-info" class="alert-info mt-3">
-            Every radio is already the primary radio at another station.
-            <a href="{{ route('equipment.create') }}" class="link" wire:navigate>Add a radio</a> to use here.
+            @if($this->hasAnyRadio)
+                Every radio is already the primary radio at another station.
+            @else
+                No radios have been added yet.
+            @endif
+            <a href="{{ $this->addRadioUrl }}" class="link" wire:navigate>Add a radio</a> to use here.
         </x-alert>
     @endunless
 

@@ -168,6 +168,30 @@ class StationForm extends Component
     }
 
     /**
+     * Where "Add a radio" goes: the equipment form, which comes back here
+     * after saving.
+     */
+    #[Computed]
+    public function addRadioUrl(): string
+    {
+        $here = $this->stationId
+            ? route('stations.edit', $this->stationId, absolute: false)
+            : route('stations.create', absolute: false);
+
+        return route('equipment.create', ['return' => $here]);
+    }
+
+    /**
+     * Whether any radio exists yet, so a new install is told to add one
+     * rather than that every radio is taken.
+     */
+    #[Computed]
+    public function hasAnyRadio(): bool
+    {
+        return Equipment::query()->where('type', 'radio')->exists();
+    }
+
+    /**
      * Whether any radio is left to pick, so the form can say to add one
      * rather than show an empty picker.
      */

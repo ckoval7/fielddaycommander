@@ -239,7 +239,7 @@
                 @if($isManual)
                     Manual override active. Entered by {{ $manualOverride['updated_by'] ?? 'unknown' }}
                     @if(! empty($manualOverride['updated_at']))
-                        at {{ \Carbon\Carbon::parse($manualOverride['updated_at'])->format('M j, Y g:i A') }}
+                        at {{ toLocalTime(\Carbon\Carbon::parse($manualOverride['updated_at']))?->format('M j, Y ' . timeFormat() . ' T') }}
                     @endif
                 @elseif($lastFetch)
                     Updated {{ \Carbon\Carbon::parse($lastFetch)->diffForHumans() }} · Forecast: Open-Meteo · Alerts: NWS

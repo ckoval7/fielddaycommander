@@ -26,6 +26,12 @@ class OperatingSessionObserver
 
         $this->broadcastStationStatus($session);
 
+        // A band or mode switch continues the same operator's time at the
+        // station, so it isn't news.
+        if ($session->previous_session_id !== null) {
+            return;
+        }
+
         try {
             $operator = $session->operator;
             $station = $session->station;

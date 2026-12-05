@@ -127,6 +127,19 @@ return [
             'handler' => NullHandler::class,
         ],
 
+        /*
+         * Laravel adds this channel at boot when it's missing, but under
+         * Octane each request gets a copy of the config taken before that,
+         * so a PHP deprecation logged an EMERGENCY "Log [deprecations] is not
+         * defined" with a full stack trace instead. Defining it here keeps it
+         * in every request's copy.
+         */
+        'deprecations' => [
+            'driver' => 'stack',
+            'channels' => [env('LOG_DEPRECATIONS_CHANNEL') ?: 'null'],
+            'ignore_exceptions' => false,
+        ],
+
         'emergency' => [
             'path' => storage_path('logs/laravel.log'),
         ],

@@ -91,7 +91,10 @@ class BandModeSwitchService
 
             $now = appNow();
 
-            $session->update(['end_time' => $now]);
+            // Quietly, so nobody is told the station is available for the
+            // moment between the two sessions; the new session's broadcast
+            // updates station pages.
+            $session->updateQuietly(['end_time' => $now]);
 
             $next = OperatingSession::create([
                 'station_id' => $session->station_id,
