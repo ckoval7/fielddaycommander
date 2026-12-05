@@ -90,6 +90,15 @@
                         link="{{ route('events.edit', $row['event_id']) }}"
                         wire:navigate
                     />
+                @else
+                    <x-button
+                        label="Power and Stations"
+                        icon="phosphor-gear"
+                        class="btn-ghost btn-sm"
+                        wire:click="configureSiteCallsign('{{ $row['key'] }}')"
+                        spinner="configureSiteCallsign('{{ $row['key'] }}')"
+                        title="Saves the event before opening callsign settings"
+                    />
                 @endif
                 <x-button
                     label="Remove"

@@ -161,6 +161,35 @@ test('a row\'s changes are saved to its entry', function () {
         ->and($entry->eventConfiguration->fresh()->transmitter_count)->toBe(4);
 });
 
+test('a new row\'s Power and Stations button saves the event and opens the new callsign', function () {
+    $form = withSiteRow(siteForm($this->primary), 'K1ABC', $this->classA->id)
+        ->assertSee('Power and Stations');
+
+    $key = $form->get('siteCallsigns.0.key');
+    $form->call('configureSiteCallsign', $key)->assertHasNoErrors();
+
+    $entry = Event::where('linked_event_id', $this->primary->id)->sole();
+
+    $form->assertRedirect(route('events.edit', $entry->id));
+    expect($entry->eventConfiguration->callsign)->toBe('K1ABC');
+});
+
+test('a new row\'s Power and Stations button stays on the form when the row is invalid', function () {
+    $form = withSiteRow(siteForm($this->primary), 'W1AW', $this->classA->id);
+
+    $form->call('configureSiteCallsign', $form->get('siteCallsigns.0.key'))
+        ->assertHasErrors('siteCallsigns.0.callsign')
+        ->assertNoRedirect();
+
+    expect(Event::where('linked_event_id', $this->primary->id)->exists())->toBeFalse();
+});
+
+test('saving keeps the new entry on its row so a second save does not add it again', function () {
+    $form = withSiteRow(siteForm($this->primary), 'K1ABC', $this->classA->id)->call('save');
+
+    expect($form->get('siteCallsigns.0.event_id'))->not->toBeNull();
+});
+
 test('a row needs an operating class of the event\'s type', function () {
     $wfd = EventType::create(['code' => 'WFD', 'name' => 'Winter Field Day', 'description' => 'WFD', 'is_active' => true]);
     $wfdClass = OperatingClass::create(['event_type_id' => $wfd->id, 'code' => 'H', 'name' => 'Home', 'description' => 'Home']);
