@@ -70,7 +70,7 @@ describe('schedule management', function () {
             ->set('scheduleFrequencies', '7.0475, 14.0475')
             ->set('scheduleSource', 'W1AW')
             ->set('scheduleScheduledAt', now()->addHours(2)->format('Y-m-d\TH:i'))
-            ->call('addScheduleEntry')
+            ->call('saveScheduleEntry')
             ->assertHasNoErrors();
 
         expect(BulletinScheduleEntry::where('event_id', $this->event->id)->count())->toBe(1);
@@ -99,7 +99,7 @@ describe('schedule management', function () {
             ->set('scheduleFrequencies', '14.0475')
             ->set('scheduleSource', 'W1AW')
             ->set('scheduleScheduledAt', now()->addHours(2)->format('Y-m-d\TH:i'))
-            ->call('addScheduleEntry')
+            ->call('saveScheduleEntry')
             ->assertHasNoErrors();
 
         expect(BulletinScheduleEntry::where('event_id', $this->event->id)->count())->toBe(2)
@@ -113,7 +113,7 @@ describe('schedule management', function () {
             ->set('scheduleFrequencies', '7.0475')
             ->set('scheduleSource', 'W1AW')
             ->set('scheduleScheduledAt', now()->addHours(2)->format('Y-m-d\TH:i'))
-            ->call('addScheduleEntry')
+            ->call('saveScheduleEntry')
             ->assertForbidden();
     });
 
@@ -145,7 +145,7 @@ describe('schedule management', function () {
     test('validates required fields when adding entry', function () {
         Livewire::actingAs($this->manager)
             ->test(W1awBulletinForm::class)
-            ->call('addScheduleEntry')
+            ->call('saveScheduleEntry')
             ->assertHasErrors(['scheduleMode', 'scheduleFrequencies', 'scheduleScheduledAt']);
     });
 
@@ -162,7 +162,7 @@ describe('schedule management', function () {
             ->assertSet('scheduleMode', 'cw')
             ->assertSet('scheduleFrequencies', '7.0475')
             ->set('scheduleFrequencies', '7.0475, 14.0475')
-            ->call('updateScheduleEntry')
+            ->call('saveScheduleEntry')
             ->assertHasNoErrors();
 
         expect($entry->fresh()->frequencies)->toBe('7.0475, 14.0475');
@@ -176,7 +176,7 @@ describe('schedule management', function () {
             ->set('scheduleSource', 'W1AW')
             ->set('scheduleScheduledAt', now()->addHours(2)->format('Y-m-d\TH:i'))
             ->set('scheduleNotes', 'Listen on USB, strong signal expected')
-            ->call('addScheduleEntry')
+            ->call('saveScheduleEntry')
             ->assertHasNoErrors();
 
         expect(BulletinScheduleEntry::where('event_id', $this->event->id)->first()->notes)
@@ -194,7 +194,7 @@ describe('schedule management', function () {
             ->call('editScheduleEntry', $entry->id)
             ->assertSet('scheduleNotes', 'original note')
             ->set('scheduleNotes', 'updated note')
-            ->call('updateScheduleEntry')
+            ->call('saveScheduleEntry')
             ->assertHasNoErrors();
 
         expect($entry->fresh()->notes)->toBe('updated note');
@@ -207,7 +207,7 @@ describe('schedule management', function () {
             ->set('scheduleFrequencies', '7.0475')
             ->set('scheduleSource', 'W1AW')
             ->set('scheduleScheduledAt', now()->addHours(2)->format('Y-m-d\TH:i'))
-            ->call('addScheduleEntry')
+            ->call('saveScheduleEntry')
             ->assertHasNoErrors();
 
         expect(BulletinScheduleEntry::where('event_id', $this->event->id)->first()->notes)->toBeNull();

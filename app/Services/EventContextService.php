@@ -204,25 +204,16 @@ class EventContextService extends ActiveEventService
     {
         $overrideId = $this->stationModeEventId() ?? session($this::SESSION_KEY);
 
-        if ($overrideId === null) {
-            return false;
-        }
+        $active = $overrideId !== null ? $this->getActiveEvent() : null;
 
-        $active = $this->getActiveEvent();
-
-        if ((int) $overrideId === $active?->id) {
+        if ($overrideId === null || (int) $overrideId === $active?->id) {
             return false;
         }
 
         $default = $active ?? $this->getGracePeriodEvent() ?? $this->getNearestUpcomingEvent();
+        $context = $default !== null ? $this->getContextEvent() : null;
 
-        if ($default === null) {
-            return true;
-        }
-
-        $context = $this->getContextEvent();
-
-        if (! $context?->isSiblingOf($default)) {
+        if ($default === null || ! $context?->isSiblingOf($default)) {
             return true;
         }
 

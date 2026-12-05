@@ -46,19 +46,10 @@ trait PrefillsFromCallsign
      */
     public function lookupCallsign(string $callsign): array
     {
-        if (! $this->shouldLookUpCallsign()) {
-            return [];
-        }
+        $allowed = $this->shouldLookUpCallsign()
+            && RateLimiter::attempt('callsign-lookup:'.request()->ip(), self::CALLSIGN_LOOKUPS_PER_MINUTE, fn (): bool => true, 60);
 
-        $rateLimitKey = 'callsign-lookup:'.request()->ip();
-
-        if (RateLimiter::tooManyAttempts($rateLimitKey, self::CALLSIGN_LOOKUPS_PER_MINUTE)) {
-            return [];
-        }
-
-        RateLimiter::hit($rateLimitKey, 60);
-
-        $result = app(CallsignLookupService::class)->lookup($callsign);
+        $result = $allowed ? app(CallsignLookupService::class)->lookup($callsign) : null;
 
         if ($result === null) {
             return [];
