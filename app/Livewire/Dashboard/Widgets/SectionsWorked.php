@@ -9,7 +9,6 @@ use App\Livewire\Dashboard\Widgets\Concerns\IsWidget;
 use App\Models\Contact;
 use App\Models\Event;
 use App\Models\Section;
-use App\Services\EventContextService;
 use App\Support\EventSections;
 use App\Support\Phonetics;
 use Illuminate\Support\Facades\Cache;
@@ -34,8 +33,7 @@ class SectionsWorked extends Component
 
     public function getData(): array
     {
-        $service = app(EventContextService::class);
-        $event = $service->getContextEvent();
+        $event = $this->widgetEvent();
 
         if (! $event?->eventConfiguration) {
             return $this->emptyData();

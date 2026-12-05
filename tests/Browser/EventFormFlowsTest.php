@@ -7,6 +7,7 @@ use App\Models\Contact;
 use App\Models\Equipment;
 use App\Models\EquipmentEvent;
 use App\Models\Event;
+use App\Models\EventConfiguration;
 use App\Models\EventType;
 use App\Models\OperatingClass;
 use App\Models\SavedLocation;
@@ -238,14 +239,14 @@ it('refuses a callsign the other event at the site already uses', function (int 
     $page->assertEnabled('[wire\\:model="callsign"]');
     $page->clear('[wire\\:model="callsign"]')->type('[wire\\:model="callsign"]', 'W1AW');
     $page->click('button[wire\\:target="save"]');
-    $page->assertSee('This callsign is already used at this site by');
+    $page->assertSee('This callsign is already in use at this site');
     $page->assertPathIs("/events/{$second->event->id}/edit");
 
     $error = $page->script(<<<'JS'
         () => {
             const input = document.querySelector('[wire\\:model="callsign"]');
             const fieldset = input.closest('fieldset');
-            return fieldset?.textContent.includes('already used at this site') ?? false;
+            return fieldset?.textContent.includes('already in use at this site') ?? false;
         }
         JS);
     expect($error)->toBeTrue('The error should sit with the Station Callsign field');
@@ -256,41 +257,35 @@ it('refuses a callsign the other event at the site already uses', function (int 
     'desktop 1280' => [1280, 800, false],
 ]);
 
-it('ends a long linked event name before the dropdown arrow', function (int $width, int $height, bool $touch) {
+it('lists the other callsigns at the site in Station Configuration', function (int $width, int $height, bool $touch) {
+    $second = upcomingLinkedSite();
+    $this->actingAs($second->admin);
+
+    $page = openFormAt("/events/{$second->event->linked_event_id}/edit", $width, $height, $touch);
+    $page->assertValue('[data-testid="site-callsign-row"] [wire\\:model="siteCallsigns.0.callsign"]', 'K1ABC');
+    $page->script("() => document.querySelector('[data-testid=\"site-callsigns\"]').scrollIntoView({ block: 'center' })");
+    $page->wait(0.3)->screenshot(false, "site-callsigns-{$width}");
+    LayoutAudit::assertClean($page);
+
+    $page->click('[data-testid="add-site-callsign"]');
+    $page->wait(0.8)->assertVisible('[wire\\:model="siteCallsigns.1.callsign"]');
+    $page->script("() => document.querySelector('[data-testid=\"add-site-callsign\"]').scrollIntoView({ block: 'center' })");
+    $page->wait(0.3)->screenshot(false, "site-callsigns-added-{$width}");
+    LayoutAudit::assertClean($page);
+})->with([
+    'phone 360' => [360, 740, true],
+    'desktop 1280' => [1280, 800, false],
+]);
+
+it('shows a linked callsign where its shared settings live', function (int $width, int $height, bool $touch) {
     $second = upcomingLinkedSite();
     $this->actingAs($second->admin);
 
     $page = openFormAt("/events/{$second->event->id}/edit", $width, $height, $touch);
-    $page->assertValue('select[wire\\:model="linked_event_id"]', (string) $second->event->linked_event_id);
-    $page->script('() => document.querySelector(\'select[wire\\\\:model="linked_event_id"]\').scrollIntoView({ block: "center" })');
-    $page->wait(0.3);
-
-    // daisyUI draws the arrow 16-24px in from the wrapper's right edge; leave a gap.
-    $fit = $page->script(<<<'JS'
-        () => [['linked_event_id', '[data-testid="site-link"] select'], ['saved_location_id', '[data-testid="saved-location-picker"] select']].map(([model, selector]) => {
-            const select = document.querySelector(selector);
-            const wrapper = select.closest('.select');
-            const s = select.getBoundingClientRect();
-            const w = wrapper.getBoundingClientRect();
-            const icon = wrapper.querySelector('svg').getBoundingClientRect();
-
-            return {
-                model,
-                textEnd: s.right - parseFloat(getComputedStyle(select).paddingRight),
-                textStart: s.left + parseFloat(getComputedStyle(select).paddingLeft),
-                arrowStart: w.right - 30,
-                iconEnd: icon.right,
-                overflows: s.right > w.right + 1,
-            };
-        })
-        JS);
-    $page->screenshot(false, "linked-select-{$width}");
-
-    foreach ($fit as $field) {
-        expect($field['overflows'])->toBeFalse("{$field['model']} runs past its box")
-            ->and($field['textEnd'])->toBeLessThanOrEqual($field['arrowStart'], "{$field['model']} text runs under the arrow")
-            ->and($field['textStart'])->toBeGreaterThanOrEqual($field['iconEnd'], "{$field['model']} text starts under the icon");
-    }
+    $page->assertSeeIn('[data-testid="site-entry-note"]', 'K1ABC runs at the same site as W1AW')
+        ->assertDontSee('Event Location')
+        ->assertDontSee('Enable Guestbook');
+    $page->screenshot(false, "site-entry-{$width}");
     LayoutAudit::assertClean($page);
 })->with([
     'phone 360' => [360, 740, true],
@@ -306,10 +301,10 @@ it('refuses a GOTA callsign the other event at the site already uses', function 
     $page->assertVisible('[wire\\:model="gota_callsign"]');
     $page->type('[wire\\:model="gota_callsign"]', 'W1AW');
     $page->click('button[wire\\:target="save"]');
-    $page->assertSee('This callsign is already used at this site by');
+    $page->assertSee('This callsign is already in use at this site');
 
     $error = $page->script(<<<'JS'
-        () => document.querySelector('[wire\\:model="gota_callsign"]').closest('fieldset')?.textContent.includes('already used at this site') ?? false
+        () => document.querySelector('[wire\\:model="gota_callsign"]').closest('fieldset')?.textContent.includes('already in use at this site') ?? false
         JS);
     expect($error)->toBeTrue('The error should sit with the GOTA Callsign field');
     $page->wait(1)->screenshot(false, 'dupe-gota-callsign');
@@ -380,60 +375,6 @@ it('offers to save an existing event location and lists it once saved', function
     'desktop 1280' => [1280, 800, false],
 ]);
 
-it('scrolls to the GOTA card from a linked event note, clear of the header', function (int $width, int $height, bool $touch) {
-    $primary = FieldDayScene::create();
-    $second = $primary->linkSecondCallsign();
-    $this->actingAs($primary->admin);
-
-    $page = openFormAt("/events/{$second->event->id}/edit", $width, $height, $touch);
-    $page->assertSeeIn('[data-testid="site-link-gota-note"]', 'To add a GOTA station, use GOTA Station on this form.');
-    // Room below the form, so the jump isn't cut short by the end of the page.
-    $page->script("() => document.querySelector('form').insertAdjacentHTML('afterend', '<div style=\"height: 1500px\"></div>')");
-    $page->click('[data-testid="site-link-gota-note"] a');
-    $page->wait(1);
-
-    $layout = $page->script(<<<'JS'
-        () => {
-            const headerBottom = [...document.querySelectorAll('body *')]
-                .filter((el) => ['sticky', 'fixed'].includes(getComputedStyle(el).position))
-                .map((el) => el.getBoundingClientRect())
-                .filter((r) => r.top <= 0 && r.height > 0 && r.height < innerHeight / 2 && r.width > innerWidth / 2)
-                .reduce((bottom, r) => Math.max(bottom, r.bottom), 0);
-            const title = [...document.querySelectorAll('#gota-station *')].find((el) => el.children.length === 0 && el.textContent.includes('GOTA Station (Get On The Air)'));
-            return { headerBottom, titleTop: title.getBoundingClientRect().top, hash: location.hash, viewport: innerHeight };
-        }
-        JS);
-    $page->screenshot(false, "gota-link-{$width}");
-
-    expect($layout['hash'])->toBe('#gota-station')
-        ->and($layout['titleTop'])->toBeGreaterThanOrEqual($layout['headerBottom'])
-        ->and($layout['titleTop'])->toBeLessThan($layout['viewport'] / 2);
-})->with([
-    'phone 360' => [360, 740, true],
-    'desktop 1280' => [1280, 800, false],
-]);
-
-it('explains where GOTA goes when the linked event class has no GOTA', function () {
-    $primary = FieldDayScene::create();
-    $second = $primary->linkSecondCallsign();
-    $second->config->update([
-        'operating_class_id' => OperatingClass::where('event_type_id', $second->event->event_type_id)->where('code', 'B')->value('id'),
-    ]);
-    $this->actingAs($primary->admin);
-
-    $page = openFormAt("/events/{$second->event->id}/edit", 360, 740, true);
-    $page->assertSeeIn('[data-testid="site-link-gota-note"]', 'It appears when the operating class allows GOTA.')
-        ->assertNotPresent('[data-testid="site-link-gota-note"] a')
-        ->assertNotPresent('#gota-station')
-        ->assertSee('The selected operating class does not permit a GOTA station.');
-    $page->script("() => document.querySelector('[data-testid=\"site-link\"]').scrollIntoView({ block: 'center' })");
-    $page->screenshot(false, 'gota-note-no-gota');
-});
-
-/**
- * Enrolls the browser to a station, as LayoutTest's station-mode test does,
- * and opens the station-mode landing page.
- */
 function enrollBrowserTo(Station $station, User $by, int $width, int $height, bool $touch): object
 {
     $token = str_repeat('b', 64);
@@ -550,7 +491,7 @@ function switchCallsign(object $page, string $callsign, bool $phone): void
 /**
  * What the header, countdown bar and event menu say about the event.
  *
- * @return array{current: ?string, header: string, menu: string}
+ * @return array{current: ?string, header: string, menu: string, brand: string}
  *
  * The header text includes the notification menu, which names callsigns too.
  */
@@ -561,6 +502,7 @@ function siteHeadings(object $page): array
             current: document.querySelector('fieldset button[aria-current="true"]')?.textContent.trim() ?? null,
             header: [...document.querySelectorAll('header')].map((h) => h.textContent.replace(/\s+/g, ' ')).join(' | '),
             menu: document.querySelector('#main-drawer-panel button[aria-expanded]')?.textContent.replace(/\s+/g, ' ').trim() ?? '',
+            brand: [...document.querySelectorAll('a[href="/"]')].filter((a) => a.offsetParent !== null).map((a) => a.innerText.replace(/\s+/g, ' ').trim()).join(' | '),
         })
         JS);
 }
@@ -588,6 +530,8 @@ it('switches between the callsigns at a site with one site name', function (int 
 
     expect($after['current'])->toBe('K1ABC')
         ->and($after['header'])->toContain('K1ABC')
+        ->and($after['brand'])->toContain('W1AW')
+        ->and($after['brand'])->not->toContain('K1ABC')
         ->and($after['header'])->toContain('Field Day 2026 Browser Test · K1ABC')
         ->and($after['header'])->not->toContain('Second Call')
         ->and($after['menu'])->toContain('Field Day 2026 Browser Test')
@@ -674,7 +618,7 @@ it('shows an unlinked event name in the countdown bar as before', function (int 
     'desktop 1280' => [1280, 800, false],
 ]);
 
-it('links a third callsign through the event form and switches to it', function () {
+it('adds a third callsign in Station Configuration and switches to it', function () {
     $primary = FieldDayScene::create();
     $second = $primary->linkSecondCallsign();
     $primary->session->update(['end_time' => now()]);
@@ -683,22 +627,15 @@ it('links a third callsign through the event form and switches to it', function 
     EquipmentEvent::factory()->create(['equipment_id' => $radio->id, 'event_id' => $second->event->id, 'station_id' => null]);
     $this->actingAs($primary->admin);
 
-    $page = openFormAt('/events/create', 360, 740, true);
-    $page->select(EVENT_TYPE, (string) $primary->event->event_type_id);
-    waitForValue($page, EVENT_RULES, '2026');
-    $page->typeSlowly(EVENT_NAME, 'Field Day 2026 Third Call', 30);
-    waitForValue($page, EVENT_YEAR, '2026');
-    $page->clear(EVENT_START)->type(EVENT_START, $primary->event->start_time->format('Y-m-d H:i'));
-    leaveField($page, EVENT_START);
-    $page->clear(EVENT_END)->type(EVENT_END, $primary->event->end_time->format('Y-m-d H:i'));
-    leaveField($page, EVENT_END);
-    $page->wait(1);
-    $page->select('select[wire\\:model="linked_event_id"]', (string) $primary->event->id);
-    fillFieldDayStation($page, 'N1TRD');
+    $page = openFormAt("/events/{$primary->event->id}/edit", 360, 740, true);
+    $page->click('[data-testid="add-site-callsign"]');
+    $page->wait(0.8)->type('[wire\\:model="siteCallsigns.1.callsign"]', 'N1TRD');
+    $page->select('select[wire\\:model\\.live="siteCallsigns.1.operating_class_id"]', (string) $primary->config->operating_class_id);
+    $page->wait(0.8);
     $page->click('button[wire\\:target="save"]');
     $page->assertPathIs('/events')->assertNoJavaScriptErrors();
 
-    $third = Event::where('name', 'Field Day 2026 Third Call')->firstOrFail();
+    $third = EventConfiguration::where('callsign', 'N1TRD')->firstOrFail()->event;
     expect($third->linked_event_id)->toBe($primary->event->id);
 
     // All three calls are in the switcher, and switching to the new one works.
@@ -725,3 +662,23 @@ it('links a third callsign through the event form and switches to it', function 
         ->assertSee("ARRL rule 6.2 doesn't allow a radio to be used under more than one callsign.");
     $page->screenshot(false, 'third-call-equipment-warning');
 });
+
+it('asks what to delete when other callsigns share the site', function (int $width, int $height, bool $touch) {
+    $second = upcomingLinkedSite();
+    $this->actingAs($second->admin);
+    $primary = $second->event->linkedTo;
+
+    $page = openFormAt("/events/{$primary->id}", $width, $height, $touch);
+    $page->click('button[wire\\:click="delete"]');
+    $page->wait(0.8)->assertVisible('[data-testid="site-delete-choices"]');
+    $page->assertSee('K1ABC takes over the site\'s volunteer schedule');
+    $page->screenshot(false, "site-delete-{$width}");
+    LayoutAudit::assertClean($page);
+
+    $page->click('[data-testid="site-delete-choices"] button[wire\\:click="deleteWholeSite"]');
+    $page->wait(0.8)->assertSee('Check the box to remove every callsign at this site.');
+    expect(Event::find($primary->id))->not->toBeNull();
+})->with([
+    'phone 360' => [360, 740, true],
+    'desktop 1280' => [1280, 800, false],
+]);

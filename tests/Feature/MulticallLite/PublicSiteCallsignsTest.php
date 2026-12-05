@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use App\Livewire\Components\SiteCallsignStats;
+use App\Livewire\Dashboard\Widgets\StatCard;
 use App\Models\Contact;
 use App\Models\Event;
 use App\Models\EventConfiguration;
@@ -86,3 +87,84 @@ test('the snapshot lists every callsign at the site', function () {
     expect($html)->toContain('Callsigns at this site: W1AW, K1ABC')
         ->toContain('Site Primary');
 });
+
+test('the public page opens on the main callsign\'s details', function () {
+    $this->get('/public')
+        ->assertOk()
+        ->assertSee('W1AW details')
+        ->assertSee('wire:click="selectCallsign(', false)
+        ->assertDontSee('?callsign=', false);
+});
+
+test('picking a tab swaps the details in place without changing the visitor\'s event', function () {
+    Livewire::test(SiteCallsignStats::class, ['eventId' => $this->primary->id])
+        ->assertSee('W1AW details')
+        ->call('selectCallsign', 'k1abc')
+        ->assertSet('callsign', 'K1ABC')
+        ->assertSee('K1ABC details')
+        ->assertSeeHtml('data-event-id="'.$this->linked->id.'"')
+        ->call('selectCallsign', 'W1AW')
+        ->assertSet('callsign', '')
+        ->assertSee('W1AW details');
+
+    expect(session()->has('viewing_event_id'))->toBeFalse();
+});
+
+test('a picked tab survives a reload through the address bar', function () {
+    $this->get('/public?callsign=k1abc')
+        ->assertOk()
+        ->assertSee('K1ABC details')
+        ->assertSessionMissing('viewing_event_id');
+});
+
+test('the page header stays on the main callsign when another tab is picked', function () {
+    $this->get('/public?callsign=K1ABC')
+        ->assertOk()
+        ->assertSeeInOrder(['<h1', 'W1AW', '</h1>'], false);
+});
+
+test('a callsign from outside the site is ignored', function () {
+    $other = Event::factory()->create(['start_time' => now()->subHour(), 'end_time' => now()->addDay()]);
+    EventConfiguration::factory()->create(['event_id' => $other->id, 'callsign' => 'N0OTH']);
+
+    Livewire::test(SiteCallsignStats::class, ['eventId' => $this->primary->id])
+        ->call('selectCallsign', 'N0OTH')
+        ->assertSet('callsign', '')
+        ->assertSee('W1AW details');
+
+    $this->get('/public?callsign=N0OTH')
+        ->assertOk()
+        ->assertSee('W1AW details');
+});
+
+test('the selected tab is marked for screen readers', function () {
+    Livewire::withQueryParams(['callsign' => 'K1ABC'])
+        ->test(SiteCallsignStats::class, ['eventId' => $this->primary->id])
+        ->assertSeeHtml('role="tablist"')
+        ->assertSeeHtml('id="site-callsign-tab-'.$this->linked->id.'"')
+        ->assertSeeHtml('aria-labelledby="site-callsign-tab-'.$this->linked->id.'"')
+        ->assertSeeHtml('aria-selected="true"');
+});
+
+test('the details widgets show the picked callsign\'s contacts', function () {
+    Contact::factory()->count(3)->create(['event_configuration_id' => $this->primaryConfig->id, 'is_duplicate' => false]);
+    Contact::factory()->count(5)->create(['event_configuration_id' => $this->linkedConfig->id, 'is_duplicate' => false]);
+
+    Livewire::test(StatCard::class, [
+        'config' => ['metric' => 'qso_count', 'show_trend' => false],
+        'widgetId' => 'public-qso-count',
+        'forEventId' => $this->linked->id,
+    ])->assertSet('statValue', '5');
+
+    Livewire::test(StatCard::class, [
+        'config' => ['metric' => 'qso_count', 'show_trend' => false],
+        'widgetId' => 'public-qso-count',
+    ])->assertSet('statValue', '3');
+});
+
+test('the widget\'s event can\'t be changed from the browser', function () {
+    Livewire::test(StatCard::class, [
+        'config' => ['metric' => 'qso_count'],
+        'forEventId' => $this->linked->id,
+    ])->set('forEventId', $this->primary->id);
+})->throws(CannotUpdateLockedPropertyException::class);

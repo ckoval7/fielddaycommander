@@ -30,9 +30,14 @@ class BandModeGrid extends Component
 
     public ?Event $event = null;
 
-    public function mount(): void
+    /**
+     * @param  int|null  $forEventId  Show this event instead of the context event
+     */
+    public function mount(?int $forEventId = null): void
     {
-        $this->event = app(EventContextService::class)->getContextEvent();
+        $this->event = $forEventId !== null
+            ? Event::with('eventConfiguration')->find($forEventId)
+            : app(EventContextService::class)->getContextEvent();
     }
 
     /**

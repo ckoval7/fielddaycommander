@@ -208,26 +208,6 @@ class Event extends Model
     }
 
     /**
-     * Why this event can't be deleted while other events are linked to it,
-     * or null when nothing is. A linked event reads this event's schedule.
-     */
-    public function linkedEventsDeleteBlocker(): ?string
-    {
-        $callsigns = $this->linkedEvents()->with('eventConfiguration:id,event_id,callsign')->get()
-            ->map(fn (Event $linked): string => $linked->eventConfiguration->callsign ?? $linked->name);
-
-        if ($callsigns->isEmpty()) {
-            return null;
-        }
-
-        if ($callsigns->count() === 1) {
-            return "{$callsigns->first()} runs at the same site and uses this event's volunteer schedule. Unlink it in its event settings first.";
-        }
-
-        return "{$callsigns->implode(', ')} run at the same site and use this event's volunteer schedule. Unlink them in their event settings first.";
-    }
-
-    /**
      * Whether the given event runs at the same site as this one (or is this one).
      */
     public function isSiblingOf(?Event $other): bool

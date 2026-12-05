@@ -234,7 +234,7 @@ it('shows the primary event\'s location and forecast on a linked event', functio
     $second = $primary->linkSecondCallsign();
     $this->actingAs($primary->admin)->withSession(['viewing_event_id' => $primary->event->id]);
 
-    // Set the location on W1AW's event only.
+    // Set the location on W1AW's event; K1ABC follows it.
     $page = sharedVisit('/events/'.$primary->event->id.'/edit');
     sharedWaitForText($page, 'Event Location');
     $field = fn (string $name): string => sharedModel($name, 'input', 'wire:model.blur.live');
@@ -249,7 +249,7 @@ it('shows the primary event\'s location and forecast on a linked event', functio
     expect($primary->config->fresh())
         ->latitude->toEqual(41.7148)
         ->city->toBe('Newington')
-        ->and($second->config->fresh()->latitude)->toBeNull();
+        ->and($second->config->fresh()->latitude)->toEqual(41.7148);
 
     // K1ABC's weather is the site's.
     $page->navigate('/');
@@ -317,14 +317,14 @@ it('shares one guestbook and its visitor bonuses across linked events', function
     sharedWaitForText($page, 'Elected Official Visit');
     expect($page->script($bonusRow))->toContain('Verified')->toContain('+100');
 
-    // K1ABC's event form points to the shared guestbook instead of its own settings.
+    // K1ABC's event form points to the main event for the guestbook settings.
     $page->navigate('/events/'.$second->event->id.'/edit');
-    sharedWaitForText($page, 'Linked events share one guestbook');
+    sharedWaitForText($page, 'K1ABC runs at the same site as W1AW');
     $page->assertDontSee('Enable Guestbook');
 
     $page->navigate('/events/'.$primary->event->id.'/edit');
     sharedWaitForText($page, 'Enable Guestbook');
-    $page->assertDontSee('Linked events share one guestbook');
+    $page->assertDontSee('runs at the same site as');
 });
 
 it('shares the bulletin schedule but keeps each callsign\'s copied bulletin', function () {
@@ -459,3 +459,46 @@ it('points people to the schedule once shifts are open, and to the interest form
     sharedWaitForText($page, 'Shift sign-ups aren\'t open yet');
     $page->assertDontSee('View the Schedule')->assertNoJavaScriptErrors();
 });
+
+it('lets a visitor pick which callsign\'s stats the public page shows', function (bool $phone) {
+    $primary = FieldDayScene::create();
+    $primary->linkSecondCallsign();
+    $width = $phone ? 360 : 1280;
+
+    $page = sharedVisit('/public', $phone);
+    sharedWaitForText($page, 'W1AW details');
+    $page->script("() => document.querySelector('[data-testid=\"site-callsign-stats\"]').scrollIntoView({ block: 'start' })");
+    $page->wait(0.3)->screenshot(false, "public-site-w1aw-{$width}");
+    LayoutAudit::assertClean($page);
+
+    // Picking a tab swaps the stats in place: no reload, no jump, same page.
+    $page->script('() => { window.__sameDocument = true; }');
+    $before = $page->script('() => window.scrollY');
+    $page->click('[data-testid="site-callsign-card"]:has-text("K1ABC")');
+    sharedWaitForText($page, 'K1ABC details');
+    $page->assertSeeIn('[aria-selected="true"]', 'K1ABC');
+    expect($page->script('() => window.__sameDocument === true'))->toBeTrue()
+        ->and($page->script('() => location.pathname'))->toBe('/public')
+        ->and($page->script('() => new URLSearchParams(location.search).get("callsign")'))->toBe('K1ABC')
+        ->and(abs($page->script('() => window.scrollY') - $before))->toBeLessThan(50);
+
+    // The page header stays on the site's main callsign.
+    expect($page->script('() => document.querySelector("h1").textContent.trim()'))->toBe('W1AW');
+
+    // The selected tab opens into the details panel: its bottom edge meets the panel's top.
+    sharedWaitUntil($page, 'getComputedStyle(document.querySelector("[data-testid=site-callsign-stats]")).display === "flex"', 'the page styles to load');
+    $join = $page->script(<<<'JS'
+        () => {
+            const tab = document.querySelector('[aria-selected="true"]').getBoundingClientRect();
+            const panel = document.querySelector('[data-testid="site-callsign-details"]').getBoundingClientRect();
+            return Math.abs(tab.bottom - panel.top);
+        }
+        JS);
+    expect($join)->toBeLessThan(2);
+
+    $page->wait(0.3)->screenshot(false, "public-site-k1abc-{$width}");
+    LayoutAudit::assertClean($page);
+})->with([
+    'phone' => [true],
+    'desktop' => [false],
+]);

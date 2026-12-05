@@ -5,6 +5,7 @@
 
 namespace App\Livewire\Dashboard\Widgets\Concerns;
 
+use App\Models\Event;
 use App\Services\EventContextService;
 use App\Support\BroadcastChannels;
 use Illuminate\Support\Facades\Cache;
@@ -57,6 +58,21 @@ trait IsWidget
     public string $widgetId = '';
 
     /**
+     * An event this widget shows instead of the viewer's context event, so
+     * the public page can show any callsign at a site without changing
+     * which event the visitor is looking at.
+     */
+    #[Locked]
+    public ?int $forEventId = null;
+
+    /**
+     * The event resolved for this request.
+     */
+    protected ?Event $resolvedWidgetEvent = null;
+
+    protected bool $widgetEventResolved = false;
+
+    /**
      * Fetch the data this widget needs to render.
      *
      * Each widget type implements this to query its specific data source
@@ -88,10 +104,12 @@ trait IsWidget
      * @param  array<string, mixed>  $config  Widget configuration
      * @param  string  $size  Display size variant ('normal' or 'tv')
      * @param  string|null  $widgetId  Optional explicit widget ID
+     * @param  int|null  $forEventId  Show this event instead of the context event
      */
-    public function mountIsWidget(array $config = [], string $size = 'normal', ?string $widgetId = null): void
+    public function mountIsWidget(array $config = [], string $size = 'normal', ?string $widgetId = null, ?int $forEventId = null): void
     {
         $this->config = $config;
+        $this->forEventId = $forEventId;
         $this->size = $size;
         $this->widgetId = $widgetId ?? $this->generateWidgetId();
     }
@@ -168,8 +186,7 @@ trait IsWidget
     {
         $type = class_basename(get_class($this));
         $configHash = hash('xxh128', json_encode($this->config));
-        $contextService = app(EventContextService::class);
-        $eventId = $contextService->getContextEventId();
+        $eventId = $this->forEventId ?? app(EventContextService::class)->getContextEventId();
 
         return "dashboard:widget:{$type}:{$configHash}:{$eventId}";
     }
@@ -198,15 +215,29 @@ trait IsWidget
      */
     protected function contactChangeListeners(string $method = 'handleUpdate'): array
     {
-        // getContextEventId() returns a 'no-event' placeholder for cache keys,
-        // so read the event itself to skip subscribing when there is none.
-        $eventId = app(EventContextService::class)->getContextEvent()?->id;
+        $eventId = $this->widgetEvent()?->id;
 
         if ($eventId === null || ! $this->canListenForBroadcasts()) {
             return [];
         }
 
         return BroadcastChannels::contactChangeListeners($eventId, $method);
+    }
+
+    /**
+     * The event this widget shows: the one it was given, else the viewer's
+     * context event.
+     */
+    protected function widgetEvent(): ?Event
+    {
+        if (! $this->widgetEventResolved) {
+            $this->resolvedWidgetEvent = $this->forEventId !== null
+                ? Event::with('eventConfiguration')->find($this->forEventId)
+                : app(EventContextService::class)->getContextEvent();
+            $this->widgetEventResolved = true;
+        }
+
+        return $this->resolvedWidgetEvent;
     }
 
     /**

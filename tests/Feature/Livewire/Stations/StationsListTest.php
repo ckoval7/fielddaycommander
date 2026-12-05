@@ -90,7 +90,8 @@ test('event filter dropdown shows all non-deleted events', function () {
 
     $event1 = Event::factory()->create(['name' => 'Field Day 2025']);
     $event2 = Event::factory()->create(['name' => 'Field Day 2024']);
-    $deletedEvent = Event::factory()->create(['name' => 'Field Day 2023']);
+    // A name the factory never generates, so the shared event can't match it.
+    $deletedEvent = Event::factory()->create(['name' => 'Archived Field Day']);
     $deletedEvent->delete(); // Soft delete
 
     $component = Livewire::test(StationsList::class);
@@ -98,7 +99,7 @@ test('event filter dropdown shows all non-deleted events', function () {
     $events = $component->get('events');
     // +1 for the shared event from beforeEach
     expect($events->pluck('name')->toArray())->toContain('Field Day 2025', 'Field Day 2024');
-    expect($events->pluck('name')->toArray())->not->toContain('Field Day 2023');
+    expect($events->pluck('name')->toArray())->not->toContain('Archived Field Day');
 });
 
 test('event filter defaults to active event', function () {

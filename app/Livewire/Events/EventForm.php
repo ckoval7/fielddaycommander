@@ -14,15 +14,13 @@ use App\Models\Organization;
 use App\Models\SavedLocation;
 use App\Models\Section;
 use App\Models\Setting;
-use App\Models\Shift;
-use App\Models\ShiftAssignment;
-use App\Models\ShiftRole;
 use App\Scoring\ClassPowerLimits;
 use App\Scoring\Contracts\FieldDayRuleSet;
 use App\Scoring\Contracts\RuleSet;
 use App\Scoring\Dto\PowerContext;
 use App\Scoring\PowerMultiplierTiers;
 use App\Scoring\RuleSetFactory;
+use App\Services\SiteEntryService;
 use App\Support\EventSections;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
@@ -46,6 +44,12 @@ class EventForm extends Component
      * @var array<string, string>
      */
     private const POWER_SOURCES = 'power sources';
+
+    private const CALLSIGN_RULE = 'regex:/^[A-Z0-9\/]+$/i';
+
+    private const OPERATING_CLASS_LABEL = 'operating class';
+
+    private const GOTA_CALLSIGN_LABEL = 'GOTA callsign';
 
     /**
      * Form properties copied from and to a saved location, keyed by the
@@ -77,7 +81,7 @@ class EventForm extends Component
         'event_type_id' => 'event type',
         'start_time' => 'start date',
         'callsign' => 'callsign',
-        'operating_class_id' => 'operating class',
+        'operating_class_id' => self::OPERATING_CLASS_LABEL,
         'transmitter_count' => 'transmitter count',
         'max_power_watts' => 'maximum power',
         'uses_commercial_power' => self::POWER_SOURCES,
@@ -90,7 +94,7 @@ class EventForm extends Component
         'uses_alternate_power' => self::POWER_SOURCES,
         'uses_other_power' => self::POWER_SOURCES,
         'has_gota_station' => 'GOTA station',
-        'gota_callsign' => 'GOTA callsign',
+        'gota_callsign' => self::GOTA_CALLSIGN_LABEL,
     ];
 
     // Form mode: 'create', 'edit', or 'clone'
@@ -139,33 +143,53 @@ class EventForm extends Component
     public bool $setup_started_early = false;
 
     /**
-     * The primary event this one runs at the same site as, or null.
-     */
-    public int|string|null $linked_event_id = null;
-
-    /**
-     * Whether other events are linked to this one, which stops it being
-     * linked itself (one level only).
+     * The site's main event when this event is another callsign at its site.
+     * Its shared settings come from that event and can't be edited here.
      */
     #[Locked]
-    public bool $hasLinkedEvents = false;
+    public ?int $linked_event_id = null;
 
     /**
-     * Shown when linking would delete this event's own (empty) shifts.
+     * Other callsigns at this event's site, one row each: the linked event's
+     * id (null until saved), callsign, operating class, transmitters and GOTA
+     * callsign.
+     *
+     * @var list<array{key: string, event_id: ?int, callsign: ?string, operating_class_id: int|string|null, transmitter_count: int|string|null, gota_callsign: ?string}>
      */
-    public bool $showDeleteShiftsModal = false;
+    public array $siteCallsigns = [];
 
     /**
-     * Set by the confirm button in the delete-shifts modal.
+     * Linked events whose rows are locked because they have contacts or
+     * have started.
+     *
+     * @var list<int>
      */
     #[Locked]
-    public bool $deleteShiftsConfirmed = false;
+    public array $lockedSiteEntryIds = [];
 
     /**
-     * How many shifts the delete-shifts modal asked about.
+     * Contacts logged by each saved row's event, keyed by event id.
+     *
+     * @var array<int, int>
      */
     #[Locked]
-    public int $shiftsToDelete = 0;
+    public array $siteEntryContactCounts = [];
+
+    /**
+     * Saved rows removed in this form, deleted when it's saved.
+     *
+     * @var list<int>
+     */
+    #[Locked]
+    public array $removedSiteEntryIds = [];
+
+    /**
+     * The row whose removal is waiting for confirmation because its entry has contacts.
+     */
+    #[Locked]
+    public ?string $confirmingRemoveKey = null;
+
+    public bool $showRemoveSiteCallsignModal = false;
 
     // Section 2: Station Configuration
     public ?string $callsign = null;
@@ -475,7 +499,7 @@ class EventForm extends Component
         $this->rules_version = $this->event->rules_version;
         $this->setup_started_early = (bool) $this->event->setup_started_early;
         $this->linked_event_id = $this->event->linked_event_id;
-        $this->hasLinkedEvents = $this->event->linkedEvents()->exists();
+        $this->loadSiteCallsigns();
         $this->rulesVersionLocked = $this->event->start_time !== null
             && $this->event->start_time <= appNow();
 
@@ -551,9 +575,10 @@ class EventForm extends Component
         // Not locked for clone
         $this->isLocked = false;
 
-        // Next year's event doesn't share this year's site link.
-        $this->linked_event_id = null;
-        $this->hasLinkedEvents = false;
+        // Next year's event brings this year's other callsigns along as new entries.
+        $this->siteCallsigns = array_map(fn (array $row): array => [...$row, 'event_id' => null], $this->siteCallsigns);
+        $this->lockedSiteEntryIds = [];
+        $this->siteEntryContactCounts = [];
 
         // Each year's setup is its own: the clone starts with the full period.
         $this->setup_started_early = false;
@@ -917,6 +942,11 @@ class EventForm extends Component
             $this->skipRender();
         }
 
+        if ($this->siteLocked && in_array($property, ['event_type_id', 'start_time'], true) && $isRealChange) {
+            $this->dispatch('notify', title: 'Field Locked', description: 'This field is locked because another callsign at this site has contacts or its event has started.');
+            $this->skipRender();
+        }
+
         // A submit resends untouched empty fields as "" over null; only a
         // real change to the location counts as editing it.
         $isLocationField = in_array($property, self::SAVED_LOCATION_PROPERTIES, true);
@@ -926,39 +956,15 @@ class EventForm extends Component
         }
     }
 
-    /**
-     * The select sends an empty string for "No other event".
-     */
-    public function updatedLinkedEventId(mixed $value): void
-    {
-        $this->linked_event_id = $this->normalizedLinkedEventId();
-    }
-
-    private function normalizedLinkedEventId(): ?int
-    {
-        return is_numeric($this->linked_event_id) && (int) $this->linked_event_id > 0
-            ? (int) $this->linked_event_id
-            : null;
-    }
-
-    /**
-     * The link saved on this event, which stays selectable and saveable even
-     * after its target ends, moves or is archived, so editing the event never
-     * forces the admin to unlink it first.
-     */
-    private function storedLinkedEventId(): ?int
-    {
-        if (! $this->eventId) {
-            return null;
-        }
-
-        $stored = Event::withTrashed()->whereKey($this->eventId)->value('linked_event_id');
-
-        return $stored === null ? null : (int) $stored;
-    }
-
     public function updatedEventTypeId($value): void
     {
+        foreach ($this->siteCallsigns as $index => $row) {
+            if (! $this->isRowLocked($row)) {
+                $this->siteCallsigns[$index]['operating_class_id'] = null;
+                $this->siteCallsigns[$index]['gota_callsign'] = null;
+            }
+        }
+
         if (! $value || $this->mode === 'edit') {
             return;
         }
@@ -999,6 +1005,14 @@ class EventForm extends Component
     {
         if ($property === 'name' && ! $this->yearEdited) {
             $this->changeYear($this->detectedYear(), autofillDates: true);
+        }
+
+        if (preg_match('/^siteCallsigns\.(\d+)\.operating_class_id$/', $property, $matches) === 1) {
+            $index = (int) $matches[1];
+
+            if (! $this->rowAllowsGota($this->siteCallsigns[$index] ?? [])) {
+                $this->siteCallsigns[$index]['gota_callsign'] = null;
+            }
         }
 
         // Clear GOTA fields if class doesn't allow GOTA
@@ -1042,176 +1056,287 @@ class EventForm extends Component
     }
 
     /**
-     * Events this one can be linked to: the same event type, dates that
-     * overlap this event's, not linked themselves, and not this event.
-     *
-     * @return list<array{id: int, name: string}>
+     * Whether this event is another callsign at a site, so its shared
+     * settings are set on the site's main event.
      */
     #[Computed]
-    public function linkableEvents(): array
+    public function isSiteEntry(): bool
     {
-        if (! $this->event_type_id || ! $this->start_time || ! $this->end_time) {
-            return [];
+        return $this->linked_event_id !== null;
+    }
+
+    /**
+     * The site's main event, for a callsign linked to it.
+     */
+    #[Computed]
+    public function siteMainEvent(): ?Event
+    {
+        return $this->linked_event_id === null
+            ? null
+            : Event::withTrashed()->with('eventConfiguration')->find($this->linked_event_id);
+    }
+
+    /**
+     * Whether another callsign at this site has contacts or has started,
+     * which locks the event type and start date for the whole site.
+     */
+    #[Computed]
+    public function siteLocked(): bool
+    {
+        return $this->lockedSiteEntryIds !== [];
+    }
+
+    /**
+     * Load the other callsigns at this event's site into the form's rows.
+     */
+    private function loadSiteCallsigns(): void
+    {
+        if ($this->event === null || $this->event->linked_event_id !== null) {
+            return;
         }
 
-        $options = Event::query()
-            ->with('eventConfiguration:id,event_id,callsign')
-            ->where('event_type_id', $this->event_type_id)
-            ->whereNull('linked_event_id')
-            ->where('start_time', '<', Carbon::parse($this->end_time)->format(self::DATETIME_FORMAT))
-            ->where('end_time', '>', Carbon::parse($this->start_time)->format(self::DATETIME_FORMAT))
-            ->when($this->eventId, fn ($query) => $query->whereKeyNot($this->eventId))
-            ->orderBy('start_time')
+        $entries = $this->event->linkedEvents()
+            ->with(['eventConfiguration' => fn ($query) => $query->withCount('contacts')])
             ->orderBy('id')
-            ->get()
-            ->map(fn (Event $event): array => [
-                'id' => $event->id,
-                'name' => $this->linkOptionLabel($event),
-            ])
-            ->all();
+            ->get();
 
-        // Keep the saved link and the current pick in the list even when they
-        // no longer qualify, so the select never hides a value the form still
-        // holds and "No other event" can always clear it.
-        $heldIds = array_unique(array_filter([$this->storedLinkedEventId(), $this->normalizedLinkedEventId()]));
+        $this->siteCallsigns = [];
+        $this->lockedSiteEntryIds = [];
+        $this->siteEntryContactCounts = [];
 
-        foreach ($heldIds as $heldId) {
-            if (in_array($heldId, array_column($options, 'id'), true) || $heldId === $this->eventId) {
-                continue;
-            }
+        foreach ($entries as $entry) {
+            $configuration = $entry->eventConfiguration;
 
-            $held = Event::withTrashed()->with('eventConfiguration:id,event_id,callsign')->find($heldId);
+            $this->siteCallsigns[] = [
+                'key' => 'entry-'.$entry->id,
+                'event_id' => $entry->id,
+                'callsign' => $configuration?->callsign,
+                'operating_class_id' => $configuration?->operating_class_id,
+                'transmitter_count' => $configuration?->transmitter_count ?? 1,
+                'gota_callsign' => $configuration?->has_gota_station ? $configuration->gota_callsign : null,
+            ];
 
-            if ($held !== null) {
-                array_unshift($options, [
-                    'id' => $held->id,
-                    'name' => $this->linkOptionLabel($held).($held->trashed() ? ' (archived)' : ' (no longer matches)'),
-                ]);
+            $this->siteEntryContactCounts[$entry->id] = (int) ($configuration?->contacts_count ?? 0);
+
+            if ($configuration?->isLocked()) {
+                $this->lockedSiteEntryIds[] = $entry->id;
             }
         }
-
-        return $options;
     }
 
     /**
-     * Callsigns of the events linked to this one, for the form's note.
+     * Add an empty row for another callsign at this site.
+     */
+    public function addSiteCallsign(): void
+    {
+        if ($this->linked_event_id !== null) {
+            return;
+        }
+
+        $this->siteCallsigns[] = [
+            'key' => 'new-'.str()->random(8),
+            'event_id' => null,
+            'callsign' => null,
+            'operating_class_id' => null,
+            'transmitter_count' => 1,
+            'gota_callsign' => null,
+        ];
+    }
+
+    /**
+     * Remove a row. A saved callsign with contacts asks first, since removing
+     * it archives its log.
+     */
+    public function removeSiteCallsign(string $key): void
+    {
+        $row = collect($this->siteCallsigns)->firstWhere('key', $key);
+
+        if ($row === null) {
+            return;
+        }
+
+        if ($row['event_id'] !== null && ($this->siteEntryContactCounts[$row['event_id']] ?? 0) > 0) {
+            $this->confirmingRemoveKey = $key;
+            $this->showRemoveSiteCallsignModal = true;
+
+            return;
+        }
+
+        $this->dropSiteCallsign($key);
+    }
+
+    /**
+     * Confirm button in the remove-callsign modal.
+     */
+    public function confirmRemoveSiteCallsign(): void
+    {
+        if ($this->confirmingRemoveKey !== null) {
+            $this->dropSiteCallsign($this->confirmingRemoveKey);
+        }
+
+        $this->confirmingRemoveKey = null;
+        $this->showRemoveSiteCallsignModal = false;
+    }
+
+    public function cancelRemoveSiteCallsign(): void
+    {
+        $this->confirmingRemoveKey = null;
+        $this->showRemoveSiteCallsignModal = false;
+    }
+
+    /**
+     * The row waiting in the remove-callsign modal, if any.
      *
-     * @return list<string>
+     * @return array{callsign: ?string, contacts: int}|null
      */
     #[Computed]
-    public function linkedEventCallsigns(): array
+    public function rowPendingRemoval(): ?array
     {
-        if (! $this->eventId || ! $this->hasLinkedEvents) {
-            return [];
+        $row = collect($this->siteCallsigns)->firstWhere('key', $this->confirmingRemoveKey);
+
+        return $row === null ? null : [
+            'callsign' => $row['callsign'],
+            'contacts' => $this->siteEntryContactCounts[$row['event_id']] ?? 0,
+        ];
+    }
+
+    private function dropSiteCallsign(string $key): void
+    {
+        $row = collect($this->siteCallsigns)->firstWhere('key', $key);
+
+        if ($row === null) {
+            return;
         }
 
-        return Event::query()
-            ->with('eventConfiguration:id,event_id,callsign')
-            ->where('linked_event_id', $this->eventId)
-            ->orderBy('id')
-            ->get()
-            ->map(fn (Event $event): string => $event->eventConfiguration->callsign ?? $event->name)
-            ->all();
+        if ($row['event_id'] !== null) {
+            $this->removedSiteEntryIds[] = (int) $row['event_id'];
+        }
+
+        $this->siteCallsigns = array_values(array_filter(
+            $this->siteCallsigns,
+            fn (array $candidate): bool => $candidate['key'] !== $key,
+        ));
     }
 
     /**
-     * The event whose guestbook this one shares when it's linked, as
-     * "CALLSIGN · Name", or null when it keeps its own guestbook.
+     * Trim and upper-case the rows' callsigns before they're checked.
      */
-    #[Computed]
-    public function sharedGuestbookSource(): ?string
+    private function tidySiteCallsigns(): void
     {
-        $targetId = $this->normalizedLinkedEventId();
-
-        if ($targetId === null) {
-            return null;
+        foreach ($this->siteCallsigns as $index => $row) {
+            $this->siteCallsigns[$index]['callsign'] = strtoupper(trim((string) $row['callsign']));
+            $this->siteCallsigns[$index]['gota_callsign'] = filled($row['gota_callsign'])
+                ? strtoupper(trim((string) $row['gota_callsign']))
+                : null;
         }
-
-        $target = Event::withTrashed()->with('eventConfiguration:id,event_id,callsign')->find($targetId);
-
-        return $target ? $this->linkOptionLabel($target) : null;
-    }
-
-    private function linkOptionLabel(Event $event): string
-    {
-        $callsign = $event->eventConfiguration?->callsign;
-
-        return $callsign ? "{$callsign} · {$event->name}" : $event->name;
     }
 
     /**
-     * Why this event can't be linked to the given one, or null when it can.
-     * Checked on every save, so changed dates or a changed type are caught.
+     * @param  array<string, mixed>  $row
      */
-    private function linkProblem(int $targetId): ?string
+    public function isRowLocked(array $row): bool
     {
-        if ($this->eventId !== null && $targetId === $this->eventId) {
-            return 'An event can\'t run at the same site as itself.';
+        return ($row['event_id'] ?? null) !== null && in_array((int) $row['event_id'], $this->lockedSiteEntryIds, true);
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     */
+    public function rowAllowsGota(array $row): bool
+    {
+        $classId = $row['operating_class_id'] ?? null;
+
+        return filled($classId) && (bool) $this->operatingClasses->firstWhere('id', (int) $classId)?->allows_gota;
+    }
+
+    /**
+     * Copy the main event's shared settings into this form, so a linked
+     * callsign always saves what its site's main event has.
+     */
+    private function loadSharedFromSiteMain(): void
+    {
+        $main = $this->siteMainEvent;
+
+        if ($main === null) {
+            return;
         }
 
-        if ($this->eventId !== null && Event::where('linked_event_id', $this->eventId)->exists()) {
-            return 'Other events already run at the same site as this one, so it can\'t be linked to another event.';
+        $mainConfig = $main->eventConfiguration;
+
+        $this->name = $main->name;
+        $this->event_type_id = $main->event_type_id;
+        $this->year = $main->year;
+        $this->rules_version = $main->rules_version;
+        $this->start_time = $main->start_time?->format(self::DATETIME_FORMAT);
+        $this->end_time = $main->end_time?->format(self::DATETIME_FORMAT);
+        $this->setup_started_early = (bool) $main->setup_started_early;
+
+        if ($mainConfig === null) {
+            return;
         }
 
-        $target = Event::withTrashed()->with('eventConfiguration:id,event_id,callsign')->find($targetId);
+        $this->section_id = $mainConfig->section_id;
+        $this->gridSquare = $mainConfig->grid_square;
+        $this->latitude = $mainConfig->latitude;
+        $this->longitude = $mainConfig->longitude;
+        $this->city = $mainConfig->city;
+        $this->state = $mainConfig->state;
+        $this->talk_in_frequency = $mainConfig->talk_in_frequency;
+        $this->saved_location_id = $mainConfig->saved_location_id;
+        $this->locationEdited = false;
+        $this->saveNewLocation = false;
+        $this->changedLocationChoice = 'none';
+        $this->is_open_to_public = (bool) $mainConfig->is_open_to_public;
+        $this->public_directions = $mainConfig->public_directions;
+        $this->public_visiting_hours = $mainConfig->public_visiting_hours;
+        $this->public_contact_email = $mainConfig->public_contact_email;
+        $this->public_contact_phone = $mainConfig->public_contact_phone;
+        $this->public_website_url = $mainConfig->public_website_url;
+        $this->public_description = $mainConfig->public_description;
+        $this->guestbook_enabled = (bool) $mainConfig->guestbook_enabled;
+        $this->guestbook_detection_radius = $mainConfig->guestbook_detection_radius ?? 500;
+        $this->guestbook_local_subnets = is_array($mainConfig->guestbook_local_subnets)
+            ? implode("\n", $mainConfig->guestbook_local_subnets)
+            : $mainConfig->guestbook_local_subnets;
+    }
 
-        if ($target === null) {
-            return 'That event no longer exists. Pick "No other event" to unlink.';
-        }
+    /**
+     * Save the other callsigns' rows: add new ones, update changed ones,
+     * delete removed ones, and copy the shared settings to all of them.
+     */
+    private function saveSiteCallsigns(Event $event): void
+    {
+        $service = app(SiteEntryService::class);
+        $event->load('eventConfiguration', 'eventType');
+        $entries = $event->linkedEvents()->with('eventConfiguration')->get()->keyBy('id');
 
-        if ($target->trashed()) {
-            return "{$this->linkOptionLabel($target)} was archived. Pick \"No other event\" to unlink.";
-        }
-
-        $label = $this->linkOptionLabel($target);
-
-        if ($target->linked_event_id !== null) {
-            return "{$label} is linked to another event itself. Pick the event it's linked to instead.";
-        }
-
-        if ((int) $target->event_type_id !== (int) $this->event_type_id) {
-            return "{$label} is a different type of event. Both events need the same type.";
-        }
-
-        if ($this->start_time && $this->end_time && $target->start_time && $target->end_time) {
-            $overlaps = $target->start_time->lt(Carbon::parse($this->end_time))
-                && $target->end_time->gt(Carbon::parse($this->start_time));
-
-            if (! $overlaps) {
-                return "{$label} runs on different dates. The two events' dates need to overlap.";
+        foreach (array_unique($this->removedSiteEntryIds) as $removedId) {
+            if ($entries->has($removedId)) {
+                $service->removeEntry($entries->get($removedId));
+                $entries->forget($removedId);
             }
         }
 
-        return null;
-    }
+        foreach ($this->siteCallsigns as $row) {
+            $values = [
+                'callsign' => (string) $row['callsign'],
+                'operating_class_id' => (int) $row['operating_class_id'],
+                'transmitter_count' => (int) $row['transmitter_count'],
+                'gota_callsign' => $this->rowAllowsGota($row) ? $row['gota_callsign'] : null,
+            ];
 
-    /**
-     * Why this event's type or dates can't change while other events are
-     * linked to it, or null when every linked event still matches.
-     */
-    private function linkedEventsProblem(): ?string
-    {
-        if (! $this->eventId || ! $this->start_time || ! $this->end_time) {
-            return null;
+            $entry = $row['event_id'] !== null ? $entries->get((int) $row['event_id']) : null;
+
+            if ($entry !== null) {
+                $service->updateEntry($entry, $values);
+            } elseif ($row['event_id'] === null) {
+                $service->createEntry($event, $values);
+            }
         }
 
-        $start = Carbon::parse($this->start_time);
-        $end = Carbon::parse($this->end_time);
+        $service->syncShared($event);
 
-        $broken = Event::query()
-            ->with('eventConfiguration:id,event_id,callsign')
-            ->where('linked_event_id', $this->eventId)
-            ->get()
-            ->reject(fn (Event $linked): bool => (int) $linked->event_type_id === (int) $this->event_type_id
-                && $linked->start_time?->lt($end)
-                && $linked->end_time?->gt($start))
-            ->map(fn (Event $linked): string => $linked->eventConfiguration->callsign ?? $linked->name);
-
-        if ($broken->isEmpty()) {
-            return null;
-        }
-
-        return "{$broken->implode(', ')} runs at the same site as this event, so the two need the same event type and overlapping dates. Change that event too, or unlink it first.";
+        $this->removedSiteEntryIds = [];
     }
 
     /**
@@ -1440,106 +1565,19 @@ class EventForm extends Component
         ];
     }
 
-    /**
-     * The event's own shifts, which linking would leave unused because a
-     * linked event uses the primary event's schedule.
-     */
-    private function ownShiftCount(): int
-    {
-        if (! $this->eventId || ! $this->linked_event_id) {
-            return 0;
-        }
-
-        $configId = EventConfiguration::where('event_id', $this->eventId)->value('id');
-
-        return $configId ? Shift::where('event_configuration_id', $configId)->count() : 0;
-    }
-
-    /**
-     * Remove this event's own shift roles when it becomes linked and has no
-     * shifts, so roles seeded while it ran its own schedule don't linger.
-     */
-    private function deleteUnusedOwnRoles(EventConfiguration $configuration): void
-    {
-        if (! Shift::where('event_configuration_id', $configuration->id)->exists()) {
-            ShiftRole::where('event_configuration_id', $configuration->id)->delete();
-        }
-    }
-
-    /**
-     * Confirm button in the delete-shifts modal: link and delete the shifts.
-     */
-    public function confirmLinkAndDeleteShifts(): void
-    {
-        $this->deleteShiftsConfirmed = true;
-        $this->showDeleteShiftsModal = false;
-
-        // The confirmation covers this save only: if it fails, the next save asks again.
-        try {
-            $this->save();
-        } finally {
-            $this->deleteShiftsConfirmed = false;
-        }
-    }
-
-    /**
-     * Stop a link that would orphan this event's shifts. Refuses when anyone
-     * is signed up, and otherwise asks before the shifts are deleted.
-     */
-    private function linkBlockedByShifts(): bool
-    {
-        $shiftCount = $this->ownShiftCount();
-
-        if ($shiftCount === 0) {
-            return false;
-        }
-
-        $configId = EventConfiguration::where('event_id', $this->eventId)->value('id');
-        $hasSignUps = ShiftAssignment::query()
-            ->whereHas('shift', fn ($query) => $query->where('event_configuration_id', $configId))
-            ->exists();
-
-        if ($hasSignUps) {
-            $this->addError('linked_event_id', 'People are signed up for this event\'s shifts. A linked event uses the other event\'s volunteer schedule, so move or remove those sign-ups before linking.');
-
-            return true;
-        }
-
-        // Ask again if shifts were added since the admin confirmed.
-        if (! $this->deleteShiftsConfirmed || $shiftCount !== $this->shiftsToDelete) {
-            $this->deleteShiftsConfirmed = false;
-            $this->shiftsToDelete = $shiftCount;
-            $this->showDeleteShiftsModal = true;
-
-            return true;
-        }
-
-        return false;
-    }
-
-    /**
-     * Delete the event's own shifts and shift roles once it's linked: the
-     * primary event's schedule replaces them.
-     */
-    private function deleteOwnSchedule(EventConfiguration $configuration): void
-    {
-        Shift::where('event_configuration_id', $configuration->id)->delete();
-        ShiftRole::where('event_configuration_id', $configuration->id)->delete();
-    }
-
     public function save(): void
     {
         $this->authorizeMode();
 
-        $this->linked_event_id = $this->normalizedLinkedEventId();
+        if ($this->linked_event_id !== null) {
+            $this->loadSharedFromSiteMain();
+        }
+
         $this->callsign = strtoupper(trim((string) $this->callsign));
+        $this->tidySiteCallsigns();
         $this->newLocationName = SavedLocation::tidyName($this->newLocationName);
 
         $validated = $this->validate();
-
-        if ($this->linked_event_id !== null && $this->linkBlockedByShifts()) {
-            return;
-        }
 
         // STRICT VALIDATION: If editing currently active event, ensure end date doesn't exclude current time
         if ($this->mode === 'edit' && $this->eventId) {
@@ -1562,8 +1600,6 @@ class EventForm extends Component
                 $this->createEvent($validated);
             }
         });
-
-        $this->deleteShiftsConfirmed = false;
 
         if ($this->discardedLockedFields !== []) {
             $this->dispatch('toast',
@@ -1596,7 +1632,6 @@ class EventForm extends Component
             'end_time' => $validated['end_time'],
             'setup_allowed_from' => $eventType?->setupAllowedFrom($startTime),
             'setup_started_early' => $this->offersEarlySetupChoice && $this->setup_started_early,
-            'linked_event_id' => $validated['linked_event_id'] ?? null,
             'is_active' => true,
         ]);
 
@@ -1648,6 +1683,7 @@ class EventForm extends Component
         ]);
 
         $this->applySavedLocationChoice($configuration);
+        $this->saveSiteCallsigns($event);
 
         AuditLog::log('event.created', newValues: [
             'name' => $event->name,
@@ -1690,7 +1726,11 @@ class EventForm extends Component
             $eventData['rules_version'] = $validated['rules_version'];
         }
 
-        if (! $this->isLocked) {
+        // Contacts may have been logged at another callsign since the form opened.
+        $siteLocked = $this->event->linkedEvents()->with('eventConfiguration')->get()
+            ->contains(fn (Event $entry): bool => $entry->eventConfiguration?->isLocked() ?? false);
+
+        if (! $this->isLocked && ! $siteLocked) {
             $eventData['event_type_id'] = $validated['event_type_id'];
             $eventData['start_time'] = $validated['start_time'];
 
@@ -1699,7 +1739,6 @@ class EventForm extends Component
         }
 
         $eventData['setup_started_early'] = $this->setup_started_early && $this->offersEarlySetupChoice;
-        $eventData['linked_event_id'] = $validated['linked_event_id'] ?? null;
 
         $this->event->update($eventData);
 
@@ -1756,15 +1795,11 @@ class EventForm extends Component
 
         $this->configuration->update($configData);
 
-        if ($eventData['linked_event_id'] !== null && $this->deleteShiftsConfirmed) {
-            $this->deleteOwnSchedule($this->configuration);
-        }
-
-        if ($eventData['linked_event_id'] !== null) {
-            $this->deleteUnusedOwnRoles($this->configuration);
-        }
-
         $this->applySavedLocationChoice($this->configuration);
+
+        if ($this->event->linked_event_id === null) {
+            $this->saveSiteCallsigns($this->event);
+        }
 
         AuditLog::log('event.updated', oldValues: $oldValues, newValues: [
             'name' => $validated['name'],
@@ -1822,31 +1857,15 @@ class EventForm extends Component
             'start_time' => ['required', 'date'],
             'end_time' => ['required', 'date', 'after:start_time'],
             'setup_started_early' => ['boolean'],
-            'callsign' => ['required', 'string', 'max:20', 'regex:/^[A-Z0-9\/]+$/i', $this->siteCallsignRule()],
+            'callsign' => ['required', 'string', 'max:20', self::CALLSIGN_RULE, $this->siteCallsignRule()],
             'club_name' => ['nullable', 'string', 'max:255'],
             'section_id' => ['required', Rule::exists('sections', 'id')->whereNotIn('code', $this->foldedSectionCodes())],
             'operating_class_id' => ['required', 'exists:operating_classes,id'],
             'transmitter_count' => ['required', 'integer', 'min:1', 'max:99'],
             'year' => ['required', 'integer', 'between:2000,2099'],
             'rules_version' => ['nullable', 'string', 'max:16', 'regex:/^[A-Za-z0-9._-]+$/'],
-            'event_type_id' => ['required', 'exists:event_types,id', function (string $attribute, mixed $value, \Closure $fail): void {
-                $problem = $this->linkedEventsProblem();
-
-                if ($problem !== null) {
-                    $fail($problem);
-                }
-            }],
-            'linked_event_id' => [
-                'nullable',
-                'integer',
-                function (string $attribute, mixed $value, \Closure $fail): void {
-                    $problem = $this->linkProblem((int) $value);
-
-                    if ($problem !== null) {
-                        $fail($problem);
-                    }
-                },
-            ],
+            'event_type_id' => ['required', 'exists:event_types,id'],
+            ...$this->siteCallsignRules(),
             ...$this->savedLocationRules(),
             ...$this->powerRules(),
             ...$this->gotaRules(),
@@ -1930,32 +1949,55 @@ class EventForm extends Component
                 'nullable',
                 'string',
                 'max:20',
-                'regex:/^[A-Z0-9\/]+$/i',
+                self::CALLSIGN_RULE,
                 $this->siteCallsignRule(),
             ],
         ];
     }
 
     /**
-     * A callsign used by another event at the same site, as its callsign or
-     * its GOTA callsign, can't be used again here.
+     * Validation rules for the other callsigns at this site.
+     *
+     * @return array<string, array<int, mixed>>
+     */
+    private function siteCallsignRules(): array
+    {
+        if ($this->linked_event_id !== null) {
+            return [];
+        }
+
+        return [
+            'siteCallsigns' => ['array', 'max:9'],
+            'siteCallsigns.*.callsign' => ['required', 'string', 'max:20', self::CALLSIGN_RULE, $this->siteCallsignRule()],
+            'siteCallsigns.*.operating_class_id' => [
+                'required',
+                Rule::exists('operating_classes', 'id')->where('event_type_id', $this->event_type_id),
+            ],
+            'siteCallsigns.*.transmitter_count' => ['required', 'integer', 'min:1', 'max:99'],
+            'siteCallsigns.*.gota_callsign' => ['nullable', 'string', 'max:20', self::CALLSIGN_RULE, $this->siteCallsignRule()],
+        ];
+    }
+
+    /**
+     * A callsign can be used once at a site, as a callsign or a GOTA callsign.
      */
     private function siteCallsignRule(): \Closure
     {
         return function (string $attribute, mixed $value, \Closure $fail): void {
-            $taken = $this->siteCallsignOwner(is_string($value) ? $value : '');
+            $taken = $this->siteCallsignOwner($attribute, is_string($value) ? $value : '');
 
             if ($taken !== null) {
-                $fail("This callsign is already used at this site by {$taken}.");
+                $fail("This callsign is already in use at this site ({$taken}).");
             }
         };
     }
 
     /**
-     * The other event at this form's site that already uses the callsign, as
-     * its option label, or null when none does.
+     * Who else at this site uses the callsign, or null when nobody does. The
+     * main event's form checks its own rows; a linked callsign's form checks
+     * the other events saved at its site.
      */
-    private function siteCallsignOwner(string $callsign): ?string
+    private function siteCallsignOwner(string $attribute, string $callsign): ?string
     {
         $callsign = strtoupper(trim($callsign));
 
@@ -1963,38 +2005,69 @@ class EventForm extends Component
             return null;
         }
 
-        $owner = $this->otherSiteEvents()->first(function (Event $event) use ($callsign): bool {
-            $configuration = $event->eventConfiguration;
+        if ($this->linked_event_id !== null) {
+            return $this->savedSiteCallsignOwner($callsign);
+        }
 
-            return $configuration !== null && in_array($callsign, [
-                strtoupper((string) $configuration->callsign),
-                strtoupper((string) $configuration->gota_callsign),
-            ], true);
-        });
+        foreach ($this->formSiteCallsigns() as $otherAttribute => [$otherCallsign, $owner]) {
+            if ($otherAttribute !== $attribute && $otherCallsign === $callsign) {
+                return $owner;
+            }
+        }
 
-        return $owner === null ? null : $this->linkOptionLabel($owner);
+        return null;
     }
 
     /**
-     * The other events at the site this form's event would run at: the
-     * picked primary and its other linked events, or the events linked to
-     * this one.
+     * Every callsign typed on the main event's form, keyed by its field.
      *
-     * @return Collection<int, Event>
+     * @return array<string, array{string, string}> callsign and the station using it
      */
-    private function otherSiteEvents(): Collection
+    private function formSiteCallsigns(): array
     {
-        $siteId = $this->normalizedLinkedEventId() ?? $this->eventId;
+        $callsigns = [];
+        $main = strtoupper(trim((string) $this->callsign));
 
-        if ($siteId === null) {
-            return new Collection;
+        if ($main !== '') {
+            $callsigns['callsign'] = [$main, $main];
         }
 
-        return Event::query()
+        if ($this->has_gota_station && filled($this->gota_callsign)) {
+            $callsigns['gota_callsign'] = [strtoupper(trim($this->gota_callsign)), "{$main}'s GOTA station"];
+        }
+
+        foreach ($this->siteCallsigns as $index => $row) {
+            $rowCallsign = strtoupper(trim((string) $row['callsign']));
+
+            if ($rowCallsign !== '') {
+                $callsigns["siteCallsigns.{$index}.callsign"] = [$rowCallsign, $rowCallsign];
+            }
+
+            if (filled($row['gota_callsign'])) {
+                $callsigns["siteCallsigns.{$index}.gota_callsign"] = [strtoupper(trim((string) $row['gota_callsign'])), "{$rowCallsign}'s GOTA station"];
+            }
+        }
+
+        return $callsigns;
+    }
+
+    /**
+     * The other saved event at this linked callsign's site that uses the
+     * callsign, or null when none does.
+     */
+    private function savedSiteCallsignOwner(string $callsign): ?string
+    {
+        $owner = Event::query()
             ->with('eventConfiguration:id,event_id,callsign,gota_callsign')
-            ->where(fn ($query) => $query->where('id', $siteId)->orWhere('linked_event_id', $siteId))
+            ->where(fn ($query) => $query->whereKey($this->linked_event_id)->orWhere('linked_event_id', $this->linked_event_id))
             ->when($this->eventId !== null, fn ($query) => $query->whereKeyNot($this->eventId))
-            ->get();
+            ->get()
+            ->first(fn (Event $event): bool => $event->eventConfiguration !== null && in_array($callsign, [
+                strtoupper((string) $event->eventConfiguration->callsign),
+                strtoupper((string) $event->eventConfiguration->gota_callsign),
+            ], true));
+
+        return $owner?->eventConfiguration?->callsign;
     }
 
     /**
@@ -2126,9 +2199,9 @@ class EventForm extends Component
         return [
             'event_type_id' => 'event type',
             'section_id' => 'section',
-            'operating_class_id' => 'operating class',
+            'operating_class_id' => self::OPERATING_CLASS_LABEL,
             'max_power_watts' => 'maximum power',
-            'gota_callsign' => 'GOTA callsign',
+            'gota_callsign' => self::GOTA_CALLSIGN_LABEL,
             'uses_other_power' => 'other power source',
             'talk_in_frequency' => 'talk-in frequency',
             'public_directions' => 'directions',
@@ -2138,7 +2211,10 @@ class EventForm extends Component
             'public_website_url' => 'website',
             'public_description' => 'public description',
             'guestbook_detection_radius' => 'detection radius',
-            'linked_event_id' => 'site link',
+            'siteCallsigns.*.callsign' => 'callsign',
+            'siteCallsigns.*.operating_class_id' => self::OPERATING_CLASS_LABEL,
+            'siteCallsigns.*.transmitter_count' => 'number of transmitters',
+            'siteCallsigns.*.gota_callsign' => self::GOTA_CALLSIGN_LABEL,
             'newLocationName' => 'location name',
         ];
     }

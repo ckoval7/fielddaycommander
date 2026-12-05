@@ -64,7 +64,7 @@
                     type="button"
                     class="btn btn-outline btn-error"
                     wire:click="delete"
-                    wire:confirm="Delete '{{ $event->name }}'? {{ $event->eventConfiguration?->hasContacts() ? 'This event has contacts and will be archived.' : 'This event will be permanently deleted.' }}"
+                    @if($event->linked_event_id !== null || ! $event->linkedEvents()->exists()) wire:confirm="Delete '{{ $event->name }}'? {{ $event->eventConfiguration?->hasContacts() ? 'This event has contacts and will be archived.' : 'This event will be permanently deleted.' }}" @endif
                 >
                     <x-icon name="phosphor-trash" class="w-5 h-5" />
                     Delete
@@ -655,4 +655,5 @@
             </x-tab>
         @endcanany
     </x-tabs>
+    @include('livewire.events.partials.site-delete-modal')
 </div>

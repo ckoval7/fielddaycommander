@@ -5,6 +5,7 @@
 
 use App\Livewire\Components\EventContextSelector;
 use App\Livewire\Events\EventForm;
+use App\Livewire\Events\EventsList;
 use App\Models\Equipment;
 use App\Models\EquipmentEvent;
 use App\Models\Event;
@@ -39,19 +40,22 @@ beforeEach(function () {
     $this->thirdConfig = EventConfiguration::factory()->create(['event_id' => $this->third->id, 'callsign' => 'N1XYZ']);
 });
 
-test('a third event can link to a primary that already has a linked event', function () {
+test('a third callsign can be added to a site that already has two', function () {
     $this->actingAs($this->user);
+    $classId = $this->primaryConfig->operating_class_id;
 
-    $form = Livewire::test(EventForm::class, ['eventId' => $this->third->id, 'mode' => 'edit']);
-
-    expect(collect($form->instance()->linkableEvents)->pluck('id'))->toContain($this->primary->id);
-
-    $form->set('linked_event_id', $this->primary->id)
+    Livewire::test(EventForm::class, ['eventId' => $this->primary->id, 'mode' => 'edit'])
+        ->call('addSiteCallsign')
+        ->set('siteCallsigns.1.callsign', 'n1new')
+        ->set('siteCallsigns.1.operating_class_id', $classId)
+        ->set('siteCallsigns.1.transmitter_count', 1)
         ->call('save')
         ->assertHasNoErrors();
 
-    expect($this->third->fresh()->linked_event_id)->toBe($this->primary->id)
-        ->and($this->primary->siblingEventIds())->toBe([$this->primary->id, $this->second->id, $this->third->id]);
+    $added = EventConfiguration::where('callsign', 'N1NEW')->firstOrFail()->event;
+
+    expect($added->linked_event_id)->toBe($this->primary->id)
+        ->and($this->primary->siblingEventIds())->toBe([$this->primary->id, $this->second->id, $added->id]);
 });
 
 describe('with three events at one site', function () {
@@ -104,7 +108,14 @@ describe('with three events at one site', function () {
     });
 
     test('deleting the primary names every linked call', function () {
-        expect($this->primary->linkedEventsDeleteBlocker())
-            ->toBe('K1ABC, N1XYZ run at the same site and use this event\'s volunteer schedule. Unlink them in their event settings first.');
+        Permission::firstOrCreate(['name' => 'delete-events']);
+        Permission::firstOrCreate(['name' => 'view-events']);
+        $this->user->givePermissionTo(['delete-events', 'view-events']);
+        $this->actingAs($this->user);
+
+        $list = Livewire::test(EventsList::class)->call('delete', $this->primary->id);
+
+        expect($list->get('showSiteDeleteModal'))->toBeTrue()
+            ->and($list->instance()->siteDeleteSummary['others'])->toBe(['K1ABC', 'N1XYZ']);
     });
 });

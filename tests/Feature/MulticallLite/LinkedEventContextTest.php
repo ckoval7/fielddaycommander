@@ -187,7 +187,7 @@ test('an unlinked event\'s countdown shows its name with no separate callsign', 
         ->assertDontSeeHtml('data-countdown-callsign');
 });
 
-test('a primary with linked events can\'t be deleted', function () {
+test('deleting a primary with linked events asks what to delete first', function () {
     $admin = User::factory()->create();
     Permission::firstOrCreate(['name' => 'delete-events']);
     Permission::firstOrCreate(['name' => 'view-events']);
@@ -196,7 +196,8 @@ test('a primary with linked events can\'t be deleted', function () {
     Livewire::actingAs($admin)
         ->test(EventsList::class)
         ->call('delete', $this->primary->id)
-        ->assertDispatched('notify', type: 'error');
+        ->assertSet('showSiteDeleteModal', true)
+        ->assertSet('siteDeleteEventId', $this->primary->id);
 
     expect(Event::find($this->primary->id))->not->toBeNull();
 });
@@ -283,7 +284,7 @@ test('the participant warning names the shared site when events are linked', fun
         ->not->toContain('earn no QSO credit');
 });
 
-test('deleting a primary from its own page is refused while events are linked', function () {
+test('deleting a primary from its own page asks what to delete first', function () {
     Permission::firstOrCreate(['name' => 'delete-events']);
     Permission::firstOrCreate(['name' => 'view-events']);
     $this->user->givePermissionTo(['delete-events', 'view-events']);
@@ -291,7 +292,7 @@ test('deleting a primary from its own page is refused while events are linked', 
     Livewire::actingAs($this->user)
         ->test(EventDashboard::class, ['event' => $this->primary])
         ->call('delete')
-        ->assertDispatched('notify', type: 'error');
+        ->assertSet('showSiteDeleteModal', true);
 
     expect(Event::find($this->primary->id))->not->toBeNull();
 });
@@ -381,26 +382,36 @@ test('leaving station mode at an unrelated event leaves no override', function (
     expect(session('viewing_event_id'))->toBeNull();
 });
 
-test('the header shows the site\'s event name with the linked call\'s callsign', function () {
+test('the header brand shows the site\'s main callsign while working a linked call', function () {
     $this->actingAs($this->user);
     app(EventContextService::class)->setViewingEvent($this->linked->id);
 
     $brand = new AppBrand;
 
-    expect($brand->callsign)->toBe('K1ABC')
+    expect($brand->callsign)->toBe('W1AW')
         ->and($brand->eventName)->toBe('Site Primary');
 });
 
-test('with a site name set, the header adds the linked call\'s callsign to the site\'s event name', function () {
+test('the header brand uses the site\'s logo and tagline for a linked call', function () {
+    $this->primaryConfig->update(['tagline' => 'Hilltop since 1952']);
+    $this->linkedConfig->update(['tagline' => 'Second call tagline']);
+    $this->actingAs($this->user);
+    app(EventContextService::class)->setViewingEvent($this->linked->id);
+
+    expect((new AppBrand)->tagline)->toBe('Hilltop since 1952');
+});
+
+test('with a site name set, the header shows the site\'s event name for every callsign', function () {
     Setting::set('site_name', 'Hilltop Radio Club');
     $this->actingAs($this->user);
     app(EventContextService::class)->setViewingEvent($this->linked->id);
 
-    expect((new AppBrand)->eventName)->toBe('Site Primary · K1ABC');
+    expect((new AppBrand)->callsign)->toBe('Hilltop Radio Club')
+        ->and((new AppBrand)->eventName)->toBe('Site Primary');
 
     app(EventContextService::class)->setViewingEvent($this->primary->id);
 
-    expect((new AppBrand)->eventName)->toBe('Site Primary · W1AW');
+    expect((new AppBrand)->eventName)->toBe('Site Primary');
 });
 
 test('an unlinked event keeps its own name in the header', function () {

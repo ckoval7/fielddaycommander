@@ -30,6 +30,17 @@
     @endif
 
     <form wire:submit="save" novalidate>
+        @if($this->isSiteEntry && $this->siteMainEvent)
+            <x-alert icon="phosphor-link" class="alert-info mb-6" data-testid="site-entry-note">
+                <div class="text-sm">
+                    <strong class="block">{{ $callsign }} runs at the same site as {{ $this->siteMainEvent->eventConfiguration?->callsign ?? $this->siteMainEvent->name }}</strong>
+                    Edit shared settings such as dates, location, and guestbook settings on
+                    <a href="{{ route('events.edit', $this->siteMainEvent) }}" wire:navigate class="link">{{ $this->siteMainEvent->eventConfiguration?->callsign ?? $this->siteMainEvent->name }}'s main event</a>.
+                </div>
+            </x-alert>
+        @endif
+
+        @unless($this->isSiteEntry)
         <!-- Section 1: Event Information -->
         <x-card class="mb-6">
             <x-slot:title>Event Information</x-slot:title>
@@ -134,40 +145,6 @@
                     </div>
                 @endif
 
-                <div class="col-span-full" data-testid="site-link">
-                    @if($hasLinkedEvents)
-                        <div class="flex items-start gap-2 text-sm">
-                            <x-icon name="phosphor-link" class="w-4 h-4 mt-0.5 shrink-0" />
-                            <span>
-                                {{ implode(', ', $this->linkedEventCallsigns) }} {{ count($this->linkedEventCallsigns) === 1 ? 'runs' : 'run' }} at the same site as this event and {{ count($this->linkedEventCallsigns) === 1 ? 'uses' : 'use' }} its volunteer schedule.
-                            </span>
-                        </div>
-                    @else
-                        <x-select
-                            label="Runs at the same site as"
-                            wire:model="linked_event_id"
-                            :options="$this->linkableEvents"
-                            option-label="name"
-                            option-value="id"
-                            icon="phosphor-link"
-                            placeholder="No other event"
-                        />
-                        <p class="text-sm text-base-content/70 mt-2">
-                            Link events that run at the same site at the same time. Each is a separate entry with its own callsign, stations, log, and score, and they share one volunteer schedule.
-                            @if(empty($this->linkableEvents))
-                                Only events of the same type with overlapping dates can be picked.
-                            @endif
-                        </p>
-                        <p class="text-sm text-base-content/70 mt-2" data-testid="site-link-gota-note">
-                            To add a GOTA station, use
-                            @if($this->allowsGota || $has_gota_station)
-                                <a href="#gota-station" class="link">GOTA Station</a> on this form.
-                            @else
-                                the GOTA Station card on this form. It appears when the operating class allows GOTA.
-                            @endif
-                        </p>
-                    @endif
-                </div>
             </div>
         </x-card>
 
@@ -310,6 +287,7 @@
                 @endif
             </div>
         </x-card>
+        @endunless
 
         <!-- Section 3: Station Configuration -->
         <x-card class="mb-6">
@@ -340,6 +318,7 @@
                     hint="Optional club or organization name"
                 />
 
+                @unless($this->isSiteEntry)
                 <x-select
                     label="ARRL/RAC Section"
                     wire:model="section_id"
@@ -351,6 +330,7 @@
                     placeholder="Select section"
                     hint="Your ARRL or RAC section"
                 />
+                @endunless
 
                 <x-select
                     label="Operating Class"
@@ -411,6 +391,10 @@
                     </div>
                 </div>
             @endif
+
+            @unless($this->isSiteEntry)
+                @include('livewire.events.partials.site-callsigns')
+            @endunless
         </x-card>
 
         <!-- Section 4: Power Configuration -->
@@ -594,6 +578,7 @@
             </x-alert>
         @endif
 
+        @unless($this->isSiteEntry)
         <!-- Public Visitors -->
         <x-card class="mb-6">
             <x-slot:title>Public Visitors</x-slot:title>
@@ -671,14 +656,6 @@
         <x-card class="mb-6">
             <x-slot:title>Guestbook Settings</x-slot:title>
 
-            @if($this->sharedGuestbookSource)
-                <x-alert icon="phosphor-info" class="alert-info">
-                    <div class="text-sm">
-                        Linked events share one guestbook. Visitors sign the guestbook for
-                        <strong>{{ $this->sharedGuestbookSource }}</strong>, so change these settings in that event.
-                    </div>
-                </x-alert>
-            @else
             <div class="space-y-4">
                 <x-toggle
                     label="Enable Guestbook"
@@ -732,8 +709,8 @@
                     />
                 @endif
             </div>
-            @endif
         </x-card>
+        @endunless
 
         <!-- Submit Actions -->
         <div class="flex justify-end gap-3">
@@ -754,24 +731,23 @@
         </div>
     </form>
 
-    <x-modal wire:model="showDeleteShiftsModal" title="Delete this event's shifts?" persistent box-class="max-h-[90dvh] overflow-y-auto overscroll-contain">
-        <p>
-            A linked event uses the other event's volunteer schedule, so this event's own shifts and shift roles won't be used any more. Nobody is signed up for them.
-        </p>
-        <p class="mt-3">
-            Each linked event is a separate entry with its own callsign. To add a GOTA station, use GOTA Station on this form.
-        </p>
-        <p class="mt-3">Delete them and link the events?</p>
+    <x-modal wire:model="showRemoveSiteCallsignModal" title="Remove {{ $this->rowPendingRemoval['callsign'] ?? 'this callsign' }}?" persistent box-class="max-h-[90dvh] overflow-y-auto overscroll-contain">
+        @if($this->rowPendingRemoval)
+            <p>
+                {{ $this->rowPendingRemoval['callsign'] }} has {{ trans_choice('{1} :count contact|[2,*] :count contacts', $this->rowPendingRemoval['contacts'], ['count' => number_format($this->rowPendingRemoval['contacts'])]) }}.
+                Saving the event archives this callsign and its log.
+            </p>
 
-        <x-slot:actions class="flex-wrap max-sm:w-full">
-            <x-button label="Cancel" @click="$wire.showDeleteShiftsModal = false" />
-            <x-button
-                label="Delete Shifts and Link"
-                icon="phosphor-trash"
-                class="btn-error"
-                wire:click="confirmLinkAndDeleteShifts"
-                spinner="confirmLinkAndDeleteShifts"
-            />
-        </x-slot:actions>
+            <x-slot:actions class="flex-wrap max-sm:w-full">
+                <x-button label="Cancel" wire:click="cancelRemoveSiteCallsign" />
+                <x-button
+                    label="Remove {{ $this->rowPendingRemoval['callsign'] }}"
+                    icon="phosphor-trash"
+                    class="btn-error"
+                    wire:click="confirmRemoveSiteCallsign"
+                    spinner="confirmRemoveSiteCallsign"
+                />
+            </x-slot:actions>
+        @endif
     </x-modal>
 </div>
