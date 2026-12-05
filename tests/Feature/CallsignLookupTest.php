@@ -178,6 +178,39 @@ describe('lookup service', function () {
         Http::assertSent(fn (Request $request): bool => $request->url() === 'http://hamdb.internal:8080/v1/k1abc/json/fielddaycommander');
     });
 
+    test('names itself with the app version in the User-Agent', function () {
+        config(['app.version' => '26.12.1']);
+        Http::fake(['api.hamdb.org/*' => Http::response(hamdbRecord())]);
+
+        app(CallsignLookupService::class)->lookup('K1ABC');
+
+        Http::assertSent(fn (Request $request): bool => $request->header('User-Agent') === ['FieldDayCommander/26.12.1 (+https://fieldday.tools)']);
+    });
+
+    test('gives up waiting for an answer after 3 seconds', function () {
+        $options = [];
+        Http::fake(function (Request $request, array $requestOptions) use (&$options) {
+            $options = $requestOptions;
+
+            return Http::response(hamdbRecord());
+        });
+
+        app(CallsignLookupService::class)->lookup('K1ABC');
+
+        expect($options['timeout'] ?? null)->toBe(3);
+    });
+
+    test('backs off after the mirror rate-limits or refuses a lookup', function (int $status) {
+        Http::fake(['api.hamdb.org/*' => Http::response('', $status)]);
+
+        expect(app(CallsignLookupService::class)->lookup('K1ABC'))->toBeNull()
+            ->and(app(CallsignLookupService::class)->lookup('K2ABC'))->toBeNull()
+            ->and(Cache::has('callsign_lookup.unreachable'))->toBeTrue()
+            ->and(Cache::has('callsign_lookup.K1ABC'))->toBeFalse();
+
+        Http::assertSentCount(1);
+    })->with([429, 404]);
+
     test('does nothing when turned off in system preferences', function () {
         Http::fake();
         Setting::set(CallsignLookupService::SETTING_KEY, '0');
@@ -185,6 +218,48 @@ describe('lookup service', function () {
         expect(app(CallsignLookupService::class)->lookup('K1ABC'))->toBeNull();
 
         Http::assertNothingSent();
+    });
+});
+
+describe('lookup server config', function () {
+    /**
+     * services.hamdb.url as config/services.php builds it from HAMDB_URL.
+     */
+    function hamdbUrlFor(?string $value): string
+    {
+        $saved = [$_ENV['HAMDB_URL'] ?? null, $_SERVER['HAMDB_URL'] ?? null, getenv('HAMDB_URL')];
+
+        try {
+            if ($value === null) {
+                unset($_ENV['HAMDB_URL'], $_SERVER['HAMDB_URL']);
+                putenv('HAMDB_URL');
+            } else {
+                $_ENV['HAMDB_URL'] = $_SERVER['HAMDB_URL'] = $value;
+                putenv("HAMDB_URL={$value}");
+            }
+
+            return (require config_path('services.php'))['hamdb']['url'];
+        } finally {
+            unset($_ENV['HAMDB_URL'], $_SERVER['HAMDB_URL']);
+            putenv('HAMDB_URL');
+            if ($saved[0] !== null) {
+                $_ENV['HAMDB_URL'] = $saved[0];
+            }
+            if ($saved[1] !== null) {
+                $_SERVER['HAMDB_URL'] = $saved[1];
+            }
+            if ($saved[2] !== false) {
+                putenv("HAMDB_URL={$saved[2]}");
+            }
+        }
+    }
+
+    test('defaults to the Field Day Commander mirror', function (?string $value) {
+        expect(hamdbUrlFor($value))->toBe('https://callsign.fieldday.tools');
+    })->with([null, '']);
+
+    test('HAMDB_URL points lookups back at HamDB.org or any other server', function () {
+        expect(hamdbUrlFor('https://api.hamdb.org'))->toBe('https://api.hamdb.org');
     });
 });
 
