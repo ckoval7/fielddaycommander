@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use App\Models\Event;
+use App\Support\UpdateCheckSchedule;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -53,6 +54,10 @@ Schedule::command('audit:cleanup')->dailyAt('04:00');
 
 // Monitor and restart crashed external logger listeners
 Schedule::command('external-logger:monitor')->everyMinute();
+
+// Ask fieldday.tools for a newer release once a day, at a time taken from
+// APP_KEY so installs don't all ask at once.
+Schedule::command('updates:check')->dailyAt(UpdateCheckSchedule::time((string) config('app.key')));
 
 // Fetch weather forecast from Open-Meteo
 Schedule::command('weather:fetch-forecast')->everyFifteenMinutes();

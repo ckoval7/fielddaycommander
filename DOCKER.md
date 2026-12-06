@@ -100,6 +100,7 @@ These variables in `.env` are used by `docker-compose.yml`:
 | `SETUP_FILE` | *(empty)* | Path inside the container to a first-time setup JSON file. |
 | `SIGN_IN_LINK_KEY` | *(empty)* | Key an outside service can use to sign one-time links. Command-line links don't need it. |
 | `HAMDB_URL` | `https://callsign.fieldday.tools` | Base URL for call sign lookups. Set it to `https://api.hamdb.org` to use HamDB.org, or enter the URL of your own HamDB-compatible server. |
+| `UPDATE_CHECK` | `true` | Checks [fieldday.tools](https://fieldday.tools) daily for the latest release. The app version is sent in the `User-Agent` header. If the check runs offline, any previous result stays in effect and no error appears in the app. To stop daily checks, turn off **Check for new versions** under **System Preferences** > **Updates**, then click **Save Preferences**. Set `UPDATE_CHECK=false` to disable checks and hide the switch. |
 | `SIGN_IN_LINK_MAX_MINUTES` | `10` | Maximum lifetime of a one-time sign-in link, in minutes. |
 | `N3FJP_PORT` | `1000` | N3FJP TCP port published on the host and container. Set it in `.env` to match **TCP Port** on **External Loggers**, in the **N3FJP** card. |
 | `DB_DATABASE` | `fd_commander` | MySQL database name |
@@ -396,6 +397,20 @@ Keep the ZIP private. Its `settings.env` holds the `APP_KEY` needed for two-fact
 ```bash
 docker compose exec app supervisorctl start octane reverb queue-worker scheduler
 ```
+
+### Run a hosted club's event on Docker
+
+To run your event on a Docker server at your operating site, open **Local server** in your club management portal and choose **Move to a local server**. Download the file from that page when it's ready.
+
+Your Docker server needs the same version of Field Day Commander as the hosted site or a newer version. Follow the [steps for restoring a ZIP on Docker](#move-data-between-docker-and-the-windows-server). Use the `APP_KEY` from the ZIP's `settings.env` in the Docker host's `.env` so the backup you upload uses your club's key.
+
+After the event, run this command on the Docker host to save a ZIP. The `--for-check-in` option requires the server to have your club's move information before writing the backup.
+
+```bash
+docker compose exec -T app php artisan backup:create --stdout --for-check-in > fd-commander-check-in.zip
+```
+
+If the command fails, delete the ZIP. On the **Local server** page, upload the completed ZIP under **Bring your club back** and keep the page open until the upload finishes. You can also use any backup Field Day Commander made on that server after you restored the move file.
 
 ## Rebuilding
 

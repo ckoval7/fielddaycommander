@@ -21,6 +21,8 @@ app:
   # SYSTEM belongs to the hosting service: the club can't see it or sign in
   # as it. Support staff open it with links signed by signInLinks.keySecret.
   systemAccountLocked: true
+  # The hosting service updates the club, so admins aren't told to.
+  updateCheck: false
 
 # Email footer. The per-club file sets mail.privacyUrl and mail.termsUrl to
 # the hosting service's pages.

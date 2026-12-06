@@ -3,7 +3,9 @@
 // SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use App\Models\Setting;
 use App\Models\StationDevice;
+use App\Services\UpdateCheckService;
 use App\Support\StationMode;
 use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Support\Facades\URL;
@@ -229,5 +231,22 @@ it('lays out station mode on an enrolled browser', function (int $width, int $he
     $page->wait(1.5);
 
     expect($page->url())->toContain('/station-mode');
+    LayoutAudit::assertClean($page);
+})->with('viewports');
+
+it('lays out the update banner on the dashboard', function (int $width, int $height, bool $touch) {
+    $scene = FieldDayScene::create();
+    $this->actingAs($scene->admin);
+    config(['app.version' => '26.12.1', 'services.updates.enabled' => true]);
+    Setting::set(UpdateCheckService::LATEST_KEY, [
+        'version' => '26.12.2',
+        'notes_url' => 'https://github.com/ckoval7/fielddaycommander/releases/tag/v26.12.2',
+        'security_versions' => ['26.12.2'],
+        'checked_at' => now()->toIso8601String(),
+    ]);
+
+    $page = visitAt('/', $width, $height, $touch);
+
+    $page->assertSee('26.12.2');
     LayoutAudit::assertClean($page);
 })->with('viewports');

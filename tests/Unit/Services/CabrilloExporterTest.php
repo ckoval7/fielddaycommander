@@ -188,9 +188,9 @@ test('field day filename replaces a slash in a portable callsign', function () {
     expect(app(CabrilloExporter::class)->filename($config))->toBe('w1aw_1-2025-field-day.log');
 });
 
-test('uses frequency 0 for satellite band contacts', function () {
+test('uses the 2m uplink band for satellite contacts with no dial frequency', function () {
     $config = makeCabrilloExporterConfig();
-    $satBand = Band::factory()->create(['name' => 'Satellite', 'frequency_mhz' => null]);
+    $satBand = Band::factory()->create(['name' => 'Satellite', 'frequency_mhz' => null, 'is_satellite' => true]);
     $mode = Mode::factory()->create(['category' => 'CW']);
 
     Contact::factory()->create([
@@ -198,11 +198,60 @@ test('uses frequency 0 for satellite band contacts', function () {
         'band_id' => $satBand->id,
         'mode_id' => $mode->id,
         'callsign' => 'K1SAT',
+        'frequency_hz' => null,
         'is_duplicate' => false,
     ]);
 
     $output = app(CabrilloExporter::class)->export($config);
-    expect($output)->toContain('QSO:     0 CW');
+    expect($output)->toContain('QSO:   144 CW')->not->toContain('QSO:     0 ');
+});
+
+test('uses the logged dial frequency for satellite contacts that have one', function () {
+    $config = makeCabrilloExporterConfig();
+    $satBand = Band::factory()->create(['name' => 'Satellite', 'frequency_mhz' => null, 'is_satellite' => true]);
+    $mode = Mode::factory()->create(['category' => 'Phone']);
+
+    Contact::factory()->create([
+        'event_configuration_id' => $config->id,
+        'band_id' => $satBand->id,
+        'mode_id' => $mode->id,
+        'callsign' => 'K1SAT',
+        'frequency_hz' => 435_250_000,
+        'is_duplicate' => false,
+    ]);
+
+    expect(app(CabrilloExporter::class)->export($config))->toContain('QSO: 435250 PH');
+});
+
+test('wraps a long gota operators soapbox within 75 characters', function () {
+    $config = makeCabrilloExporterConfig([
+        'has_gota_station' => true,
+        'gota_callsign' => 'K1GOT',
+    ]);
+
+    $names = ['Alexandra Montgomery', 'Benjamin Fitzgerald', 'Christopher Abernathy', 'Dorothea Vanderbilt', 'Evangeline Worthington'];
+    foreach ($names as $i => $name) {
+        [$first, $last] = explode(' ', $name);
+        Contact::factory()->gota()->create([
+            'event_configuration_id' => $config->id,
+            'callsign' => 'N1G'.chr(65 + $i).'A',
+            'gota_operator_first_name' => $first,
+            'gota_operator_last_name' => $last,
+            'gota_operator_callsign' => 'KC1'.chr(65 + $i).'AA',
+            'is_duplicate' => false,
+        ]);
+    }
+
+    $lines = explode("\r\n", app(CabrilloExporter::class)->export($config));
+    $soapbox = collect($lines)->filter(fn (string $line): bool => str_starts_with($line, 'SOAPBOX:'))->values();
+
+    expect($soapbox->every(fn (string $line): bool => mb_strlen($line) <= 75))->toBeTrue()
+        ->and($soapbox->count())->toBeGreaterThan(3)
+        ->and($soapbox[2])->toStartWith('SOAPBOX: GOTA Operators: ');
+
+    foreach ($names as $name) {
+        expect($soapbox->implode("\n"))->toContain($name);
+    }
 });
 
 test('omits club line when club name is not set', function () {
@@ -434,6 +483,38 @@ test('wfd lists distinct operators and omits operators and name when unknown', f
     $bare->createdBy->forceFill(['first_name' => '', 'last_name' => ''])->save();
     $output = app(CabrilloExporter::class)->export($bare);
     expect($output)->not->toContain('OPERATORS:')->not->toContain('NAME:');
+});
+
+test('wfd wraps a long operators list onto more lines within 75 characters', function () {
+    $config = makeWfdCabrilloConfig();
+    $callsigns = collect(range(0, 14))->map(fn (int $i): string => 'KD'.$i.'ABC')->sort()->values();
+
+    foreach ($callsigns as $callsign) {
+        $session = OperatingSession::factory()->create(['operator_user_id' => User::factory()->create(['call_sign' => $callsign])->id]);
+        makeWfdCabrilloContact($config, 'CW', ['operating_session_id' => $session->id]);
+    }
+
+    $lines = collect(explode("\r\n", app(CabrilloExporter::class)->export($config)));
+    $operatorLines = $lines->filter(fn (string $line): bool => str_starts_with($line, 'OPERATORS: '))->values();
+    $listed = $operatorLines
+        ->flatMap(fn (string $line): array => explode(',', substr($line, strlen('OPERATORS: '))))
+        ->map(fn (string $callsign): string => trim($callsign))
+        ->filter()
+        ->values();
+
+    expect($operatorLines->every(fn (string $line): bool => mb_strlen($line) <= 75))->toBeTrue()
+        ->and($operatorLines->count())->toBeGreaterThan(1)
+        ->and($listed->all())->toBe($callsigns->all());
+});
+
+test('wfd log ends with a space after END-OF-LOG', function () {
+    expect(app(CabrilloExporter::class)->export(makeWfdCabrilloConfig()))
+        ->toEndWith("\r\nEND-OF-LOG: \r\n");
+});
+
+test('field day log ends with END-OF-LOG and no trailing space', function () {
+    expect(app(CabrilloExporter::class)->export(makeCabrilloExporterConfig()))
+        ->toEndWith("\r\nEND-OF-LOG:\r\n");
 });
 
 test('wfd 2027 export leaves out wsjt and satellite contacts', function () {
