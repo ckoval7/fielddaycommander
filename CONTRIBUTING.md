@@ -67,6 +67,8 @@ Also leave out fixes for bugs that never reached a release. If the problem came 
 
 Releases are cut from `dev` by the maintainer. `dev` gets the quality and security scans and package updates, then a `Release vYY.MM.N` pull request into `main` has to pass SonarCloud before the version bump lands on `dev`. `main` is then fast-forwarded to `dev` and tagged `vYY.MM.N`. The tag builds and publishes the Docker image.
 
+Between releases, `VERSION` on `dev` names the next release with a `-dev` suffix, such as `26.12.1-dev`, so builds and installs directly from `dev` show the version they're heading toward. The version bump drops the suffix, and right after tagging, `dev` moves to the following number, such as `26.12.2-dev`. If the release slips into a later month, it uses that month's number in `YY.MM.N`, where `N` counts releases within the month.
+
 Because `main` only ever moves forward to match `dev`, it never has commits of its own, and fixes always go through `dev` first.
 
 ## Security issues

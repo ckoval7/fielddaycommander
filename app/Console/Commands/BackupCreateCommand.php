@@ -35,7 +35,7 @@ class BackupCreateCommand extends Command
         {--stdout : Stream a portable backup ZIP to standard output. Messages and JSON go to standard error. Use without --path}
         {--without-files : Leave out uploaded photos and files}
         {--no-mail-settings : Leave the mail settings out of the backup}
-        {--for-check-in : Create a portable backup with the check-out details for hosting}
+        {--for-check-in : Fail unless the backup carries check-out details for hosting (every backup does after restoring a check-out file)}
         {--json : Print the result as JSON for the Windows backup tools and hosting}';
 
     protected $description = 'Back up the Field Day Commander database, uploaded photos and files, and settings to a ZIP file';
@@ -84,6 +84,7 @@ class BackupCreateCommand extends Command
             'version' => $manifest['version'],
             'schema' => $manifest['schema'] ?? null,
             'includes_files' => $manifest['includes_files'],
+            'has_checkout' => $manifest['has_checkout'],
         ], self::SUCCESS];
     }
 
@@ -131,6 +132,7 @@ class BackupCreateCommand extends Command
             'version' => $result['manifest']['version'],
             'schema' => $result['manifest']['schema'],
             'includes_files' => $result['manifest']['includes_files'],
+            'has_checkout' => $backups->keptCheckout() !== null,
         ], self::SUCCESS];
     }
 

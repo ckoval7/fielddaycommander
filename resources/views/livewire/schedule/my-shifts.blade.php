@@ -10,9 +10,7 @@
         <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between mb-6">
             <div>
                 <h1 class="text-2xl md:text-3xl font-bold">My Shifts</h1>
-                @if($event)
-                    <p class="text-base-content/60">{{ $event->name }}</p>
-                @endif
+                <x-site-events :event="$event" />
             </div>
             <div class="flex flex-wrap gap-2">
                 <x-button
@@ -24,7 +22,7 @@
             </div>
         </div>
 
-        @if($eventConfig)
+        @if($scheduleConfig)
             @include('livewire.schedule.partials.filter-bar', [
                 'showSearch' => false,
                 'showTimeFilter' => false,
@@ -34,7 +32,7 @@
             ])
         @endif
 
-        @if(!$eventConfig)
+        @if(!$scheduleConfig)
             <x-alert icon="phosphor-info" class="alert-info">
                 Please select an event to view your shifts.
             </x-alert>

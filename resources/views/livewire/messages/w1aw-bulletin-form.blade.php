@@ -38,6 +38,7 @@
                 <x-icon name="phosphor-radio" class="w-5 h-5" />
                 Transmission Schedule
             </div>
+            <x-site-events :event="$event" linked-only class="mt-1 text-sm font-normal" />
         </x-slot:title>
         @can('manage-bulletins')
             <x-slot:menu class="shrink-0 gap-1">
@@ -197,10 +198,10 @@
                     @if($editingEntryId)
                         <x-button
                             label="Update Transmission"
-                            wire:click="updateScheduleEntry"
+                            wire:click="saveScheduleEntry"
                             class="btn-primary btn-sm"
                             icon="phosphor-check"
-                            spinner="updateScheduleEntry"
+                            spinner="saveScheduleEntry"
                         />
                         <x-button
                             label="Cancel"
@@ -211,10 +212,10 @@
                     @else
                         <x-button
                             label="Add Transmission"
-                            wire:click="addScheduleEntry"
+                            wire:click="saveScheduleEntry"
                             class="btn-primary btn-sm"
                             icon="phosphor-plus"
-                            spinner="addScheduleEntry"
+                            spinner="saveScheduleEntry"
                         />
                     @endif
                 </div>

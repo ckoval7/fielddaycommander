@@ -197,12 +197,12 @@ trait WithScheduleFilters
     #[Computed]
     public function filterRoles(): Collection
     {
-        if (! $this->eventConfig) {
+        if (! $this->scheduleConfig) {
             return collect();
         }
 
         return ShiftRole::query()
-            ->forEvent($this->eventConfig->id)
+            ->forEvent($this->scheduleConfig->id)
             ->ordered()
             ->get();
     }

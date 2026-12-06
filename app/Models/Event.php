@@ -10,9 +10,11 @@ use App\Observers\EventObserver;
 use App\Scoring\Dto\Nomenclature;
 use App\Scoring\RuleSetFactory;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -43,6 +45,7 @@ class Event extends Model
     protected $fillable = [
         'name',
         'event_type_id',
+        'linked_event_id',
         'year',
         'rules_version',
         'start_time',
@@ -75,6 +78,145 @@ class Event extends Model
     public function eventConfiguration(): HasOne
     {
         return $this->hasOne(EventConfiguration::class);
+    }
+
+    /**
+     * The primary event this one shares a site with, when it is a linked event.
+     */
+    public function linkedTo(): BelongsTo
+    {
+        return $this->belongsTo(Event::class, 'linked_event_id');
+    }
+
+    /**
+     * Events linked to this one as the primary event of their site.
+     */
+    public function linkedEvents(): HasMany
+    {
+        return $this->hasMany(Event::class, 'linked_event_id');
+    }
+
+    /**
+     * The primary event of this event's site: the event it is linked to,
+     * or itself when it isn't linked. The primary owns the shared schedule.
+     */
+    public function siteEvent(): Event
+    {
+        if ($this->linked_event_id === null) {
+            return $this;
+        }
+
+        return $this->linkedTo ?? $this;
+    }
+
+    /**
+     * Whether other events run at this event's site: it is linked to a
+     * primary, or other events are linked to it.
+     */
+    public function hasSiteSiblings(): bool
+    {
+        if ($this->linked_event_id !== null) {
+            return true;
+        }
+
+        return $this->relationLoaded('linkedEvents')
+            ? $this->linkedEvents->isNotEmpty()
+            : $this->linkedEvents()->exists();
+    }
+
+    /**
+     * The name headers show for this event: the site's primary event's name,
+     * so every callsign at a site shows the same one. Stored names don't
+     * change. With $withCallsign, a linked event's callsign is added so the
+     * calls can still be told apart where the callsign isn't shown nearby.
+     */
+    public function siteDisplayName(bool $withCallsign = false): string
+    {
+        $name = $this->siteEvent()->name;
+        $callsign = $withCallsign ? $this->siteDisplayCallsign() : null;
+
+        return $callsign === null ? $name : "{$name} · {$callsign}";
+    }
+
+    /**
+     * The callsign siteDisplayName(withCallsign: true) adds after the site
+     * name, for headers that show it separately so it's never cut off: set
+     * only when other events share the site.
+     */
+    public function siteDisplayCallsign(): ?string
+    {
+        $callsign = $this->eventConfiguration?->callsign;
+
+        return filled($callsign) && $this->hasSiteSiblings() ? $callsign : null;
+    }
+
+    /**
+     * The configuration that owns this event's volunteer schedule: the site's
+     * primary event's, falling back to this event's own.
+     */
+    public function scheduleConfiguration(): ?EventConfiguration
+    {
+        return $this->siteEvent()->eventConfiguration ?? $this->eventConfiguration;
+    }
+
+    /**
+     * Whether the site's volunteer schedule has a shift open for sign-ups.
+     */
+    public function hasOpenShifts(): bool
+    {
+        return $this->scheduleConfiguration()?->shifts()->where('is_open', true)->exists() ?? false;
+    }
+
+    /**
+     * Every event at this event's site, this one included, primary first.
+     *
+     * @return Collection<int, Event>
+     */
+    public function siblingEvents(): Collection
+    {
+        $siteId = $this->siteEvent()->id;
+
+        return Event::query()
+            ->where(fn ($query) => $query->where('id', $siteId)->orWhere('linked_event_id', $siteId))
+            ->with('eventConfiguration')
+            ->orderByRaw('linked_event_id is not null')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * Ids of every event at this event's site, this one included.
+     *
+     * @return list<int>
+     */
+    public function siblingEventIds(): array
+    {
+        if ($this->linked_event_id === null && ! $this->relationLoaded('linkedEvents') && ! $this->linkedEvents()->exists()) {
+            return [$this->id];
+        }
+
+        return $this->siblingEvents()->pluck('id')->all();
+    }
+
+    /**
+     * A sample exchange valid for the given event type code. Winter Field Day
+     * classes are H, I, O and M; ARRL Field Day uses A through F.
+     */
+    public static function exchangeExampleFor(?string $eventTypeCode): string
+    {
+        return $eventTypeCode === 'WFD' ? 'W1AW 1H CT' : 'W1AW 3A CT';
+    }
+
+    /**
+     * Whether the given event runs at the same site as this one (or is this one).
+     */
+    public function isSiblingOf(?Event $other): bool
+    {
+        if ($other === null) {
+            return false;
+        }
+
+        return $this->siteEvent()->id === $other->siteEvent()->id;
     }
 
     public function contacts(): HasManyThrough

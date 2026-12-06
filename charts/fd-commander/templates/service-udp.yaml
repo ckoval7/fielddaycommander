@@ -58,6 +58,12 @@ spec:
       {{- end }}
       {{- end }}
     {{- end }}
+    {{- range $port := (.Values.externalLoggers.extraUdpPorts | default list) }}
+    - port: {{ $port }}
+      targetPort: udp-{{ $port }}
+      protocol: UDP
+      name: udp-{{ $port }}
+    {{- end }}
   selector:
     {{- include "fd-commander.selectorLabels" . | nindent 4 }}
 {{- end }}

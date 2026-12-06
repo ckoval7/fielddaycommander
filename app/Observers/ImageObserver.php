@@ -24,12 +24,16 @@ class ImageObserver
             $uploaderName = $uploader?->call_sign ?? 'Someone';
             $caption = $image->caption ? ": {$image->caption}" : '';
 
+            $siteCallsign = $image->eventConfiguration?->sharedSiteCallsign();
+            $gallery = $siteCallsign ? " to {$siteCallsign}'s gallery" : '';
+
             $this->notificationService->notifyAll(
                 category: NotificationCategory::Photos,
                 title: 'New Photo Uploaded',
-                message: "{$uploaderName} uploaded a photo{$caption}",
+                message: "{$uploaderName} uploaded a photo{$gallery}{$caption}",
                 url: '/gallery',
-                groupKey: 'photo_uploads',
+                groupKey: "photo_uploads_{$image->event_configuration_id}",
+                eventId: $image->eventConfiguration?->event_id,
             );
         } catch (\Exception $e) {
             Log::error('Failed to send image notification', [

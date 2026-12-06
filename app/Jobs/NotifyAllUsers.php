@@ -33,6 +33,7 @@ class NotifyAllUsers implements ShouldQueue
         public string $message,
         public ?string $url = null,
         public ?string $groupKey = null,
+        public ?int $eventId = null,
     ) {
         $this->afterCommit();
     }
@@ -45,6 +46,7 @@ class NotifyAllUsers implements ShouldQueue
             $this->message,
             $this->url,
             $this->groupKey,
+            $this->eventId,
         );
     }
 }

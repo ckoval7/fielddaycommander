@@ -29,6 +29,7 @@ dataset('screens', [
     'events' => '/events',
     'event' => '/events/{event}',
     'create event' => '/events/create',
+    'saved locations' => '/events/locations',
     'edit event' => '/events/{event}/edit',
     'event equipment' => '/events/{event}/equipment',
     'event guestbook' => '/events/{event}/guestbook',
@@ -154,6 +155,40 @@ it('lays out Winter Field Day screens cleanly', function (string $path, int $wid
     'scoring' => '/scoring',
     'reports' => '/reports',
     'event' => '/events/{event}',
+])->with('viewports');
+
+it('lays out a site running two linked callsigns', function (string $path, int $width, int $height, bool $touch) {
+    $primary = FieldDayScene::create();
+    $second = $primary->linkSecondCallsign();
+    $this->actingAs($primary->admin)->withSession(['viewing_event_id' => $second->event->id]);
+
+    $page = visitAt($second->path($path), $width, $height, $touch);
+    $page->assertSee('K1ABC');
+    LayoutAudit::assertClean($page);
+})->with([
+    'dashboard' => '/',
+    'edit linked event' => '/events/{event}/edit',
+    'event' => '/events/{event}',
+    'schedule' => '/schedule',
+    'manage schedule' => '/schedule/manage',
+    'my shifts' => '/schedule/my-shifts',
+    'edit station' => '/stations/{station}/edit',
+    'weather' => '/weather',
+    'w1aw bulletin' => '/w1aw-bulletin',
+    'site safety' => '/site-safety',
+    'manage site safety' => '/site-safety/manage',
+    'event guestbook' => '/events/{event}/guestbook',
+])->with('viewports');
+
+it('lays out the public page for a site running two linked callsigns', function (string $path, int $width, int $height, bool $touch) {
+    FieldDayScene::create()->linkSecondCallsign();
+
+    $page = visitAt($path, $width, $height, $touch);
+    $page->assertSee('K1ABC');
+    LayoutAudit::assertClean($page);
+})->with([
+    'public page' => '/public',
+    'interest form' => '/interest',
 ])->with('viewports');
 
 it('lays out the logbook with rows selected', function (int $width, int $height, bool $touch) {

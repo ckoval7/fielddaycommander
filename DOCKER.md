@@ -30,6 +30,18 @@ Images are published for `amd64` and `arm64`, so the same commands work on a Ras
 |-----|------------|
 | `latest` | The newest release |
 | `26.10.8`, `26.10` | A specific release, or the newest release in that month |
+| `next` | The newest image, whether it's a release or a pre-release |
+| `26.12.1-rc.1` | A specific pre-release. You may also see tags like `26.12.1-beta.1` or `26.12.1-alpha.1`. |
+
+### Try a pre-release
+
+To try the next version of Field Day Commander early, [back up your install](#backups) first. Use pre-releases for testing. Don't run your Field Day on one.
+
+Set `FDC_TAG=26.12.1-rc.1` in `.env` to try that version, or set `FDC_TAG=next` to follow the newest image. Then run `docker compose pull && docker compose up -d`. Image tags drop the leading `v` from version tags like `v26.12.1-rc.1`. Pre-releases leave `latest` and monthly tags like `26.12` alone.
+
+To go back, set `FDC_TAG` to a release or remove it to use the image tag from setup, then run the same commands. If the pre-release migrated your database, you must restore your backup to go back to an older release.
+
+Pre-releases ship without a Windows installer. Each one has a Helm chart with the same version, and Helm only installs it when you ask for that version (`--version 26.12.1-rc.1`) or pass `--devel`.
 
 ## Quick Start (build from source)
 
@@ -52,6 +64,27 @@ The app will be available at `http://localhost` (or whichever port you set with 
 
 ## Configuration
 
+### Running two callsigns
+
+If two events share one site (for example a second callsign at the same
+setup), each callsign's loggers need their own ports, set in that event's
+**External Loggers** settings. The compose file publishes only the first
+callsign's ports, so publish the second set with a `docker-compose.override.yml`
+next to `docker-compose.yml`:
+
+```yaml
+services:
+  app:
+    ports:
+      - "12061:12061/udp"   # N1MM Logger+, second callsign
+      - "2239:2239/udp"     # WSJT-X / JTDX, second callsign
+      - "2240:2240/udp"     # Plain UDP ADIF, second callsign
+      - "1001:1001/tcp"     # N3FJP, second callsign
+```
+
+Use the same port numbers you enter in the second event's settings, then run
+`docker compose up -d`. Installs with one callsign need nothing here.
+
 ### Environment Variables
 
 These variables in `.env` are used by `docker-compose.yml`:
@@ -66,6 +99,7 @@ These variables in `.env` are used by `docker-compose.yml`:
 | `SYSTEM_ACCOUNT_LOCKED` | `false` | Hide SYSTEM and allow it to sign in only with a one-time link. Set this after creating a named System Administrator. |
 | `SETUP_FILE` | *(empty)* | Path inside the container to a first-time setup JSON file. |
 | `SIGN_IN_LINK_KEY` | *(empty)* | Key an outside service can use to sign one-time links. Command-line links don't need it. |
+| `HAMDB_URL` | `https://callsign.fieldday.tools` | Base URL for call sign lookups. Set it to `https://api.hamdb.org` to use HamDB.org, or enter the URL of your own HamDB-compatible server. |
 | `SIGN_IN_LINK_MAX_MINUTES` | `10` | Maximum lifetime of a one-time sign-in link, in minutes. |
 | `N3FJP_PORT` | `1000` | N3FJP TCP port published on the host and container. Set it in `.env` to match **TCP Port** on **External Loggers**, in the **N3FJP** card. |
 | `DB_DATABASE` | `fd_commander` | MySQL database name |
@@ -226,6 +260,36 @@ Set `APP_URL` to the address people use to reach the app so forgot password emai
 
 `SESSION_SECURE_COOKIE=true` keeps the session cookie off plain HTTP. The container's Caddy sets `X-Content-Type-Options` and `Referrer-Policy`. For HSTS, set `SECURITY_HSTS_MAX_AGE=31536000` once the proxy has a certificate browsers trust (Let's Encrypt, for example), or add `Strict-Transport-Security` at the proxy. The app only sends it when the proxy forwards `X-Forwarded-Proto: https`. If people also reach the site by a name other than `your-domain.com`, list it in `TRUSTED_HOSTS`.
 
+## Cloudflare
+
+You can put Field Day Commander behind a Cloudflare Tunnel or use Cloudflare's DNS proxy (the orange cloud) with your server's public address.
+
+### Cloudflare Tunnel
+
+Run `cloudflared` on the Docker host or in a container on the same Compose network. Point the tunnel's public hostname at `http://app:8000` if `cloudflared` runs on the Compose network. `app` is the Compose service name. If it runs on the host, use `http://localhost:${APP_PORT}`, replacing `${APP_PORT}` with your host port (80 by default).
+
+The default `TRUSTED_PROXIES` already trusts those connections, so the app gets each visitor's real IP. If `cloudflared` runs on another machine, add that machine's IP to `TRUSTED_PROXIES`.
+
+### Proxied DNS
+
+Your server must listen on a port Cloudflare proxies, such as 443 or 8443 for HTTPS, or 80 or 8080 for HTTP. Set Cloudflare's SSL/TLS mode to Full (strict) when the server has a certificate browsers trust. Flexible also works, but traffic between Cloudflare and your server isn't encrypted.
+
+Add `cloudflare` to `TRUSTED_PROXIES` in `.env`. To keep the Docker defaults, use `TRUSTED_PROXIES=127.0.0.1,::1,172.16.0.0/12,cloudflare`.
+
+`cloudflare` stands for Cloudflare's published proxy address ranges. The app has the list built in, so your server doesn't need to fetch it. Without this entry, login limits see visitors coming from the same Cloudflare address as sharing an IP, and the audit log records Cloudflare's addresses.
+
+For other installs, use `--trusted-proxies cloudflare` with `deploy.sh`, adding any other entries to the same comma-separated list. With Helm, add `cloudflare` to `app.trustedProxies`.
+
+### Settings for Either Setup
+
+Use the `.env` block in [Reverse Proxy (HTTPS)](#reverse-proxy-https). Set `APP_URL` to your HTTPS address and set `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME`, and `SESSION_SECURE_COOKIE` as shown there. If you use a different hostname for Cloudflare, add it to `TRUSTED_HOSTS`.
+
+Live updates use a WebSocket at `/app` on the same address the browser used to open the page. You can use the Cloudflare HTTPS address for relays, too.
+
+Rocket Loader and Email Address Obfuscation could leave buttons and live updates broken. Field Day Commander opts its pages out of both, so you can leave those settings alone. Keep HTML pages out of any cache rules you add.
+
+If the field site loses internet, people on your LAN can still reach the server at its LAN address. With `SESSION_SECURE_COOKIE=true`, use HTTPS on the LAN for sign-in.
+
 ## Adding Redis
 
 Uncomment the `redis` service in `docker-compose.yml`, then update `.env`:
@@ -332,6 +396,20 @@ Keep the ZIP private. Its `settings.env` holds the `APP_KEY` needed for two-fact
 ```bash
 docker compose exec app supervisorctl start octane reverb queue-worker scheduler
 ```
+
+### Run a hosted club's event on Docker
+
+To run your event on a Docker server at your operating site, open **Local server** in your club management portal and choose **Move to a local server**. Download the file from that page when it's ready.
+
+Your Docker server needs the same version of Field Day Commander as the hosted site or a newer version. Follow the [steps for restoring a ZIP on Docker](#move-data-between-docker-and-the-windows-server). Use the `APP_KEY` from the ZIP's `settings.env` in the Docker host's `.env` so the backup you upload uses your club's key.
+
+After the event, run this command on the Docker host to save a ZIP. The `--for-check-in` option requires the server to have your club's move information before writing the backup.
+
+```bash
+docker compose exec -T app php artisan backup:create --stdout --for-check-in > fd-commander-check-in.zip
+```
+
+If the command fails, delete the ZIP. On the **Local server** page, upload the completed ZIP under **Bring your club back** and keep the page open until the upload finishes. You can also use any backup Field Day Commander made on that server after you restored the move file.
 
 ## Rebuilding
 

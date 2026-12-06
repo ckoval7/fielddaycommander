@@ -9,28 +9,37 @@
     $siteLogoPath = \App\Models\Setting::get('site_logo_path');
     $welcomeMessage = \App\Models\Setting::get('site_welcome_message');
 
-    $activeEvent = \App\Models\Event::active()->with('eventConfiguration')->first()
-        ?? \App\Models\Event::inSetupWindow()->orderBy('start_time')->with('eventConfiguration')->first();
+    // The site's primary for guests; a signed-in visitor working the other
+    // call of a linked site opens the live stats on that call.
+    $eventContext = app(\App\Services\EventContextService::class);
+    $activeEvent = $eventContext->getActiveEvent();
+    $contextEvent = $activeEvent ? $eventContext->getContextEvent() : null;
+    if ($contextEvent && $contextEvent->id !== $activeEvent->id && $contextEvent->isSiblingOf($activeEvent)) {
+        $activeEvent = $contextEvent;
+    }
+    $activeEvent ??= \App\Models\Event::inSetupWindow()->orderBy('start_time')->with('eventConfiguration')->first();
 
     $eventConfig = $activeEvent?->eventConfiguration;
+    // The heading is the site's brand: every callsign shows the main event's callsign, logo and tagline.
+    $siteConfig = $activeEvent?->siteEvent()->eventConfiguration ?? $eventConfig;
 
     // Logo resolution
     if ($siteLogoPath && \Illuminate\Support\Facades\Storage::disk('public')->exists($siteLogoPath)) {
         $logoUrl = \Illuminate\Support\Facades\Storage::url($siteLogoPath);
-    } elseif ($eventConfig && $eventConfig->logo_path) {
-        $logoUrl = $eventConfig->logo_path;
+    } elseif ($siteConfig && $siteConfig->logo_path) {
+        $logoUrl = $siteConfig->logo_path;
     } else {
         $logoUrl = config('branding.default_logo', '/images/logo.png');
     }
 
     // Callsign / site name
-    $callsign = $siteName ?: ($eventConfig?->callsign ?? config('app.name'));
+    $callsign = $siteName ?: ($siteConfig?->callsign ?? config('app.name'));
 
     // Event name
-    $eventName = $activeEvent?->name ?? ($siteName ?: config('app.name'));
+    $eventName = $activeEvent?->siteDisplayName() ?? ($siteName ?: config('app.name'));
 
     // Tagline
-    $tagline = $siteTagline ?: ($eventConfig?->tagline ?? config('branding.default_tagline'));
+    $tagline = $siteTagline ?: ($siteConfig?->tagline ?? config('branding.default_tagline'));
 @endphp
 
 <x-layouts.app>
@@ -157,38 +166,17 @@
 
         {{-- Live Stats Section (contest events only: unscored events don't keep a contact log) --}}
         @if($activeEvent && $eventConfig && $activeEvent->isScored())
-            <div class="border-t border-base-300 pt-8">
+            <div id="live-stats" class="border-t border-base-300 pt-8 scroll-mt-[var(--mobile-header-height,0px)] lg:scroll-mt-24">
                 <h2 class="text-2xl font-bold text-center mb-6">Live Stats</h2>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
-                    {{-- QSO Count --}}
-                    <livewire:dashboard.widgets.stat-card
-                        :config="['metric' => 'qso_count', 'show_trend' => false]"
-                        widget-id="public-qso-count"
-                        size="normal"
-                    />
-
-                    {{-- Total Score --}}
-                    <livewire:dashboard.widgets.stat-card
-                        :config="['metric' => 'total_score', 'show_trend' => false]"
-                        widget-id="public-total-score"
-                        size="normal"
-                    />
-                </div>
-
-                {{-- Band/Mode Grid --}}
-                <div class="mb-6">
-                    <livewire:dashboard.widgets.band-mode-grid />
-                </div>
-
-                {{-- Sections Worked --}}
-                <div>
-                    <livewire:dashboard.widgets.sections-worked
-                        :config="[]"
-                        widget-id="public-sections-worked"
-                        size="normal"
-                    />
-                </div>
+                @if($activeEvent->hasSiteSiblings())
+                    {{-- A tab per callsign at the site; picking one swaps the stats below in place. --}}
+                    <livewire:components.site-callsign-stats :event-id="$activeEvent->id" :default-event-id="$activeEvent->id" />
+                @else
+                    <div data-testid="site-callsign-details">
+                        @include('partials.public-live-stats', ['forEventId' => null])
+                    </div>
+                @endif
             </div>
         @elseif(! $activeEvent || ! $eventConfig)
             <div class="border-t border-base-300 pt-8">
@@ -199,4 +187,5 @@
             </div>
         @endif
     </div>
+
 </x-layouts.app>

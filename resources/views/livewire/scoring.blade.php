@@ -97,13 +97,15 @@
 
             {{-- Band/Mode Grid --}}
             @if (count($this->bandModeGrid) > 0 && collect($this->bandModeGrid)->sum('total_count') > 0)
+                {{-- Only bands with contacts, so the table fits its column --}}
+                @php $loggedBands = $this->bands->filter(fn ($band) => ($this->bandColumnTotals[$band->id] ?? 0) > 0); @endphp
                 <div class="overflow-x-auto mb-4">
                     <table class="w-full text-xs">
                         <thead>
                             <tr style="border-bottom: 1px solid var(--score-divider);">
                                 <th scope="col" class="text-left pb-2 font-semibold uppercase tracking-wide pr-2"
                                     style="color: var(--score-text-muted);">Mode</th>
-                                @foreach ($this->bands as $band)
+                                @foreach ($loggedBands as $band)
                                     <th scope="col" class="text-center pb-2 font-semibold uppercase tracking-wide px-1"
                                         style="color: var(--score-text-muted); white-space: nowrap;">
                                         {{ $band->name }}
@@ -121,7 +123,7 @@
                                     <td class="py-2 pr-2 font-semibold" style="color: var(--score-text);">
                                         {{ $row['label'] }}
                                     </td>
-                                    @foreach ($this->bands as $band)
+                                    @foreach ($loggedBands as $band)
                                         <td class="py-2 text-center px-1 tabular-nums">
                                             @if ($row['cells'][$band->id] > 0)
                                                 <span class="font-bold" style="color: var(--score-headline);">
@@ -146,7 +148,7 @@
                         <tfoot>
                             <tr class="font-bold border-t" style="border-color: var(--score-divider);">
                                 <td class="pt-2 pr-2" style="color: var(--score-text);">Total</td>
-                                @foreach ($this->bands as $band)
+                                @foreach ($loggedBands as $band)
                                     <td class="pt-2 text-center px-1 tabular-nums" style="color: var(--score-text);">
                                         {{ $this->bandColumnTotals[$band->id] ?? 0 ?: '—' }}
                                     </td>

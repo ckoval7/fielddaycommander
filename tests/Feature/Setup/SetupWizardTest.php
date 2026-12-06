@@ -324,3 +324,27 @@ test('step 3 keeps entered values after a validation error', function () {
         ->assertSee('value="W1-ABC"', false)
         ->assertSee('value="Test Org"', false);
 });
+
+test('step 3 fills in the organization name from the site name', function () {
+    $this->session(['setup_wizard.step2' => ['site_name' => 'Springfield ARC', 'site_tagline' => '']]);
+
+    $this->get(route('setup.preferences'))
+        ->assertOk()
+        ->assertSee('value="Springfield ARC"', false);
+});
+
+test('step 3 leaves the organization name empty when the site name is the default', function () {
+    $this->session(['setup_wizard.step2' => ['site_name' => 'Field Day Commander', 'site_tagline' => '']]);
+
+    $this->get(route('setup.preferences'))
+        ->assertOk()
+        ->assertDontSee('value="Field Day Commander"', false);
+});
+
+test('the sign-in page shows the setup complete message', function () {
+    Setting::set('setup_completed', 'true');
+
+    $this->withSession(['success' => 'Setup is complete!'])
+        ->get(route('login'))
+        ->assertSee('Setup is complete!');
+});

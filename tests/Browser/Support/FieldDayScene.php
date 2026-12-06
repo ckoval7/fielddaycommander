@@ -55,21 +55,7 @@ final class FieldDayScene
      */
     public static function create(string $eventType = 'FD'): self
     {
-        fake()->seed(20260627);
-        mt_srand(20260627);
-
-        test()->seed(DatabaseSeeder::class);
-
-        DB::table('system_config')->updateOrInsert(['key' => 'setup_completed'], ['value' => 'true']);
-
-        $admin = User::factory()->create([
-            'call_sign' => 'W1AW',
-            'first_name' => 'Hiram',
-            'last_name' => 'Maxim',
-            'email' => 'w1aw@example.com',
-            'password_changed_at' => now(),
-        ]);
-        $admin->syncRoles(['System Administrator']);
+        $admin = self::seedAdmin();
         $operators = User::factory()->count(5)->create(['password_changed_at' => now()]);
         $operators->each(fn (User $user) => $user->syncRoles(['Operator']));
         app(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -118,6 +104,113 @@ final class FieldDayScene
         Message::factory()->count(3)->create(['event_configuration_id' => $config->id, 'user_id' => $admin->id]);
 
         return new self($admin, $event, $config, $station, $session);
+    }
+
+    /**
+     * A Field Day that starts in three days with nothing prepared yet: no
+     * interest form, shifts, equipment, bulletin schedule or guestbook
+     * entries, and the interest form closed. The dashboard shows its
+     * get-ready checklist rather than the widgets.
+     */
+    public static function upcoming(): self
+    {
+        $admin = self::seedAdmin();
+
+        $type = EventType::where('code', 'FD')->firstOrFail();
+        $event = Event::factory()->create([
+            'name' => 'Field Day 2026 Browser Test',
+            'event_type_id' => $type->id,
+            'year' => 2026,
+            'start_time' => now()->addDays(3),
+            'end_time' => now()->addDays(4),
+            'setup_allowed_from' => now()->addDays(2),
+        ]);
+        $config = EventConfiguration::factory()->create([
+            'event_id' => $event->id,
+            'created_by_user_id' => $admin->id,
+            'callsign' => 'W1AW',
+            'section_id' => Section::where('code', 'CT')->value('id'),
+            'operating_class_id' => OperatingClass::where('event_type_id', $type->id)->where('code', 'A')->value('id'),
+            'transmitter_count' => 3,
+            'is_active' => true,
+            'guestbook_enabled' => true,
+            'interest_form_enabled' => false,
+        ]);
+        $station = Station::factory()->create(['event_configuration_id' => $config->id, 'name' => 'Phone 1']);
+        $session = OperatingSession::factory()->create([
+            'station_id' => $station->id,
+            'operator_user_id' => $admin->id,
+            'start_time' => now()->subHour(),
+            'end_time' => now()->subMinutes(30),
+        ]);
+
+        return new self($admin, $event, $config, $station, $session);
+    }
+
+    /**
+     * Seeds the reference data and the W1AW System Administrator every scene
+     * signs in as. Faker is seeded first so generated data never changes.
+     */
+    private static function seedAdmin(): User
+    {
+        fake()->seed(20260627);
+        mt_srand(20260627);
+
+        test()->seed(DatabaseSeeder::class);
+
+        DB::table('system_config')->updateOrInsert(['key' => 'setup_completed'], ['value' => 'true']);
+
+        $admin = User::factory()->create([
+            'call_sign' => 'W1AW',
+            'first_name' => 'Hiram',
+            'last_name' => 'Maxim',
+            'email' => 'w1aw@example.com',
+            'password_changed_at' => now(),
+        ]);
+        $admin->syncRoles(['System Administrator']);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        return $admin;
+    }
+
+    /**
+     * Links a second callsign's event to this one, as a club running two
+     * entries from one site would, with its own stations, session and
+     * contacts. Returns the second event's scene.
+     */
+    public function linkSecondCallsign(): self
+    {
+        $event = Event::factory()->create([
+            'name' => 'Field Day 2026 Second Call',
+            'event_type_id' => $this->event->event_type_id,
+            'year' => 2026,
+            'start_time' => $this->event->start_time,
+            'end_time' => $this->event->end_time,
+            'setup_allowed_from' => $this->event->setup_allowed_from,
+            'linked_event_id' => $this->event->id,
+        ]);
+        $config = EventConfiguration::factory()->create([
+            'event_id' => $event->id,
+            'created_by_user_id' => $this->admin->id,
+            'callsign' => 'K1ABC',
+            'section_id' => $this->config->section_id,
+            'operating_class_id' => $this->config->operating_class_id,
+            'transmitter_count' => 2,
+            'is_active' => true,
+        ]);
+        $station = Station::factory()->create(['event_configuration_id' => $config->id, 'name' => 'Phone 2']);
+        Station::factory()->create(['event_configuration_id' => $config->id, 'name' => 'CW 2']);
+        $session = OperatingSession::factory()->active()->create([
+            'station_id' => $station->id,
+            'operator_user_id' => $this->admin->id,
+            'band_id' => Band::where('name', '40m')->value('id'),
+            'mode_id' => Mode::where('name', 'CW')->value('id'),
+            'power_watts' => 100,
+            'qso_count' => 0,
+        ]);
+        self::contacts($config, $session, $this->admin);
+
+        return new self($this->admin, $event, $config, $station, $session);
     }
 
     /**

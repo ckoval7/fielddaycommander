@@ -7,6 +7,7 @@ namespace App\Livewire\Interest;
 
 use App\Enums\InterestAvailability;
 use App\Enums\LicenseClass;
+use App\Livewire\Concerns\PrefillsFromCallsign;
 use App\Models\AuditLog;
 use App\Models\Event;
 use App\Models\EventInterest;
@@ -28,6 +29,8 @@ use Livewire\Component;
  */
 class InterestForm extends Component
 {
+    use PrefillsFromCallsign;
+
     /**
      * Responses per IP per hour.
      */
@@ -104,12 +107,34 @@ class InterestForm extends Component
         }
     }
 
+    /**
+     * @return array<string, 'first_name'|'last_name'|'license_class'>
+     */
+    protected function callsignPrefillFields(): array
+    {
+        return [
+            'firstName' => 'first_name',
+            'lastName' => 'last_name',
+            'licenseClass' => 'license_class',
+        ];
+    }
+
     #[Computed]
     public function event(): ?Event
     {
         return $this->eventId
             ? Event::with('eventConfiguration')->find($this->eventId)
             : null;
+    }
+
+    /**
+     * Whether people can already sign up for shifts, so the form points them
+     * at the schedule instead of saying sign-ups aren't open.
+     */
+    #[Computed]
+    public function shiftsOpen(): bool
+    {
+        return $this->event?->hasOpenShifts() ?? false;
     }
 
     /**

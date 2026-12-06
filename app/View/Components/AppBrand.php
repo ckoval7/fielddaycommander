@@ -33,8 +33,14 @@ class AppBrand extends Component
         $siteTagline = Setting::get('site_tagline');
         $siteLogoPath = Setting::get('site_logo_path');
 
-        $this->activeEvent = app(EventContextService::class)->getContextEvent()?->eventConfiguration
+        $contextConfiguration = app(EventContextService::class)->getContextEvent()?->eventConfiguration
             ?? EventConfiguration::where('is_active', true)->latest('id')->first();
+
+        // The brand is the site's: every callsign at a linked site shows the
+        // main event's callsign, logo and tagline. The countdown names the
+        // callsign being worked.
+        $this->activeEvent = $contextConfiguration?->event?->siteEvent()->eventConfiguration
+            ?? $contextConfiguration;
 
         $this->logoPath = $this->resolveLogoPath($siteLogoPath);
         $this->callsign = $this->resolveCallsign($siteName);
@@ -79,12 +85,18 @@ class AppBrand extends Component
     }
 
     /**
-     * Resolve event name: Active event > Site name > Default.
+     * Resolve event name: Active event's site name > Site name > Default.
      */
     protected function resolveEventName(?string $siteName): string
     {
+        $event = $this->activeEvent?->event;
+
+        if ($event !== null) {
+            return $event->siteDisplayName();
+        }
+
         if ($this->activeEvent) {
-            return $this->activeEvent->event->name ?? ($siteName ?: config('app.name'));
+            return $siteName ?: config('app.name');
         }
 
         return $siteName ?: config('app.name');

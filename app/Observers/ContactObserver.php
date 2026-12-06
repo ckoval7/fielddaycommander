@@ -169,13 +169,16 @@ class ContactObserver
         $band = $contact->band?->name ?? '';
         $mode = $contact->mode?->name ?? '';
         $opCall = $contact->operatingSession?->operator?->call_sign ?? 'Unknown';
+        $siteCallsign = $contact->eventConfiguration?->sharedSiteCallsign();
+        $forCallsign = $siteCallsign ? " for {$siteCallsign}" : '';
 
         $this->notificationService->notifyAll(
             category: NotificationCategory::NewSection,
             title: 'New Section Worked!',
-            message: "{$opCall} worked {$sectionName} on {$band} {$mode}",
+            message: "{$opCall} worked {$sectionName} on {$band} {$mode}{$forCallsign}",
             url: '/logbook',
             groupKey: "new_section_event_{$eventConfigId}",
+            eventId: $contact->eventConfiguration?->event_id,
         );
     }
 
@@ -191,12 +194,15 @@ class ContactObserver
             ->count();
 
         if ($totalQsos > 0 && $totalQsos % 50 === 0) {
+            $siteCallsign = $contact->eventConfiguration?->sharedSiteCallsign();
+
             $this->notificationService->notifyAll(
                 category: NotificationCategory::QsoMilestone,
                 title: 'QSO Milestone!',
-                message: "Congratulations! {$totalQsos} QSOs logged for this event.",
+                message: "Congratulations! {$totalQsos} QSOs logged for ".($siteCallsign ?? 'this event').'.',
                 url: '/logbook',
-                groupKey: "qso_milestone_{$totalQsos}",
+                groupKey: "qso_milestone_{$eventConfigId}_{$totalQsos}",
+                eventId: $contact->eventConfiguration?->event_id,
             );
         }
     }

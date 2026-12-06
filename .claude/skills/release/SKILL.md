@@ -1,6 +1,6 @@
 ---
 name: release
-description: Use this skill to release Field Day Commander or to get dev ready for main. Triggers include a version bump, a release, tagging (vYY.MM.N), "ship it", "promote dev", "PR dev to main", "scan dev and open a PR into main", or a request to run Sonar on dev and watch SonarCloud on the PR. It runs a local Sonar scan and Trivy until clean, updates packages, opens the "Release vYY.MM.N" PR from dev into main and fixes what SonarCloud reports on it, bumps the version, and then fast-forwards main and tags. Never bump or tag without completing the earlier steps.
+description: Use this skill to release Field Day Commander or to get dev ready for main. Triggers include a version bump, a release, tagging (vYY.MM.N), "ship it", "promote dev", "PR dev to main", "scan dev and open a PR into main", a request to run Sonar on dev and watch SonarCloud on the PR, or a pre-release, release candidate or "rc" image (vYY.MM.N-rc.K). It runs a local Sonar scan and Trivy until clean, updates packages, opens the "Release vYY.MM.N" PR from dev into main and fixes what SonarCloud reports on it, bumps the version, and then fast-forwards main and tags. Never bump or tag without completing the earlier steps.
 ---
 
 # Release
@@ -14,9 +14,11 @@ One flow takes `dev` from "finished work" to a tagged release on `main`. Run the
 5. SonarCloud on the PR, fixed until clean
 6. Version bump
 7. Ship: fast-forward `main`, SonarCloud on `main`, tag, check the Windows installer
-8. Demo and clean up
+8. Open the next version on `dev`, demo and clean up
 
-**Where to stop:** "promote dev", "PR dev to main" and similar requests stop after step 6, with the PR green and carrying the new version. A request to release, tag or ship runs all the way through. If a promote run already happened (`VERSION` on `dev` is a number with no tag, and the PR is open), a release picks up at step 7, after checking that `dev` hasn't moved since: if it has, re-run steps 1–2 and 5 on the new commits.
+A **pre-release** (release candidate) skips all of this: see "Pre-release" at the end.
+
+**Where to stop:** "promote dev", "PR dev to main" and similar requests stop after step 6, with the PR green and carrying the new version. A request to release, tag or ship runs all the way through. If a promote run already happened (`VERSION` on `dev` has no `-dev` suffix and no tag yet, and the PR is open), a release picks up at step 7, after checking that `dev` hasn't moved since: if it has, re-run steps 1–2 and 5 on the new commits.
 
 Work in the **main checkout**. The `branch-workflow` skill covers the checkouts, merge rules and how to run PHP tooling. Run targeted tests while fixing things, and the full suite in parallel (see `branch-workflow`) before each merge into `dev`.
 
@@ -39,7 +41,9 @@ If either checkout has uncommitted changes, stop and ask.
 
 If `main` can't fast-forward, it has a commit `dev` lacks, usually a merge commit left by GitHub's merge button. Check that it changes nothing (`git diff <commit>^2 <commit>` is empty, and its second parent is on `dev`). Then ask the user before merging `origin/main` into `dev` with `--no-ff`. That's the only time `main` merges into `dev`. If it changes files, stop and tell the user.
 
-Work out the version. The scheme is `vYY.MM.N`, where `N` counts releases within the month. If `VERSION` has the current year and month, increment `N`. Otherwise use `YY.MM.1` for the current month. Check `git tag` so you don't reuse a tagged number.
+Work out the version. The scheme is `vYY.MM.N`, where `N` counts releases within the month.
+
+Between releases, `VERSION` on `dev` names the next release with a `-dev` suffix (`26.12.1-dev`), so every build from `dev` reports the version it's heading for and sorts below it. Start from that number without the suffix. It was chosen when the last release shipped, so check it still fits: if its year and month aren't the current month, use `YY.MM.1` for the current month, and if `git tag` already has it, use the next free `N`. (`php artisan app:release` prints the same answer from the tags.) If `VERSION` has no `-dev` suffix and its number isn't tagged, a promote run already bumped it: see "Where to stop".
 
 Fixes in steps 1–3 and 5 go on short branches off `dev` (`fix/sonar-<topic>`, `fix/deps-<pkg>`, `chore/deps-update`). Merge each into `dev` (`--no-ff` for one commit, squash for more), delete it, and bring `dev` into demo as the `branch-workflow` skill describes. Run `npm run build` there only if assets changed, `view:clear` or `optimize:clear` for view or config changes, and migrations only if the merge brought new ones.
 
@@ -161,7 +165,7 @@ Once both PR checks pass (`gh pr checks <number>`):
 2. `git switch -c release/vYY.MM.N` off `dev`.
 3. Check **Unreleased** in `CHANGELOG.md` against `git log --no-merges <last tag>..dev`. Every change a user or self-hoster would notice needs an entry, including this release's own fixes and package updates, following the Changelog section of `CONTRIBUTING.md`. A fix for a bug that never reached a release gets no entry. Write new entries through the `docs-prose` skill. If the section is empty, ask whether there's anything to release.
 4. Change exactly three files:
-   - `VERSION`: the new version, without the `v`
+   - `VERSION`: the new version, without the `v` or the `-dev` suffix (`26.12.1-dev` becomes `26.12.1`)
    - `charts/fd-commander/Chart.yaml`: `appVersion: "YY.MM.N"`. Leave the chart's own `version:` alone: the Docker image workflow publishes the chart at the tag's version, and fails if `appVersion` doesn't match the tag. If this release changes anything hosting relies on (`values-hosted.yaml`, `setup:apply`'s file format, sign-in link signatures, or the `system_config` and `events` columns), raise `fieldday.tools/hosted-contract` in the same file and tell the user, since hosted Field Day Commander won't offer the release until it supports the new number.
    - `CHANGELOG.md`: rename `## Unreleased` to `## YY.MM.N - YYYY-MM-DD` and add a fresh, empty `## Unreleased` above it.
 5. Commit as `chore(release): vYY.MM.N`, merge into `dev` with `--no-ff`, delete the branch, and bring `dev` into demo.
@@ -188,10 +192,31 @@ Never merge the PR with GitHub's buttons. Squash, merge commit and rebase all le
 
    The assets must be `field-day-commander-server-setup.exe` and `field-day-commander-server-setup.sha256`, with no version in either name: the website's Download page links to them under `releases/latest/download/`, which only works when the names stay the same from release to release. If the run failed, read its log (`gh run view <id> --log-failed`), fix on a branch off `dev`, and tell the user: the installer is missing from this release until a rerun (`gh run rerun <id>`) or the next tag. If it made a draft, tell the user to title and publish that draft rather than creating a new release for the tag, which would leave two.
 
-## 8. Demo and clean up
+## 8. Open the next version, demo and clean up
 
-Bring `dev` into `feature/demo-mode` and rebuild, following the `branch-workflow` skill, then remove the scan server:
+As soon as the tag exists, move `dev` on to the next version so nothing built from `dev` reports the number just released:
+
+1. Work out the next number: `YY.MM.(N+1)` for the version just tagged. Don't skip ahead to next month even if the release is late in the month; step 0 renumbers it if the next release slips into a new month.
+2. `git switch -c chore/next-version dev`, set `VERSION` to `YY.MM.(N+1)-dev`, and change nothing else. `Chart.yaml`'s `appVersion` stays at the release just tagged: the chart's `image.tag` defaults to it, so a chart installed from a `dev` checkout still pulls an image that exists. `CHANGELOG.md` already has its empty **Unreleased** section from step 6.
+3. Commit as `chore(release): open YY.MM.(N+1) on dev`, merge into `dev` with `--no-ff`, and delete the branch. `main` stays on the tag; it picks this commit up at the next release's fast-forward, which is when step 6 replaces it.
+4. Push `dev` only when the user asks, as for `main` in step 7.
+
+Then bring `dev` into `feature/demo-mode` and rebuild, following the `branch-workflow` skill, and remove the scan server:
 
 ```bash
 $S down
+```
+
+## Pre-release
+
+A pre-release tag on `dev` publishes a Docker image for testing the next release early. It's a tag only: no Sonar or Trivy run, no package updates, no PR, no version bump and no changelog change.
+
+1. Run step 0's first two commands, so `dev` is clean and matches `origin/dev`. The tag must be on `origin/dev` (or `origin/main`), or the image workflow fails.
+2. Work out the number the next release will get: `VERSION` on `dev` without its `-dev` suffix, checked against the month and tags as in step 0. Then `K`: one more than the highest existing `vYY.MM.N-rc.K` for that number (`git tag -l 'vYY.MM.N-*'`), starting at 1. `-beta.K` and `-alpha.K` also work, but use `-rc.K` unless the user asks.
+3. `git tag -a vYY.MM.N-rc.K -m vYY.MM.N-rc.K` on `dev`'s HEAD. Push it (`git push origin vYY.MM.N-rc.K`) only when the user asks.
+
+The `Docker image` workflow publishes `:YY.MM.N-rc.K` and moves `:next`, stamping the tag's version into the image's `VERSION`. It never moves `:latest` or `:YY.MM`. It also pushes the Helm chart at `YY.MM.N-rc.K` (appVersion set to the tag), which Helm skips unless asked for by version or with `--devel`. Hosted Field Day Commander records it, and offers it to staff only while its Release candidates setting is on. The `Windows installer` workflow ignores pre-release tags. Check the run with:
+
+```bash
+gh run watch --exit-status "$(gh run list --workflow docker-image.yml --event push --limit 1 --json databaseId --jq '.[0].databaseId')"
 ```

@@ -7,11 +7,14 @@ use App\Enums\InterestAvailability;
 use App\Enums\LicenseClass;
 use App\Livewire\Interest\InterestForm;
 use App\Livewire\Schedule\InterestResponses;
+use App\Livewire\Schedule\ScheduleTimeline;
 use App\Models\AuditLog;
 use App\Models\Event;
 use App\Models\EventConfiguration;
 use App\Models\EventInterest;
+use App\Models\Shift;
 use App\Models\User;
+use App\Services\EventContextService;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -68,6 +71,51 @@ function fillInterestForm(mixed $component, array $overrides = []): mixed
 }
 
 describe('public form', function () {
+    test('says shift sign-ups are not open while the schedule has no open shifts', function () {
+        Shift::factory()->create(['event_configuration_id' => $this->eventConfig->id, 'is_open' => false]);
+
+        Livewire::test(InterestForm::class)
+            ->assertSee("Shift sign-ups aren't open yet.", false)
+            ->assertDontSee('View the Schedule');
+    });
+
+    test('points people at the schedule once shifts are open', function () {
+        Shift::factory()->create(['event_configuration_id' => $this->eventConfig->id, 'is_open' => true]);
+
+        Livewire::test(InterestForm::class)
+            ->assertSee('Shift sign-ups are open')
+            ->assertDontSee("Shift sign-ups aren't open yet.", false)
+            ->assertSee('View the Schedule')
+            ->assertSee(route('schedule.index'))
+            // The button sits under the text, not beside it, so the text keeps its width on phones.
+            ->assertSeeHtml('<div class="flex flex-col items-start gap-3">');
+    });
+
+    test('a linked event never takes responses of its own', function () {
+        $this->eventConfig->update(['interest_form_enabled' => false]);
+        $linked = Event::factory()->create([
+            'start_time' => $this->event->start_time,
+            'end_time' => $this->event->end_time,
+            'linked_event_id' => $this->event->id,
+        ]);
+        EventConfiguration::factory()->create(['event_id' => $linked->id, 'interest_form_enabled' => true]);
+
+        expect(app(EventContextService::class)->getOpenInterestEvent())->toBeNull();
+    });
+
+    test('the schedule asks people to count themselves in only until shifts are open', function () {
+        session(['viewing_event_id' => $this->event->id]);
+        $user = User::factory()->create();
+
+        Livewire::actingAs($user)->test(ScheduleTimeline::class)
+            ->assertSee('Count Me In');
+
+        Shift::factory()->create(['event_configuration_id' => $this->eventConfig->id, 'is_open' => true]);
+
+        Livewire::actingAs($user)->test(ScheduleTimeline::class)
+            ->assertDontSee('Count Me In');
+    });
+
     test('the page loads for visitors without an account', function () {
         $this->get(route('interest.form'))
             ->assertOk()

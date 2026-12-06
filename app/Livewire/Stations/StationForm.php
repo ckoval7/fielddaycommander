@@ -12,6 +12,7 @@ use App\Models\EventConfiguration;
 use App\Models\OperatingSession;
 use App\Models\Station;
 use App\Scoring\Dto\Nomenclature;
+use App\Services\EquipmentCommitmentGuard;
 use App\Services\EventContextService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -28,8 +29,6 @@ class StationForm extends Component
     private const STATION_TYPE_ERROR = 'A station can only be one type: GOTA, VHF/UHF Only, or Satellite.';
 
     // Modal state
-    public bool $showModal = false;
-
     // Station being edited (null for create mode)
     public ?int $stationId = null;
 
@@ -209,6 +208,30 @@ class StationForm extends Component
     }
 
     /**
+     * Where "Add a radio" goes: the equipment form, which comes back here
+     * after saving.
+     */
+    #[Computed]
+    public function addRadioUrl(): string
+    {
+        $here = $this->stationId
+            ? route('stations.edit', $this->stationId, absolute: false)
+            : route('stations.create', absolute: false);
+
+        return route('equipment.create', ['return' => $here]);
+    }
+
+    /**
+     * Whether any radio exists yet, so a new install is told to add one
+     * rather than that every radio is taken.
+     */
+    #[Computed]
+    public function hasAnyRadio(): bool
+    {
+        return Equipment::query()->where('type', 'radio')->exists();
+    }
+
+    /**
      * Whether any radio is left to pick, so the form can say to add one
      * rather than show an empty picker.
      */
@@ -230,6 +253,53 @@ class StationForm extends Component
             ->where('type', 'radio')
             ->whereNotIn('id', $assignedRadioIds)
             ->exists();
+    }
+
+    /**
+     * The warning to show when the chosen radio is already the primary radio
+     * at a station of another event at the same site, or null.
+     */
+    #[Computed]
+    public function radioSiblingWarning(): ?string
+    {
+        $event = $this->selectedEvent?->event;
+
+        if (! $this->radio_equipment_id || ! $event) {
+            return null;
+        }
+
+        return app(EquipmentCommitmentGuard::class)->siblingPrimaryRadioWarning($this->radio_equipment_id, $event);
+    }
+
+    /**
+     * Callsigns of the other events at the same site, keyed by the ID of each
+     * radio that is a primary radio at one of their stations.
+     *
+     * @return array<int, string>
+     */
+    private function siblingPrimaryRadioCallsigns(): array
+    {
+        $event = $this->selectedEvent?->event;
+
+        if (! $event) {
+            return [];
+        }
+
+        $siblingIds = array_values(array_diff($event->siblingEventIds(), [$event->id]));
+
+        if ($siblingIds === []) {
+            return [];
+        }
+
+        return Station::query()
+            ->with('eventConfiguration')
+            ->whereNotNull('radio_equipment_id')
+            ->whereHas('eventConfiguration', fn ($q) => $q->whereIn('event_id', $siblingIds))
+            ->get()
+            ->mapWithKeys(fn (Station $station) => [
+                $station->radio_equipment_id => $station->eventConfiguration?->callsign ?: $station->name,
+            ])
+            ->all();
     }
 
     /**
@@ -263,10 +333,12 @@ class StationForm extends Component
             ? Equipment::where('id', $this->radio_equipment_id)->get()
             : collect();
 
+        $siblingRadioCallsigns = $this->siblingPrimaryRadioCallsigns();
+
         $this->availableRadios = $query->get()
             ->merge($selectedRadio)
             ->unique('id')
-            ->map(function ($equipment) {
+            ->map(function ($equipment) use ($siblingRadioCallsigns) {
                 $label = "{$equipment->make} {$equipment->model}";
 
                 // Show power output if available
@@ -277,8 +349,11 @@ class StationForm extends Component
                 // Show owner info
                 $label .= ' - '.$equipment->owner_name;
 
-                // Show current commitment status if assigned to event
-                if ($this->event_configuration_id && $equipment->current_commitment) {
+                // Flag radios already in use at a station of a linked event
+                if (isset($siblingRadioCallsigns[$equipment->id])) {
+                    $label .= ' [Primary radio at '.$siblingRadioCallsigns[$equipment->id].']';
+                } elseif ($this->event_configuration_id && $equipment->current_commitment) {
+                    // Show current commitment status if assigned to event
                     $commitment = $equipment->current_commitment;
                     if ($commitment->event_id !== $this->selectedEvent?->event_id) {
                         $label .= ' [Committed to '.$commitment->event->name.']';
@@ -373,72 +448,30 @@ class StationForm extends Component
         // Emit event to refresh parent list
         $this->dispatch('station-saved');
 
-        $toastData = [
-            'title' => 'Success',
-            'description' => $successMessage,
-            'icon' => 'phosphor-check-circle',
-            'css' => 'alert-success',
-        ];
+        unset($this->selectedEvent, $this->radioSiblingWarning);
+        $siblingWarning = $this->radioSiblingWarning;
 
-        // Close modal, redirect, or stay on page
-        if ($this->showModal) {
-            $this->dispatch('toast', $toastData);
-            $this->closeModal();
-        } elseif ($this->stationId) {
+        $toastData = $siblingWarning === null
+            ? [
+                'title' => 'Success',
+                'description' => $successMessage,
+                'icon' => 'phosphor-check-circle',
+                'css' => 'alert-success',
+            ]
+            : [
+                'title' => $successMessage,
+                'description' => $siblingWarning,
+                'icon' => 'phosphor-warning',
+                'css' => 'alert-warning',
+            ];
+
+        if ($this->stationId) {
             // Update: stay on edit page, show toast
             $this->dispatch('toast', $toastData);
         } else {
             // Create: redirect to edit page on Equipment tab
             session()->flash('toast', $toastData);
             $this->redirect(route('stations.edit', $station).'?tab=equipment', navigate: true);
-        }
-    }
-
-    public function openModal(?int $stationId = null): void
-    {
-        $this->resetForm();
-        $this->stationId = $stationId;
-
-        if ($stationId) {
-            $this->loadStation();
-        }
-
-        $this->searchRadios();
-        $this->showModal = true;
-    }
-
-    public function closeModal(): void
-    {
-        $this->showModal = false;
-        $this->resetForm();
-    }
-
-    public function resetForm(): void
-    {
-        $this->reset([
-            'stationId',
-            'name',
-            'hostname',
-            'tactical_callsign',
-            'location',
-            'rx_frequency',
-            'tx_frequency',
-            'tone',
-            'comms_mode',
-            'event_configuration_id',
-            'radio_equipment_id',
-            'is_gota',
-            'is_vhf_only',
-            'is_satellite',
-            'max_power_watts',
-            'power_source_description',
-            'power_source',
-        ]);
-
-        // Reset to context event (session-overridden or active event)
-        $activeEvent = app(EventContextService::class)->getContextEvent();
-        if ($activeEvent) {
-            $this->event_configuration_id = $activeEvent->eventConfiguration?->id;
         }
     }
 
@@ -467,15 +500,15 @@ class StationForm extends Component
         }
     }
 
-    private function validateStationTypeExclusivity(mixed $value, bool $hasConflict, \Closure $fail): void
-    {
-        if ($value && $hasConflict) {
-            $fail(self::STATION_TYPE_ERROR);
-        }
-    }
-
     protected function rules(): array
     {
+        /** VHF-only, satellite and GOTA are mutually exclusive station types. */
+        $exclusiveStationType = fn (bool $hasConflict): \Closure => function (string $attribute, mixed $value, \Closure $fail) use ($hasConflict): void {
+            if ($value && $hasConflict) {
+                $fail(self::STATION_TYPE_ERROR);
+            }
+        };
+
         return [
             'name' => [
                 'required',
@@ -503,8 +536,8 @@ class StationForm extends Component
                     ->ignore($this->stationId),
             ],
             'is_gota' => ['boolean', fn ($attribute, $value, $fail) => $this->validateGota($value, $fail)],
-            'is_vhf_only' => ['boolean', fn ($attribute, $value, $fail) => $this->validateStationTypeExclusivity($value, $this->is_gota || $this->is_satellite, $fail)],
-            'is_satellite' => ['boolean', fn ($attribute, $value, $fail) => $this->validateStationTypeExclusivity($value, $this->is_gota || $this->is_vhf_only, $fail)],
+            'is_vhf_only' => ['boolean', $exclusiveStationType($this->is_gota || $this->is_satellite)],
+            'is_satellite' => ['boolean', $exclusiveStationType($this->is_gota || $this->is_vhf_only)],
             'max_power_watts' => [
                 'nullable',
                 'integer',

@@ -5,6 +5,7 @@
 
 namespace App\Livewire\Weather;
 
+use App\Models\Event;
 use App\Models\Setting;
 use App\Services\EventContextService;
 use App\Services\WeatherService;
@@ -60,7 +61,7 @@ class WeatherDashboard extends Component
             }
         }
 
-        $config = app(EventContextService::class)->getEventConfiguration();
+        $config = app(WeatherService::class)->locationConfiguration();
         $city = $config !== null ? trim((string) $config->city) : '';
         $state = $config !== null ? trim((string) $config->state) : '';
 
@@ -69,6 +70,36 @@ class WeatherDashboard extends Component
         }
 
         return $city.', '.$state;
+    }
+
+    /**
+     * The event whose location the forecast is for. Linked events at one
+     * site share it, so the page lists every callsign there.
+     */
+    #[Computed]
+    public function siteEvent(): ?Event
+    {
+        return app(WeatherService::class)->locationConfiguration()?->event;
+    }
+
+    /**
+     * Whether the site has the coordinates and state a forecast needs, so the
+     * empty state can say what's actually missing.
+     */
+    #[Computed]
+    public function hasLocation(): bool
+    {
+        return app(WeatherService::class)->getActiveEventCoordinates() !== null;
+    }
+
+    /**
+     * The event whose settings hold the shared location: the site's primary
+     * event when events are linked.
+     */
+    #[Computed]
+    public function locationEventName(): ?string
+    {
+        return app(EventContextService::class)->getContextEvent()?->siteEvent()->name;
     }
 
     protected function pageTitle(): string

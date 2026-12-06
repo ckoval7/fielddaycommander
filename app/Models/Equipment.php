@@ -300,16 +300,21 @@ class Equipment extends Model
     /**
      * Scope a query to only include equipment available for a specific event.
      * Equipment is available if it's not committed to overlapping events.
+     * Commitments to the ignored events (such as other events at the same
+     * site) don't count.
+     *
+     * @param  array<int, int>  $ignoredEventIds
      */
-    public function scopeAvailableForEvent(Builder $query, int $eventId): Builder
+    public function scopeAvailableForEvent(Builder $query, int $eventId, array $ignoredEventIds = []): Builder
     {
-        return $query->whereDoesntHave('commitments', function (Builder $q) use ($eventId) {
-            $q->whereHas('event', function (Builder $eventQuery) use ($eventId) {
+        return $query->whereDoesntHave('commitments', function (Builder $q) use ($eventId, $ignoredEventIds) {
+            $q->whereHas('event', function (Builder $eventQuery) use ($eventId, $ignoredEventIds) {
                 // Get the target event's date range
                 $targetEvent = Event::findOrFail($eventId);
 
                 // Find overlapping events
                 $eventQuery->where('events.id', '!=', $eventId)
+                    ->when($ignoredEventIds !== [], fn (Builder $ignored) => $ignored->whereNotIn('events.id', $ignoredEventIds))
                     ->where(function (Builder $dateQuery) use ($targetEvent) {
                         // Event starts during target event
                         $dateQuery->whereBetween('events.start_time', [

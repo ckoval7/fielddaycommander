@@ -27,13 +27,11 @@
                     />
                     <h1 class="text-2xl md:text-3xl font-bold">Manage Schedule</h1>
                 </div>
-                @if($event)
-                    <p class="text-base-content/60">{{ $event->name }}</p>
-                @endif
+                <x-site-events :event="$event" />
             </div>
         </div>
 
-        @if(!$eventConfig)
+        @if(!$scheduleConfig)
             <x-alert icon="phosphor-warning" class="alert-warning">
                 Please select an event with a configuration to manage its schedule.
             </x-alert>
@@ -490,7 +488,7 @@
 
                 {{-- Tab 4: Interest form responses, collected before sign-ups open --}}
                 <x-tab name="interest" label="Interest" icon="phosphor-hand-waving">
-                    <livewire:schedule.interest-responses :event-config-id="$eventConfig->id" />
+                    <livewire:schedule.interest-responses :event-config-id="$scheduleConfig->id" />
                 </x-tab>
             </x-tabs>
         @endif

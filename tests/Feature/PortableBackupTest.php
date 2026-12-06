@@ -192,6 +192,7 @@ test('the create and restore commands print one JSON object with the contract fi
         'version' => '26.11.1',
         'schema' => DB::table('migrations')->max('migration'),
         'includes_files' => true,
+        'has_checkout' => false,
     ])
         ->and($inspected['ok'])->toBeTrue()
         ->and($inspected['backup'])->toHaveKeys(['format', 'schema', 'key_fingerprint', 'tables', 'summary', 'source'])
@@ -230,12 +231,29 @@ test('a backup from before checklist records restores and moves its safety check
     $entry = ['id' => 1, 'safety_checklist_item_id' => 1, 'is_completed' => true, 'completed_by_user_id' => null, 'completed_at' => '2026-06-27 18:30:00', 'notes' => null, 'created_at' => '2026-06-27 18:30:00', 'updated_at' => '2026-06-27 18:30:00'];
 
     // Tables created after that schema can't be in a backup made at it.
-    $newer = ['activity_log_notes'];
+    $newer = ['activity_log_notes', 'saved_locations'];
     $manifest['tables'] = array_diff_key($manifest['tables'], array_flip($newer));
 
     rewriteBackup($backup, ['backup.json' => json_encode([...$manifest, 'schema' => $schema])]);
     rewriteBackup($backup, array_fill_keys(array_map(fn (string $table) => "data/{$table}.jsonl", $newer), null));
+    // Nor can columns added after it.
+    $newerColumns = [
+        'events' => ['linked_event_id'],
+        'event_configurations' => ['saved_location_id'],
+    ];
+    $entries = portableZip($backup);
+    $olderData = [];
+
+    foreach ($newerColumns as $table => $columns) {
+        $data = $entries["data/{$table}.jsonl"] ?? '';
+        $olderData["data/{$table}.jsonl"] = collect(explode("\n", trim($data)))
+            ->filter()
+            ->map(fn (string $line) => json_encode(array_diff_key(json_decode($line, true), array_flip($columns)))."\n")
+            ->implode('');
+    }
+
     rewriteBackup($backup, [
+        ...$olderData,
         'data/safety_checklist_items.jsonl' => json_encode($item)."\n",
         'data/safety_checklist_entries.jsonl' => json_encode($entry)."\n",
     ], rehash: true);
@@ -352,6 +370,7 @@ test('a restore that fails partway on another engine says so and names the safet
 
 test('a check-out file keeps its checkout.json, and a check-in file carries it back unchanged', function () {
     $checkout = checkoutJson();
+    $before = $this->backups->create(portable: true);
     $backup = $this->backups->create(portable: true);
     rewriteBackup($backup, ['checkout.json' => $checkout]);
 
@@ -366,10 +385,21 @@ test('a check-out file keeps its checkout.json, and a check-in file carries it b
 
     expect($entries['checkout.json'])->toBe($checkout)
         ->and(json_decode($entries['backup.json'], true)['format'])->toBe(2)
-        ->and($entries)->not->toHaveKey('files/private/checkout.json')
-        ->and(portableZip($this->backups->create()))->not->toHaveKeys(['checkout.json', 'files/private/checkout.json']);
+        ->and($entries)->not->toHaveKey('files/private/checkout.json');
 
-    $this->backups->restore($this->backups->create(portable: true), safetyBackup: false);
+    // Every backup made meanwhile carries it too, in format 2, so the
+    // ordinary Back Up tool makes a file hosting can take back.
+    $automatic = $this->backups->create(BackupKind::Automatic);
+    $automaticEntries = portableZip($automatic);
+    expect($automaticEntries['checkout.json'])->toBe($checkout)
+        ->and(json_decode($automaticEntries['backup.json'], true)['format'])->toBe(2)
+        ->and($automaticEntries)->not->toHaveKey('files/private/checkout.json');
+
+    Artisan::call('backup:create', ['--json' => true]);
+    expect(json_decode(trim(Artisan::output()), true))->toMatchArray(['ok' => true, 'format' => 2, 'has_checkout' => true]);
+
+    // Restoring a backup from before the check-out unlinks the server.
+    $this->backups->restore($before, safetyBackup: false);
 
     expect(File::exists("{$this->files}/private/checkout.json"))->toBeFalse();
 });

@@ -8,6 +8,7 @@ use App\Models\Event;
 use App\Models\EventConfiguration;
 use App\Models\Setting;
 use App\Services\ActiveEventService;
+use App\Services\EventContextService;
 use App\Services\WeatherService;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory;
@@ -80,6 +81,50 @@ test('getActiveEventCoordinates returns coordinates from active event', function
         'lon' => -72.9279,
         'state' => 'CT',
     ]);
+});
+
+test('getActiveEventCoordinates uses the site location while a linked event is in context', function () {
+    $primaryConfig = makeActiveWeatherEvent();
+    $linked = Event::factory()->create([
+        'start_time' => now()->subHour(),
+        'end_time' => now()->addHours(23),
+        'linked_event_id' => $primaryConfig->event_id,
+    ]);
+    EventConfiguration::factory()->create([
+        'event_id' => $linked->id,
+        'latitude' => 40.0,
+        'longitude' => -75.0,
+        'state' => 'PA',
+    ]);
+
+    app(EventContextService::class)->setViewingEvent($linked->id);
+    $service = makeWeatherService();
+
+    expect($service->getActiveEventCoordinates())->toMatchArray([
+        'lat' => 41.3083,
+        'lon' => -72.9279,
+        'state' => 'CT',
+    ])->and($service->locationConfiguration()->id)->toBe($primaryConfig->id);
+});
+
+test('getActiveEventCoordinates falls back to a linked event location when the primary has none', function () {
+    $primaryConfig = makeActiveWeatherEvent(['latitude' => null, 'longitude' => null, 'state' => null]);
+    $linked = Event::factory()->create([
+        'start_time' => now()->subHour(),
+        'end_time' => now()->addHours(23),
+        'linked_event_id' => $primaryConfig->event_id,
+    ]);
+    EventConfiguration::factory()->create([
+        'event_id' => $linked->id,
+        'latitude' => 40.0,
+        'longitude' => -75.0,
+        'state' => 'PA',
+    ]);
+
+    app(EventContextService::class)->setViewingEvent($linked->id);
+    $service = makeWeatherService();
+
+    expect($service->getActiveEventCoordinates())->toMatchArray(['state' => 'PA']);
 });
 
 test('getActiveEventCoordinates returns coordinates from upcoming event', function () {
@@ -1134,4 +1179,23 @@ test('disableNws removes NWS alerts but keeps the manual alert', function () {
         ->and($alerts[0]['event'])->toBe('Local Alert');
 
     EventFacade::assertDispatched(WeatherAlertChanged::class, fn ($e) => $e->hasAlerts === true && $e->manual === false);
+});
+
+test('the first alert check on a new install says nothing when there are no alerts', function () {
+    EventFacade::fake([WeatherAlertChanged::class]);
+
+    Http::fake([
+        'api.weather.gov/points/*' => Http::response([
+            'properties' => [
+                'forecastZone' => 'https://api.weather.gov/zones/forecast/CTZ009',
+                'county' => 'https://api.weather.gov/zones/county/CTC003',
+            ],
+        ], 200),
+        'api.weather.gov/alerts/active*' => Http::response(['features' => []], 200),
+    ]);
+
+    makeWeatherService()->checkAlerts(41.3083, -72.9279);
+
+    expect(Setting::get('weather.alert_fingerprint'))->not->toBeNull();
+    EventFacade::assertNotDispatched(WeatherAlertChanged::class);
 });

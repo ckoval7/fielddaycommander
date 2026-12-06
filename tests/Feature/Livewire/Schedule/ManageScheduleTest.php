@@ -212,6 +212,17 @@ describe('shift management', function () {
         expect(Shift::where('shift_role_id', $this->role->id)->count())->toBe(1);
     });
 
+    test('a new shift starts at the beginning of the event, two hours long', function () {
+        $this->actingAs($this->admin);
+
+        $start = toLocalTime($this->event->start_time);
+
+        Livewire::test(ManageSchedule::class)
+            ->call('openShiftModal')
+            ->assertSet('shiftStartTime', $start->format('Y-m-d H:i'))
+            ->assertSet('shiftEndTime', $start->copy()->addHours(2)->format('Y-m-d H:i'));
+    });
+
     test('can edit a shift', function () {
         $shift = Shift::factory()->create([
             'event_configuration_id' => $this->eventConfig->id,

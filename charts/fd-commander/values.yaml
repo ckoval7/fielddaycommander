@@ -66,7 +66,9 @@ app:
   # or node address, so the default trusts the private ranges clusters use.
   # Narrow it to the ingress controller's pod CIDR if untrusted clients can
   # reach the app's pods directly: anyone trusted here can fake their IP and
-  # get around login and station-mode rate limits.
+  # get around login and station-mode rate limits. Add "cloudflare" (Cloudflare's
+  # edge ranges) if Cloudflare proxies the site and its requests reach the app
+  # without passing through an ingress that rewrites X-Forwarded-For.
   trustedProxies: "127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7"
   # Strict-Transport-Security max-age in seconds, sent only over HTTPS. 0 (off)
   # is the default: browsers that see HSTS refuse plain HTTP and untrusted
@@ -137,6 +139,16 @@ signInLinks:
   maxMinutes: 10
 
 # ---------------------------------------------------------------------------
+# Call sign lookup
+# ---------------------------------------------------------------------------
+# Base URL for call sign lookups (HAMDB_URL).
+# Leave empty to use the Field Day Commander mirror (callsign.fieldday.tools).
+# Your own server must support the HamDB API (GET /v1/{call}/json/{app}).
+# You can turn off lookups in System Preferences.
+callsignLookup:
+  hamdbUrl: ""
+
+# ---------------------------------------------------------------------------
 # Octane (FrankenPHP) runtime
 # ---------------------------------------------------------------------------
 # Passed to octane:frankenphp as --workers / --max-requests via supervisord.
@@ -169,6 +181,12 @@ externalLoggers:
   n3fjp:
     enabled: true
     port: 1000
+  # Extra ports for a second callsign's loggers (linked events at one site).
+  # Each callsign's listeners use their own ports, set per event in the admin
+  # UI. List the second callsign's UDP ports (N1MM, WSJT-X, UDP ADIF) and
+  # N3FJP TCP ports here to publish them. Both lists are empty by default.
+  extraUdpPorts: []      # for example [12061, 2239, 2240]
+  extraN3fjpPorts: []    # for example [1001]
   service:
     # Separate service so UDP can use a different type than the web service.
     type: NodePort

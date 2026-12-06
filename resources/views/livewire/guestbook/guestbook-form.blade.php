@@ -4,18 +4,28 @@
 --}}
 <div
     x-data="{
-        eventLat: {{ $this->eventLocation['latitude'] ?? 'null' }},
-        eventLon: {{ $this->eventLocation['longitude'] ?? 'null' }},
-        radius: {{ $this->eventLocation['radius'] }},
+        hasLocation: @js($this->hasEventLocation),
+        onEventNetwork: @js($this->onEventNetwork),
+        inPersonHint: @js($kiosk ? '' : $this->inPersonHint),
         kiosk: @js($kiosk),
         locationStatus: 'idle',
         locationMessage: '',
         userDistance: null,
 
         init() {
-            // Auto-detect location on page load if event has location configured.
-            // A kiosk sits at the event, so its visitors are always in person.
-            if (!this.kiosk && this.eventLat !== null && this.eventLon !== null) {
+            {{-- A kiosk sits at the event, so its visitors are always in person --}}
+            if (this.kiosk) {
+                return;
+            }
+
+            {{-- The server already matched this device to the event network: no need to ask for location --}}
+            if (this.onEventNetwork) {
+                this.locationStatus = 'in_person';
+                this.locationMessage = 'You\'re on the event network. In Person is selected.';
+                return;
+            }
+
+            if (this.hasLocation) {
                 this.detectLocation();
             }
         },
@@ -32,8 +42,8 @@
 
             if (!navigator.geolocation) {
                 this.locationStatus = 'unsupported';
-                this.locationMessage = 'Your browser cannot check your location. Online is selected. Choose In Person if you are at the event.';
-                $wire.setPresenceType('online');
+                this.locationMessage = `Your browser can't check your location. Online is selected. ${this.inPersonHint}`;
+                $wire.locationUnavailable();
                 return;
             }
 
@@ -41,39 +51,42 @@
             this.locationMessage = 'Checking your location...';
 
             navigator.geolocation.getCurrentPosition(
-                (position) => {
-                    const userLat = position.coords.latitude;
-                    const userLon = position.coords.longitude;
-                    const distance = this.calculateDistance(userLat, userLon, this.eventLat, this.eventLon);
-                    this.userDistance = Math.round(distance);
+                async (position) => {
+                    {{-- The server measures the distance and picks the default; the browser only reports where it is --}}
+                    const result = await $wire.reportPosition(position.coords.latitude, position.coords.longitude);
 
-                    if (distance <= this.radius) {
+                    if (!result) {
+                        this.locationStatus = 'idle';
+                        this.locationMessage = '';
+                        return;
+                    }
+
+                    this.userDistance = result.distance;
+
+                    if (result.near) {
                         this.locationStatus = 'in_person';
-                        this.locationMessage = `Looks like you're here at the event! (${this.userDistance} m away). Change the selection below if needed.`;
-                        $wire.setPresenceType('in_person');
+                        this.locationMessage = `You're within the event's check-in radius (${this.formatDistance(result.distance)} away). In Person is selected.`;
                     } else {
                         this.locationStatus = 'online';
-                        this.locationMessage = `You appear to be away from the event (${this.formatDistance(distance)} away). Change the selection below if needed.`;
-                        $wire.setPresenceType('online');
+                        this.locationMessage = `You're outside the event's check-in radius (${this.formatDistance(result.distance)} away). Online is selected. ${this.inPersonHint}`;
                     }
                 },
                 (error) => {
                     this.locationStatus = 'error';
-                    // Default to online when location detection fails
-                    $wire.setPresenceType('online');
+                    $wire.locationUnavailable();
 
                     switch(error.code) {
                         case error.PERMISSION_DENIED:
-                            this.locationMessage = 'Location access is blocked. Online is selected. Choose In Person if you are at the event.';
+                            this.locationMessage = `Location access is blocked. Online is selected. ${this.inPersonHint}`;
                             break;
                         case error.POSITION_UNAVAILABLE:
-                            this.locationMessage = 'Your location is unavailable. Online is selected. Choose In Person if you are at the event.';
+                            this.locationMessage = `Your location is unavailable. Online is selected. ${this.inPersonHint}`;
                             break;
                         case error.TIMEOUT:
-                            this.locationMessage = 'The location check timed out. Online is selected. Choose In Person if you are at the event.';
+                            this.locationMessage = `The location check timed out. Online is selected. ${this.inPersonHint}`;
                             break;
                         default:
-                            this.locationMessage = 'Your location could not be checked. Online is selected. Choose In Person if you are at the event.';
+                            this.locationMessage = `Your location couldn't be checked. Online is selected. ${this.inPersonHint}`;
                     }
                 },
                 {
@@ -84,27 +97,11 @@
             );
         },
 
-        calculateDistance(lat1, lon1, lat2, lon2) {
-            // Haversine formula for distance between two points
-            const R = 6371000; // Earth's radius in meters
-            const dLat = this.toRad(lat2 - lat1);
-            const dLon = this.toRad(lon2 - lon1);
-            const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
-                      Math.cos(this.toRad(lat1)) * Math.cos(this.toRad(lat2)) *
-                      Math.sin(dLon/2) * Math.sin(dLon/2);
-            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-            return R * c;
-        },
-
-        toRad(deg) {
-            return deg * (Math.PI / 180);
-        },
-
         formatDistance(meters) {
             if (meters < 1000) {
-                return `${Math.round(meters)}m`;
+                return `${Math.round(meters)} m`;
             }
-            return `${(meters / 1000).toFixed(1)}km`;
+            return `${(meters / 1000).toFixed(1)} km`;
         }
     }"
     class="space-y-6"
@@ -150,8 +147,24 @@
                         />
                     @enderror
 
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4" x-data="callsignPrefill({ enabled: @js(\App\Services\CallsignLookupService::isEnabled()) })">
+                        {{-- Callsign first, so a lookup can fill in the name --}}
+                        <x-input
+                            label="Radio call sign (optional)"
+                            wire:model="callsign"
+                            class="callsign-caps"
+                            x-on:blur="lookup($event.target.value)"
+                            autocomplete="off"
+                            autocapitalize="characters"
+                            autocorrect="off"
+                            spellcheck="false"
+                            icon="phosphor-cell-signal-high"
+                            placeholder="For example, W1AW"
+                            hint="Leave blank if you do not have a radio call sign."
+                        />
+
                         {{-- Name --}}
+                        <div>
                         <x-input
                             label="Name"
                             wire:model="name"
@@ -161,19 +174,8 @@
                             placeholder="Your full name"
                             required
                         />
-
-                        {{-- Callsign --}}
-                        <x-input
-                            label="Radio call sign (optional)"
-                            wire:model="callsign"
-                            autocomplete="off"
-                            autocapitalize="characters"
-                            autocorrect="off"
-                            spellcheck="false"
-                            icon="phosphor-cell-signal-high"
-                            placeholder="For example, W1AW"
-                            hint="Leave blank if you do not have a radio call sign."
-                        />
+                        <x-callsign-prefill-hint field="name">From your license. Use the name you go by.</x-callsign-prefill-hint>
+                        </div>
                     </div>
 
                     {{-- Email --}}
@@ -209,7 +211,7 @@
                         />
 
                         {{-- Location detection hint --}}
-                        @if($this->hasEventLocation && ! $kiosk)
+                        @if(($this->hasEventLocation || $this->hasLocalSubnets) && ! $kiosk)
                             <div
                                 x-show="locationMessage"
                                 x-transition
@@ -236,6 +238,7 @@
                                 <span x-text="locationMessage"></span>
                             </div>
 
+                            @if($this->hasEventLocation && ! $this->onEventNetwork)
                             <button
                                 type="button"
                                 x-show="locationStatus !== 'detecting'"
@@ -245,6 +248,7 @@
                                 <x-icon name="phosphor-arrow-clockwise" class="w-3 h-3" />
                                 Check location again
                             </button>
+                            @endif
                         @endif
                     </div>
 

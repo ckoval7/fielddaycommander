@@ -8,10 +8,8 @@ namespace App\Livewire\Dashboard\Widgets;
 use App\Livewire\Dashboard\Widgets\Concerns\IsWidget;
 use App\Models\Contact;
 use App\Models\Event;
-use App\Models\GuestbookEntry;
 use App\Models\Section;
 use App\Models\Station;
-use App\Services\EventContextService;
 use App\Support\EventSections;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -58,8 +56,7 @@ class StatCard extends Component
      */
     public function getData(): array
     {
-        $service = app(EventContextService::class);
-        $event = $service->getContextEvent();
+        $event = $this->widgetEvent();
 
         if ($this->shouldCache()) {
             $data = Cache::remember(
@@ -99,8 +96,7 @@ class StatCard extends Component
     protected function calculateMetric(): array
     {
         $metric = $this->config['metric'] ?? 'qso_count';
-        $service = app(EventContextService::class);
-        $event = $service->getContextEvent();
+        $event = $this->widgetEvent();
 
         if (! $event || ! $event->eventConfiguration) {
             return $this->emptyMetric($metric);
@@ -381,9 +377,7 @@ class StatCard extends Component
      */
     protected function getGuestbookCount(Event $event): array
     {
-        $count = GuestbookEntry::query()
-            ->where('event_configuration_id', $event->eventConfiguration->id)
-            ->count();
+        $count = $event->eventConfiguration->siteGuestbookEntries()->count();
 
         return [
             'value' => number_format($count),

@@ -29,7 +29,7 @@ function legacyItem(EventConfiguration $config, string $type, int $sort, bool $c
         'label' => "{$type} item {$sort}",
         'help_text' => "Help for {$sort}",
         'is_required' => $required,
-        'is_default' => $type !== 'briefing',
+        'is_default' => ! in_array($type, ['briefing', 'general'], true),
         'sort_order' => $sort,
         'deleted_at' => $deleted ? now() : null,
     ]);
@@ -111,4 +111,26 @@ test('each event and checklist type becomes its own checklist, skipping deleted 
         ->and($briefing->items->contains->is_default)->toBeFalse()
         ->and(Schema::hasTable('safety_checklist_items'))->toBeFalse()
         ->and(Schema::hasTable('safety_checklist_entries'))->toBeFalse();
+});
+
+test('general safety items become their own checklist with no bonus, beside the bonus checklist', function () {
+    $config = EventConfiguration::factory()->create();
+
+    legacyItem($config, 'safety_officer', 0);
+    legacyItem($config, 'general', 0, completed: true, required: false);
+    legacyItem($config, 'general', 1, required: false);
+
+    $this->migration->up();
+
+    $general = Checklist::where('name', 'General Safety')->sole();
+
+    expect(Checklist::where('event_configuration_id', $config->id)->count())->toBe(2)
+        ->and($general->event_configuration_id)->toBe($config->id)
+        ->and($general->bonus_code)->toBeNull()
+        ->and($general->template_key)->toBeNull()
+        ->and($general->scope)->toBe(ChecklistScope::Event)
+        ->and($general->completion_rule)->toBe(ChecklistCompletionRule::RequiredItems)
+        ->and($general->shiftRoles)->toBeEmpty()
+        ->and($general->items->pluck('label')->all())->toBe(['general item 0', 'general item 1'])
+        ->and($general->runs()->sole()->answers()->count())->toBe(1);
 });

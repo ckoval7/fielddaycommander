@@ -5,6 +5,7 @@
 
 namespace App\Livewire\Events;
 
+use App\Livewire\Concerns\DeletesSiteEvents;
 use App\Models\AuditLog;
 use App\Models\Event;
 use App\Services\ParticipantCountService;
@@ -16,7 +17,7 @@ use Livewire\WithPagination;
 
 class EventsList extends Component
 {
-    use AuthorizesRequests, WithPagination;
+    use AuthorizesRequests, DeletesSiteEvents, WithPagination;
 
     public bool $showArchived = false;
 
@@ -46,6 +47,9 @@ class EventsList extends Component
         return Event::query()
             ->when(! $this->showArchived, fn (Builder $query) => $query->withoutTrashed())
             ->when($this->showArchived, fn (Builder $query) => $query->withTrashed())
+            // Other callsigns at a site show on their main event's row; archived ones keep their own row.
+            ->where(fn (Builder $query) => $query->whereNull('linked_event_id')->orWhereNotNull('deleted_at'))
+            ->withCount('linkedEvents')
             ->with([
                 'eventType',
                 'eventConfiguration' => function ($query) {
@@ -53,6 +57,8 @@ class EventsList extends Component
                 },
                 'eventConfiguration.section',
                 'eventConfiguration.operatingClass',
+                'linkedEvents' => fn ($query) => $query->orderBy('id'),
+                'linkedEvents.eventConfiguration:id,event_id,callsign',
             ])
             ->orderBy(
                 in_array($this->sortField, self::SORTABLE_COLUMNS, true) ? $this->sortField : 'created_at',
@@ -83,6 +89,10 @@ class EventsList extends Component
 
         $event = Event::findOrFail($eventId);
 
+        if ($this->offerSiteDeleteChoices($event)) {
+            return;
+        }
+
         // Check if event has contacts
         $hasContacts = $event->eventConfiguration?->hasContacts() ?? false;
 
@@ -101,6 +111,11 @@ class EventsList extends Component
             $event->forceDelete();
             $this->dispatch('notify', title: 'Event Deleted', description: "Event '{$event->name}' has been permanently deleted.");
         }
+    }
+
+    protected function siteEventDeleted(string $message): void
+    {
+        $this->dispatch('notify', title: 'Event Deleted', description: $message);
     }
 
     public function render(): View

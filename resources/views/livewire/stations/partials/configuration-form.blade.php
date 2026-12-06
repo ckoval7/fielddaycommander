@@ -185,14 +185,29 @@
         single
         searchable
         required
-    />
+    >
+        {{-- Wrap long labels so the "[Primary radio at ...]" flag at the end stays visible on a phone --}}
+        @scope('item', $radio)
+            <div class="px-3 py-3 hover:bg-base-200 font-semibold break-words">{{ $radio['name'] }}</div>
+        @endscope
+    </x-choices>
 
     @unless($this->hasUnassignedRadio)
         <x-alert icon="phosphor-info" class="alert-info mt-3">
-            Every radio is already the primary radio at another station.
-            <a href="{{ route('equipment.create') }}" class="link" wire:navigate>Add a radio</a> to use here.
+            @if($this->hasAnyRadio)
+                Every radio is already the primary radio at another station.
+            @else
+                No radios have been added yet.
+            @endif
+            <a href="{{ $this->addRadioUrl }}" class="link" wire:navigate>Add a radio</a> to use here.
         </x-alert>
     @endunless
+
+    @if($this->radioSiblingWarning)
+        <x-alert icon="phosphor-warning" class="alert-warning mt-3">
+            {{ $this->radioSiblingWarning }}
+        </x-alert>
+    @endif
 
     @if($radio_equipment_id)
         @php
@@ -216,7 +231,7 @@
         {{-- Max Power Output --}}
         <x-input
             label="Max Power Output (Watts)"
-            wire:model.blur="max_power_watts"
+            wire:model.live.blur="max_power_watts"
             type="number"
             min="1"
             max="5000"
@@ -226,7 +241,14 @@
         />
 
         @if($this->maxPowerLimit && $max_power_watts)
-            @if($max_power_watts > $this->maxPowerLimit)
+            @if($max_power_watts > $this->maxPowerLimit && ! $this->selectedEvent?->usesPowerMultiplier())
+                <x-alert icon="phosphor-warning" class="alert-warning">
+                    <span class="font-semibold">Power over limit:</span> This station's power ({{ spokenWatts($max_power_watts) }}) exceeds the event's {{ spokenWatts($this->maxPowerLimit) }} limit.
+                    @if($max_power_watts > 100)
+                        Winter Field Day caps every station at 100 W PEP.
+                    @endif
+                </x-alert>
+            @elseif($max_power_watts > $this->maxPowerLimit)
                 <x-alert icon="phosphor-warning" class="alert-warning">
                     <span class="font-semibold">Scoring impact:</span> This station's power ({{ spokenWatts($max_power_watts) }}) exceeds the event's {{ spokenWatts($this->maxPowerLimit) }} setting.
                     For ARRL Field Day, the highest station power sets the power multiplier for the <span class="font-semibold">entire entry</span>.
@@ -257,11 +279,12 @@
             hint="Primary power source for this station"
         />
 
-        @if($power_source && $this->isScoredEvent)
+        @if($power_source && $this->isScoredEvent && $this->selectedEvent)
             @php
                 $ps = \App\Enums\PowerSource::tryFrom($power_source);
+                $usesPowerMultiplier = $this->selectedEvent->usesPowerMultiplier();
             @endphp
-            @if($ps)
+            @if($ps && $usesPowerMultiplier)
                 <x-alert
                     icon="{{ $ps->isNaturalPower() ? 'phosphor-sun' : ($ps->isEmergencyPower() ? 'phosphor-lightning' : 'phosphor-buildings') }}"
                     class="{{ $ps->isNaturalPower() ? 'alert-success' : ($ps->isEmergencyPower() ? 'alert-info' : 'alert-warning') }}"
@@ -275,6 +298,17 @@
                         Counts toward the 100% emergency power bonus. Rules out the 5&times; natural power multiplier for the whole entry.
                     @else
                         Rules out the 100% emergency power bonus and the 5&times; natural power multiplier for the whole entry.
+                    @endif
+                </x-alert>
+            @elseif($ps)
+                <x-alert
+                    icon="{{ $ps->isEmergencyPower() ? 'phosphor-lightning' : 'phosphor-buildings' }}"
+                    class="{{ $ps->isEmergencyPower() ? 'alert-info' : 'alert-warning' }}"
+                >
+                    @if($ps->isEmergencyPower())
+                        Counts as alternative power. Any source not connected to the commercial power grid qualifies, including generators.
+                    @else
+                        Rules out alternative power credit for the whole entry.
                     @endif
                 </x-alert>
             @endif

@@ -228,13 +228,14 @@ class Shift extends Model
     }
 
     /**
-     * Check if this shift urgently needs coverage (starts within 2 hours, no assignments).
+     * Check if this shift urgently needs coverage: it's under way or starts
+     * within 2 hours, and nobody has signed up.
      */
     protected function isUrgentlyEmpty(): Attribute
     {
         return Attribute::make(
             get: function (): bool {
-                if (! $this->is_upcoming || ! $this->is_open) {
+                if ($this->is_past || ! $this->is_open) {
                     return false;
                 }
 

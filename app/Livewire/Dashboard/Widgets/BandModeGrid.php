@@ -11,6 +11,7 @@ use App\Models\Band;
 use App\Models\Contact;
 use App\Models\Event;
 use App\Models\Mode;
+use App\Services\EventContextService;
 use App\Support\BroadcastChannels;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
@@ -29,9 +30,14 @@ class BandModeGrid extends Component
 
     public ?Event $event = null;
 
-    public function mount(): void
+    /**
+     * @param  int|null  $forEventId  Show this event instead of the context event
+     */
+    public function mount(?int $forEventId = null): void
     {
-        $this->event = Event::active()->with('eventConfiguration')->first();
+        $this->event = $forEventId !== null
+            ? Event::with('eventConfiguration')->find($forEventId)
+            : app(EventContextService::class)->getContextEvent();
     }
 
     /**

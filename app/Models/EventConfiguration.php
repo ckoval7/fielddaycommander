@@ -15,12 +15,15 @@ use App\Scoring\Dto\PowerContext;
 use App\Scoring\Dto\ScoreBreakdown;
 use App\Scoring\Exceptions\UnknownRuleSet;
 use App\Scoring\RuleSetFactory;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Symfony\Component\HttpFoundation\IpUtils;
 
 class EventConfiguration extends Model
 {
@@ -60,6 +63,7 @@ class EventConfiguration extends Model
         'city',
         'state',
         'talk_in_frequency',
+        'saved_location_id',
         'guestbook_detection_radius',
         'guestbook_local_subnets',
         'is_open_to_public',
@@ -176,6 +180,28 @@ class EventConfiguration extends Model
     }
 
     /**
+     * This event's callsign when other events run at the same site, so a
+     * notification can say which callsign it's about, or null when the event
+     * runs alone or has no callsign.
+     */
+    public function sharedSiteCallsign(): ?string
+    {
+        if (! $this->callsign) {
+            return null;
+        }
+
+        // Query rather than load the relation, so observers calling this
+        // don't leave a cached event on the model for later code to trust.
+        $event = $this->relationLoaded('event') ? $this->event : $this->event()->first();
+
+        if ($event === null || count($event->siblingEventIds()) < 2) {
+            return null;
+        }
+
+        return $this->callsign;
+    }
+
+    /**
      * Whether this event's rulebook submits on ARRL's Field Day entry form.
      */
     public function usesArrlSubmissionSheet(): bool
@@ -275,6 +301,15 @@ class EventConfiguration extends Model
         return $this->belongsTo(Section::class);
     }
 
+    /**
+     * The saved location the event form started from, if any. The location
+     * values themselves are copied onto this configuration.
+     */
+    public function savedLocation(): BelongsTo
+    {
+        return $this->belongsTo(SavedLocation::class);
+    }
+
     public function operatingClass(): BelongsTo
     {
         return $this->belongsTo(OperatingClass::class);
@@ -308,6 +343,45 @@ class EventConfiguration extends Model
     public function guestbookEntries(): HasMany
     {
         return $this->hasMany(GuestbookEntry::class);
+    }
+
+    /**
+     * The configuration that owns the guestbook this event shares with its
+     * site: the site's primary event's, or this one when it isn't linked.
+     * Its guestbook switch and location settings apply to every event at
+     * the site.
+     */
+    public function guestbookConfiguration(): EventConfiguration
+    {
+        return $this->event?->scheduleConfiguration() ?? $this;
+    }
+
+    /**
+     * Ids of every configuration at this configuration's site, this one
+     * included.
+     *
+     * @return list<int>
+     */
+    public function siteConfigurationIds(): array
+    {
+        $eventIds = $this->event?->siblingEventIds() ?? [];
+
+        if (count($eventIds) <= 1) {
+            return [$this->id];
+        }
+
+        return EventConfiguration::query()->whereIn('event_id', $eventIds)->pluck('id')->all();
+    }
+
+    /**
+     * Guestbook entries signed at this configuration's site. Linked events
+     * share one guestbook, so a visit counts for every event there.
+     *
+     * @return Builder<GuestbookEntry>
+     */
+    public function siteGuestbookEntries(): Builder
+    {
+        return GuestbookEntry::query()->whereIn('event_configuration_id', $this->siteConfigurationIds());
     }
 
     public function interests(): HasMany
@@ -355,9 +429,73 @@ class EventConfiguration extends Model
         return $this->hasOne(W1awBulletin::class);
     }
 
+    /**
+     * Call signs are always capitals, including GOTA call signs saved in
+     * lower case before the event form uppercased them.
+     *
+     * @return Attribute<?string, ?string>
+     */
+    protected function gotaCallsign(): Attribute
+    {
+        $upper = fn (?string $value): ?string => $value === null ? null : mb_strtoupper(trim($value));
+
+        return Attribute::make(get: $upper, set: $upper);
+    }
+
     public function getHasLocationAttribute(): bool
     {
         return $this->latitude !== null && $this->longitude !== null;
+    }
+
+    /**
+     * The guestbook's local subnets that parse as networks. Blank or invalid
+     * lines saved before validation covered them are skipped, never matched.
+     *
+     * @return list<string>
+     */
+    public function guestbookSubnets(): array
+    {
+        $subnets = array_map(
+            fn (mixed $line): string => is_string($line) ? trim($line) : '',
+            (array) $this->guestbook_local_subnets,
+        );
+
+        return array_values(array_filter($subnets, fn (string $line): bool => $line !== '' && SavedLocation::isValidSubnet($line)));
+    }
+
+    /**
+     * Whether a visitor's address is on one of the guestbook's local subnets.
+     * Pass the client address as Laravel resolves it ($request->ip()), which
+     * honors only the configured trusted proxies.
+     */
+    public function guestbookSubnetsInclude(?string $ip): bool
+    {
+        $subnets = $this->guestbookSubnets();
+
+        if ($ip === null || $ip === '' || $subnets === []) {
+            return false;
+        }
+
+        return IpUtils::checkIp($ip, $subnets);
+    }
+
+    /**
+     * Distance in meters from a point to the event location, or null when the
+     * event has no coordinates.
+     */
+    public function distanceToEventInMeters(float $latitude, float $longitude): ?float
+    {
+        if (! $this->has_location) {
+            return null;
+        }
+
+        $earthRadius = 6371000;
+        $dLat = deg2rad((float) $this->latitude - $latitude);
+        $dLon = deg2rad((float) $this->longitude - $longitude);
+        $a = sin($dLat / 2) ** 2
+            + cos(deg2rad($latitude)) * cos(deg2rad((float) $this->latitude)) * sin($dLon / 2) ** 2;
+
+        return $earthRadius * 2 * atan2(sqrt($a), sqrt(1 - $a));
     }
 
     /**
@@ -818,20 +956,19 @@ class EventConfiguration extends Model
     }
 
     /**
-     * Check if configuration is locked (has contacts OR event has started).
+     * Check if configuration is locked: it has contacts, or it's a site's main
+     * callsign whose event has started. A callsign added to a site partway
+     * through stays editable until it logs its first contact; its start time
+     * and event type come from the main callsign, which keeps its own lock.
      */
     public function isLocked(): bool
     {
-        // If has contacts, it's locked
         if ($this->hasContacts()) {
             return true;
         }
 
-        // If event has started, it's locked
-        if ($this->event && $this->event->start_time <= appNow()) {
-            return true;
-        }
+        $event = $this->event;
 
-        return false;
+        return $event !== null && $event->linked_event_id === null && $event->start_time <= appNow();
     }
 }

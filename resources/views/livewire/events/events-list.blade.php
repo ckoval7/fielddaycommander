@@ -9,6 +9,7 @@
     <x-header use-h1 title="Events" subtitle="Manage Field Day, contest and public service events" separator progress-indicator>
         <x-slot:actions class="flex-wrap max-sm:w-full">
             @can('create-events')
+                <x-button label="Saved Locations" icon="phosphor-map-pin" class="btn-ghost" link="{{ route('saved-locations.index') }}" wire:navigate />
                 <x-button label="Create Event" icon="phosphor-plus" class="btn-primary" link="{{ route('events.create') }}" wire:navigate responsive />
             @endcan
         </x-slot:actions>
@@ -64,7 +65,11 @@
                         @endcan
                         @can('delete-events')
                             @if(!$event->deleted_at)
-                                <x-menu-item title="Delete" icon="phosphor-trash" class="text-error" wire:click="delete({{ $event->id }})" wire:confirm="Delete '{{ $event->name }}'? {{ $event->eventConfiguration?->hasContacts() ? 'This event has contacts and will be archived.' : 'This event will be permanently deleted.' }}" />
+                                @if($event->linked_events_count)
+                                    <x-menu-item title="Delete" icon="phosphor-trash" class="text-error" wire:click="delete({{ $event->id }})" />
+                                @else
+                                    <x-menu-item title="Delete" icon="phosphor-trash" class="text-error" wire:click="delete({{ $event->id }})" wire:confirm="Delete '{{ $event->name }}'? {{ $event->eventConfiguration?->hasContacts() ? 'This event has contacts and will be archived.' : 'This event will be permanently deleted.' }}" />
+                                @endif
                             @endif
                         @endcan
                     </x-dropdown>
@@ -80,7 +85,7 @@
                     </div>
                     <div class="flex items-center gap-2 text-sm">
                         <x-icon name="phosphor-cell-signal-high" class="w-4 h-4 opacity-50 shrink-0" />
-                        <span class="font-mono">{{ $event->eventConfiguration->callsign ?? 'Not configured' }}</span>
+                        <span class="font-mono break-all">{{ collect([$event->eventConfiguration?->callsign])->merge($event->linkedEvents->pluck('eventConfiguration.callsign'))->filter()->implode(', ') ?: 'Not configured' }}</span>
                         @if($event->eventConfiguration?->operatingClass?->code)
                             <span class="badge badge-outline badge-xs">{{ $event->eventConfiguration->operatingClass->code }}</span>
                         @endif
@@ -186,7 +191,7 @@
                                 </div>
                             </td>
                             <td>
-                                <span class="font-mono text-sm">{{ $event->eventConfiguration->callsign ?? 'Not configured' }}</span>
+                                <span class="font-mono text-sm">{{ collect([$event->eventConfiguration?->callsign])->merge($event->linkedEvents->pluck('eventConfiguration.callsign'))->filter()->implode(', ') ?: 'Not configured' }}</span>
                             </td>
                             <td>{{ $event->eventConfiguration?->operatingClass?->code ?? spoken('—', 'none') }}</td>
                             <td class="text-center">
@@ -220,7 +225,11 @@
                                     @endcan
                                     @can('delete-events')
                                         @if(!$event->deleted_at)
-                                            <x-menu-item title="Delete" icon="phosphor-trash" class="text-error" wire:click="delete({{ $event->id }})" wire:confirm="Delete '{{ $event->name }}'? {{ $event->eventConfiguration?->hasContacts() ? 'This event has contacts and will be archived.' : 'This event will be permanently deleted.' }}" />
+                                            @if($event->linked_events_count)
+                                                <x-menu-item title="Delete" icon="phosphor-trash" class="text-error" wire:click="delete({{ $event->id }})" />
+                                            @else
+                                                <x-menu-item title="Delete" icon="phosphor-trash" class="text-error" wire:click="delete({{ $event->id }})" wire:confirm="Delete '{{ $event->name }}'? {{ $event->eventConfiguration?->hasContacts() ? 'This event has contacts and will be archived.' : 'This event will be permanently deleted.' }}" />
+                                            @endif
                                         @endif
                                     @endcan
                                 </x-dropdown>
@@ -250,4 +259,5 @@
             </div>
         @endif
     </x-card>
+    @include('livewire.events.partials.site-delete-modal')
 </div>

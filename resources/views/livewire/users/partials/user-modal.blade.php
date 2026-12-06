@@ -4,11 +4,18 @@
 --}}
 <x-modal wire:model="showModal" title="{{ $editingUserId ? 'Edit User' : 'Create User' }}" class="modal-lg">
     <form wire:submit="saveUser">
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {{-- A fresh set of suggestions each time the modal opens --}}
+        <div
+            class="grid grid-cols-1 md:grid-cols-2 gap-4"
+            x-data="callsignPrefill({ enabled: @js(\App\Services\CallsignLookupService::isEnabled()) })"
+            x-init="$watch('$wire.showModal', (open) => open && reset())"
+        >
             {{-- Call Sign --}}
             <x-input
                 label="Callsign"
                 wire:model="call_sign"
+                class="callsign-caps"
+                x-on:blur="lookup($event.target.value)"
                 autocomplete="off"
                 autocapitalize="characters"
                 autocorrect="off"
@@ -28,6 +35,7 @@
             />
 
             {{-- First Name --}}
+            <div>
             <x-input
                 label="First Name"
                 wire:model="first_name"
@@ -36,6 +44,8 @@
                 icon="phosphor-user"
                 required
             />
+            <x-callsign-prefill-hint field="first_name">From their license. Use the name they go by.</x-callsign-prefill-hint>
+            </div>
 
             {{-- Last Name --}}
             <x-input

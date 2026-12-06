@@ -118,7 +118,7 @@
                         wire:loading.attr="disabled"
                         wire:target="showDetails({{ $log->id }})"
                         class="w-full text-left rounded-lg border border-base-300 bg-base-100 p-3 min-h-11 active:bg-base-200 touch-manipulation pointer-coarse:min-w-11"
-                        aria-label="View details for {{ $log->action_label }} at {{ $log->created_at->format('M j, g:i A') }}"
+                        aria-label="View details for {{ $log->action_label }} at {{ toLocalTime($log->created_at)?->format('M j, ' . timeFormat() . ' T') }}"
                     >
                         <div class="flex items-start justify-between gap-2">
                             <div class="flex flex-wrap items-center gap-2 min-w-0">
@@ -138,7 +138,7 @@
                             @endif
                         </div>
                         <div class="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-base-content/60">
-                            <span>{{ $log->created_at->format('M j, g:i A') }}</span>
+                            <span>{{ toLocalTime($log->created_at)?->format('M j, ' . timeFormat() . ' T') }}</span>
                             @if($log->ip_address)
                                 <code class="break-all">{{ $log->ip_address }}</code>
                             @endif
@@ -172,7 +172,7 @@
                 >
                     @scope('cell_created_at', $log)
                         <div class="text-sm">
-                            {{ $log->created_at->format('M j, g:i A') }}
+                            {{ toLocalTime($log->created_at)?->format('M j, ' . timeFormat() . ' T') }}
                         </div>
                     @endscope
 
@@ -271,7 +271,7 @@
 
                     <div>
                         <div class="text-sm font-medium text-base-content/60">Timestamp</div>
-                        <div class="text-base">{{ $this->selectedLog->created_at->format('F j, Y g:i:s A') }}</div>
+                        <div class="text-base">{{ toLocalTime($this->selectedLog->created_at)?->format('F j, Y ' . \App\Models\Setting::get('time_format', 'H:i:s') . ' T') }}</div>
                     </div>
 
                     <div>

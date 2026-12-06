@@ -49,7 +49,7 @@ class PublicSnapshotService
 
     public function render(): string
     {
-        $event = Event::query()->active()->with('eventConfiguration')->first()
+        $event = app(ActiveEventService::class)->getActiveEvent()
             ?? Event::query()->notEnded()->orderBy('start_time')->with('eventConfiguration')->first();
 
         $config = $event?->eventConfiguration;
@@ -59,7 +59,8 @@ class PublicSnapshotService
 
         $html = view('public-snapshot', [
             'title' => $title,
-            'eventName' => $event?->name,
+            'eventName' => $event?->siteDisplayName(),
+            'siteCallsigns' => $this->siteCallsigns($event),
             'tagline' => Setting::get('site_tagline') ?: ($config?->tagline ?? config('branding.default_tagline')),
             'welcome' => Setting::get('site_welcome_message'),
             'event' => $event,
@@ -75,6 +76,25 @@ class PublicSnapshotService
         }
 
         return $html;
+    }
+
+    /**
+     * Every callsign at the event's site when other events are linked to it,
+     * primary first, or an empty list.
+     *
+     * @return list<string>
+     */
+    private function siteCallsigns(?Event $event): array
+    {
+        if ($event === null || ! $event->hasSiteSiblings()) {
+            return [];
+        }
+
+        return $event->siblingEvents()
+            ->map(fn (Event $sibling): ?string => $sibling->eventConfiguration?->callsign)
+            ->filter()
+            ->values()
+            ->all();
     }
 
     /**

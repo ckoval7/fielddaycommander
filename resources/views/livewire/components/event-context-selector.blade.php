@@ -13,8 +13,9 @@
         title="{{ $contextEvent ? 'Change event' : 'Select event' }}"
     >
         @if($contextEvent)
-            <span class="font-semibold text-sm text-base-content truncate min-w-0" title="{{ $contextEvent->name }}">
-                {{ $contextEvent->name }}
+            @php $contextEventName = $siteEvents->isNotEmpty() ? $contextEvent->siteDisplayName() : $contextEvent->name; @endphp
+            <span class="font-semibold text-sm text-base-content truncate min-w-0" title="{{ $contextEventName }}">
+                {{ $contextEventName }}
             </span>
             @switch($gracePeriodStatus)
                 @case('active')
@@ -41,6 +42,28 @@
         @endif
         <x-icon name="phosphor-caret-down" class="w-3 h-3 ml-auto shrink-0 text-base-content/60 transition-transform" ::class="open && 'rotate-180'" />
     </button>
+
+    {{-- One-tap switch between the callsigns running at this site --}}
+    @if($siteEvents->isNotEmpty())
+        <fieldset class="flex flex-wrap gap-1 mt-1 min-w-0">
+            <legend class="sr-only">Callsigns at this site</legend>
+            @foreach($siteEvents as $siteEvent)
+                <button
+                    type="button"
+                    wire:click="switchEvent({{ $siteEvent->id }})"
+                    @class([
+                        'btn btn-xs pointer-coarse:min-h-11 grow max-w-full',
+                        'btn-primary' => $contextEvent->id === $siteEvent->id,
+                        'btn-ghost border-base-300' => $contextEvent->id !== $siteEvent->id,
+                    ])
+                    @if($contextEvent->id === $siteEvent->id) aria-current="true" @endif
+                    title="{{ $siteEvent->name }}"
+                >
+                    <span class="truncate">{{ $siteEvent->eventConfiguration->callsign }}</span>
+                </button>
+            @endforeach
+        </fieldset>
+    @endif
 
     {{-- Return to active event button --}}
     @if($contextEvent && $isViewingPast)

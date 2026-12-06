@@ -7,6 +7,7 @@ namespace App\Livewire\Guestbook;
 
 use App\Enums\PresenceType;
 use App\Enums\VisitorCategory;
+use App\Livewire\Concerns\PrefillsFromCallsign;
 use App\Models\AuditLog;
 use App\Models\Event;
 use App\Models\EventConfiguration;
@@ -22,6 +23,8 @@ use Livewire\Component;
 
 class GuestbookForm extends Component
 {
+    use PrefillsFromCallsign;
+
     /**
      * Entries per IP per hour on a personal device.
      */
@@ -91,6 +94,14 @@ class GuestbookForm extends Component
     public ?EventConfiguration $eventConfig = null;
 
     /**
+     * Whether the visitor's browser reported a position within the detection
+     * radius. Only reportPosition() sets it, from coordinates the server
+     * measures itself; the browser can't set it directly.
+     */
+    #[Locked]
+    public bool $nearEvent = false;
+
+    /**
      * Mount the component and initialize form data.
      */
     public function mount(): void
@@ -104,6 +115,10 @@ class GuestbookForm extends Component
             return;
         }
 
+        if ($this->onEventNetwork) {
+            $this->presence_type = PresenceType::InPerson->value;
+        }
+
         // Pre-fill form if user is authenticated
         if (auth()->check()) {
             $user = auth()->user();
@@ -111,6 +126,14 @@ class GuestbookForm extends Component
             $this->callsign = $user->call_sign ?? '';
             $this->email = $user->email ?? '';
         }
+    }
+
+    /**
+     * @return array<string, 'full_name'>
+     */
+    protected function callsignPrefillFields(): array
+    {
+        return ['name' => 'full_name'];
     }
 
     /**
@@ -136,6 +159,36 @@ class GuestbookForm extends Component
     {
         return $this->eventConfig?->latitude !== null
             && $this->eventConfig?->longitude !== null;
+    }
+
+    /**
+     * Whether the guestbook lists local subnets that put a visitor at the event.
+     */
+    #[Computed]
+    public function hasLocalSubnets(): bool
+    {
+        return ($this->eventConfig?->guestbookSubnets() ?? []) !== [];
+    }
+
+    /**
+     * Whether this request comes from one of the guestbook's local subnets.
+     * Uses the client address as Laravel resolves it, which trusts forwarded
+     * headers only from the configured trusted proxies.
+     */
+    #[Computed]
+    public function onEventNetwork(): bool
+    {
+        return $this->eventConfig?->guestbookSubnetsInclude(request()->ip()) ?? false;
+    }
+
+    /**
+     * What to tell a visitor the form guessed is online. Location and local
+     * subnets only pick the default; the visitor can always change it.
+     */
+    #[Computed]
+    public function inPersonHint(): string
+    {
+        return "If you're at the event, choose In Person.";
     }
 
     /**
@@ -173,6 +226,39 @@ class GuestbookForm extends Component
     public function clearPresenceType(): void
     {
         $this->presence_type = '';
+    }
+
+    /**
+     * Measure the position the visitor's browser reported against the event
+     * location and pick In Person or Online from it.
+     *
+     * @return array{distance: int, near: bool}|null Null when there is nothing to measure against
+     */
+    public function reportPosition(float $latitude, float $longitude): ?array
+    {
+        if ($this->kiosk || abs($latitude) > 90 || abs($longitude) > 180) {
+            return null;
+        }
+
+        $distance = $this->eventConfig?->distanceToEventInMeters($latitude, $longitude);
+
+        if ($distance === null) {
+            return null;
+        }
+
+        $this->nearEvent = $distance <= ($this->eventConfig->guestbook_detection_radius ?? 500);
+        $this->presence_type = $this->nearEvent ? PresenceType::InPerson->value : PresenceType::Online->value;
+
+        return ['distance' => (int) round($distance), 'near' => $this->nearEvent];
+    }
+
+    /**
+     * The browser couldn't report a position (blocked, unavailable or timed out).
+     */
+    public function locationUnavailable(): void
+    {
+        $this->nearEvent = false;
+        $this->presence_type = PresenceType::Online->value;
     }
 
     /**
@@ -270,7 +356,7 @@ class GuestbookForm extends Component
         $this->visitor_category = VisitorCategory::GeneralPublic->value;
         $this->honeypot = '';
 
-        if ($this->kiosk) {
+        if ($this->kiosk || $this->onEventNetwork) {
             $this->presence_type = PresenceType::InPerson->value;
         }
     }

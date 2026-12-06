@@ -6,6 +6,7 @@
 use App\Http\Controllers\AlbumExportController;
 use App\Http\Controllers\Auth\InvitationController;
 use App\Http\Controllers\Auth\SignInLinkController;
+use App\Http\Controllers\CallsignLookupController;
 use App\Http\Controllers\ContactSyncController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Equipment\EquipmentReportController;
@@ -48,6 +49,7 @@ use App\Livewire\Profile\UserProfile;
 use App\Livewire\Relays\RelayEnrollment;
 use App\Livewire\Reports\ActivityLog;
 use App\Livewire\Reports\ReportsIndex;
+use App\Livewire\SavedLocations\SavedLocationsList;
 use App\Livewire\Schedule\ManageSchedule;
 use App\Livewire\Schedule\MyShifts;
 use App\Livewire\Schedule\ScheduleTimeline;
@@ -82,6 +84,11 @@ Route::post('/register/invite/{token}', [InvitationController::class, 'accept'])
 Route::get('/sign-in/link', SignInLinkController::class)
     ->middleware('throttle:10,1')
     ->name('sign-in-link');
+
+// Name suggestions from a call sign for forms outside Livewire (registration)
+Route::get('/callsign-lookup', CallsignLookupController::class)
+    ->middleware('throttle:30,1')
+    ->name('callsign-lookup');
 
 // Station Mode (walk-up logging on an enrolled browser)
 Route::get('/station-mode', StationModeLanding::class)->name('station-mode.landing');
@@ -206,6 +213,7 @@ Route::middleware(['auth', 'verified', 'can:view-events'])->group(function () {
 
 Route::middleware(['auth', 'verified', 'can:create-events'])->group(function () {
     Route::get('/events/create', EventForm::class)->name('events.create');
+    Route::get('/events/locations', SavedLocationsList::class)->name('saved-locations.index');
 });
 
 Route::middleware(['auth', 'verified', 'can:edit-events'])->group(function () {

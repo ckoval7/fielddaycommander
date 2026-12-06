@@ -11,6 +11,7 @@ use App\Models\EventConfiguration;
 use App\Models\EventType;
 use App\Models\OperatingClass;
 use App\Models\Organization;
+use App\Models\SavedLocation;
 use App\Models\Section;
 use App\Models\Setting;
 use App\Scoring\ClassPowerLimits;
@@ -19,10 +20,12 @@ use App\Scoring\Contracts\RuleSet;
 use App\Scoring\Dto\PowerContext;
 use App\Scoring\PowerMultiplierTiers;
 use App\Scoring\RuleSetFactory;
+use App\Services\SiteEntryService;
 use App\Support\EventSections;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
@@ -42,11 +45,43 @@ class EventForm extends Component
      */
     private const POWER_SOURCES = 'power sources';
 
+    private const CALLSIGN_RULE = 'regex:/^[A-Z0-9\/]+$/i';
+
+    private const OPERATING_CLASS_LABEL = 'operating class';
+
+    private const GOTA_CALLSIGN_LABEL = 'GOTA callsign';
+
+    /**
+     * Form properties copied from and to a saved location, keyed by the
+     * saved location's column name.
+     *
+     * @var array<string, string>
+     */
+    private const SAVED_LOCATION_PROPERTIES = [
+        'grid_square' => 'gridSquare',
+        'latitude' => 'latitude',
+        'longitude' => 'longitude',
+        'city' => 'city',
+        'state' => 'state',
+        'section_id' => 'section_id',
+        'talk_in_frequency' => 'talk_in_frequency',
+        'public_directions' => 'public_directions',
+        'guestbook_detection_radius' => 'guestbook_detection_radius',
+        'guestbook_local_subnets' => 'guestbook_local_subnets',
+    ];
+
+    /**
+     * Fields that count as "a location was typed" for the save offer.
+     *
+     * @var list<string>
+     */
+    private const LOCATION_PROPERTIES = ['gridSquare', 'latitude', 'longitude', 'city', 'state'];
+
     private const LOCKED_FIELDS = [
         'event_type_id' => 'event type',
         'start_time' => 'start date',
         'callsign' => 'callsign',
-        'operating_class_id' => 'operating class',
+        'operating_class_id' => self::OPERATING_CLASS_LABEL,
         'transmitter_count' => 'transmitter count',
         'max_power_watts' => 'maximum power',
         'uses_commercial_power' => self::POWER_SOURCES,
@@ -59,7 +94,7 @@ class EventForm extends Component
         'uses_alternate_power' => self::POWER_SOURCES,
         'uses_other_power' => self::POWER_SOURCES,
         'has_gota_station' => 'GOTA station',
-        'gota_callsign' => 'GOTA callsign',
+        'gota_callsign' => self::GOTA_CALLSIGN_LABEL,
     ];
 
     // Form mode: 'create', 'edit', or 'clone'
@@ -83,11 +118,78 @@ class EventForm extends Component
     public ?string $rules_version = null;
 
     /**
+     * The year was typed by hand, so the event name and start date no longer
+     * set it.
+     */
+    public bool $yearEdited = false;
+
+    /**
+     * A rules version was picked by hand, so a new year keeps it instead of
+     * switching to that year's default.
+     */
+    public bool $rulesVersionPicked = false;
+
+    /**
+     * The year before the field's current update, kept between the updating
+     * and updated hooks of one request.
+     */
+    private ?int $previousYear = null;
+
+    /**
      * Field Day Class A, B or F only: setup began before the contest started, so
      * the station may operate just 24 consecutive hours from its first
      * contact (rule 3.2). Other classes always have that limit.
      */
     public bool $setup_started_early = false;
+
+    /**
+     * The site's main event when this event is another callsign at its site.
+     * Its shared settings come from that event and can't be edited here.
+     */
+    #[Locked]
+    public ?int $linked_event_id = null;
+
+    /**
+     * Other callsigns at this event's site, one row each: the linked event's
+     * id (null until saved), callsign, operating class, transmitters and GOTA
+     * callsign.
+     *
+     * @var list<array{key: string, event_id: ?int, callsign: ?string, operating_class_id: int|string|null, transmitter_count: int|string|null, gota_callsign: ?string}>
+     */
+    public array $siteCallsigns = [];
+
+    /**
+     * Linked events whose rows are locked because they have contacts or
+     * have started.
+     *
+     * @var list<int>
+     */
+    #[Locked]
+    public array $lockedSiteEntryIds = [];
+
+    /**
+     * Contacts logged by each saved row's event, keyed by event id.
+     *
+     * @var array<int, int>
+     */
+    #[Locked]
+    public array $siteEntryContactCounts = [];
+
+    /**
+     * Saved rows removed in this form, deleted when it's saved.
+     *
+     * @var list<int>
+     */
+    #[Locked]
+    public array $removedSiteEntryIds = [];
+
+    /**
+     * The row whose removal is waiting for confirmation because its entry has contacts.
+     */
+    #[Locked]
+    public ?string $confirmingRemoveKey = null;
+
+    public bool $showRemoveSiteCallsignModal = false;
 
     // Section 2: Station Configuration
     public ?string $callsign = null;
@@ -138,6 +240,37 @@ class EventForm extends Component
     public ?string $state = null;
 
     public ?string $talk_in_frequency = null;
+
+    /**
+     * The saved location the location fields were copied from, if any.
+     */
+    public ?int $saved_location_id = null;
+
+    /**
+     * Typed location matching no saved location: save it as a new one.
+     */
+    public bool $saveNewLocation = false;
+
+    /**
+     * Location changed after picking a saved one: 'none', 'update' or 'new'.
+     */
+    public string $changedLocationChoice = 'none';
+
+    /**
+     * Name for a new saved location, prefilled from the city.
+     */
+    public ?string $newLocationName = null;
+
+    /**
+     * Whether the location fields were changed in this form, so the save
+     * offer only appears after someone actually edits the location.
+     */
+    public bool $locationEdited = false;
+
+    /**
+     * Whether the location name was typed, so it stops following the city.
+     */
+    public bool $locationNameEdited = false;
 
     // Public visitor details (all optional)
     public bool $is_open_to_public = false;
@@ -228,6 +361,10 @@ class EventForm extends Component
             if ($this->mode === 'clone') {
                 $this->prepareClone();
             }
+
+            // A stored year that the name and start date don't point to was
+            // typed by hand, so renaming the event keeps it.
+            $this->yearEdited = $this->year !== null && $this->year !== $this->detectedYear();
         }
 
         if ($this->mode === 'create') {
@@ -236,6 +373,59 @@ class EventForm extends Component
         }
 
         $this->defaultRulesVersionIfUnset();
+    }
+
+    /**
+     * The year the name or start date points to, name first.
+     */
+    private function detectedYear(): ?int
+    {
+        return $this->yearInName() ?? $this->startTimeYear();
+    }
+
+    private function yearInName(): ?int
+    {
+        return $this->name !== null && preg_match('/(?<!\d)(20\d{2})(?!\d)/', $this->name, $matches)
+            ? (int) $matches[1]
+            : null;
+    }
+
+    private function startTimeYear(): ?int
+    {
+        if (blank($this->start_time)) {
+            return null;
+        }
+
+        try {
+            return Carbon::parse($this->start_time)->year;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * Set the event year. Unless a rules version was picked by hand, an event
+     * still on the old year's default rules moves to the new year's default.
+     */
+    private function changeYear(?int $year, bool $autofillDates): void
+    {
+        if ($year === null || $year === $this->year) {
+            return;
+        }
+
+        $previousDefault = $this->defaultRuleSet()?->version();
+        $this->year = $year;
+
+        $onDefaultRules = $this->rules_version === null || $this->rules_version === $previousDefault;
+
+        if (! $this->rulesVersionLocked && ! $this->rulesVersionPicked && $onDefaultRules) {
+            $this->rules_version = null;
+            $this->defaultRulesVersionIfUnset();
+        }
+
+        if ($autofillDates && $this->mode !== 'edit') {
+            $this->autofillEventDates();
+        }
     }
 
     private function defaultRulesVersionIfUnset(): void
@@ -293,6 +483,7 @@ class EventForm extends Component
 
         $this->callsign = $organization->callsign;
         $this->club_name = $organization->name;
+        $this->public_contact_email ??= $organization->email ?: null;
     }
 
     private function loadEvent(): void
@@ -308,6 +499,8 @@ class EventForm extends Component
         $this->year = $this->event->year;
         $this->rules_version = $this->event->rules_version;
         $this->setup_started_early = (bool) $this->event->setup_started_early;
+        $this->linked_event_id = $this->event->linked_event_id;
+        $this->loadSiteCallsigns();
         $this->rulesVersionLocked = $this->event->start_time !== null
             && $this->event->start_time <= appNow();
 
@@ -341,6 +534,10 @@ class EventForm extends Component
             $this->city = $this->configuration->city;
             $this->state = $this->configuration->state;
             $this->talk_in_frequency = $this->configuration->talk_in_frequency;
+            $this->saved_location_id = $this->configuration->saved_location_id !== null
+                && SavedLocation::whereKey($this->configuration->saved_location_id)->exists()
+                    ? $this->configuration->saved_location_id
+                    : null;
 
             $this->is_open_to_public = (bool) $this->configuration->is_open_to_public;
             $this->public_directions = $this->configuration->public_directions;
@@ -378,6 +575,11 @@ class EventForm extends Component
 
         // Not locked for clone
         $this->isLocked = false;
+
+        // Next year's event brings this year's other callsigns along as new entries.
+        $this->siteCallsigns = array_map(fn (array $row): array => [...$row, 'event_id' => null], $this->siteCallsigns);
+        $this->lockedSiteEntryIds = [];
+        $this->siteEntryContactCounts = [];
 
         // Each year's setup is its own: the clone starts with the full period.
         $this->setup_started_early = false;
@@ -743,17 +945,44 @@ class EventForm extends Component
 
     public function updating($property, $value): void
     {
+        if ($property === 'year') {
+            $this->previousYear = $this->year;
+        }
+
         // Prevent updates to locked fields BEFORE the value changes
-        if ($this->isLocked && array_key_exists($property, self::LOCKED_FIELDS)) {
+        // A submit resends unchanged fields (100 as "100"); only a real change counts.
+        $isRealChange = trim((string) data_get($this, $property)) !== trim((string) (is_array($value) ? json_encode($value) : $value));
+
+        if ($this->isLocked && array_key_exists($property, self::LOCKED_FIELDS) && $isRealChange) {
             $this->dispatch('notify', title: 'Field Locked', description: 'This field is locked because the event has contacts or has started.');
 
             // Cancel the update by not allowing it to proceed
             $this->skipRender();
         }
+
+        if ($this->siteLocked && in_array($property, ['event_type_id', 'start_time'], true) && $isRealChange) {
+            $this->dispatch('notify', title: 'Field Locked', description: 'This field is locked because another callsign at this site has contacts or its event has started.');
+            $this->skipRender();
+        }
+
+        // A submit resends untouched empty fields as "" over null; only a
+        // real change to the location counts as editing it.
+        $isLocationField = in_array($property, self::SAVED_LOCATION_PROPERTIES, true);
+
+        if ($isLocationField && trim((string) $this->{$property}) !== trim((string) $value)) {
+            $this->locationEdited = true;
+        }
     }
 
     public function updatedEventTypeId($value): void
     {
+        foreach ($this->siteCallsigns as $index => $row) {
+            if (! $this->isRowLocked($row)) {
+                $this->siteCallsigns[$index]['operating_class_id'] = null;
+                $this->siteCallsigns[$index]['gota_callsign'] = null;
+            }
+        }
+
         if (! $value || $this->mode === 'edit') {
             return;
         }
@@ -763,16 +992,44 @@ class EventForm extends Component
         $this->defaultRulesVersionIfUnset();
     }
 
+    public function updatedRulesVersion(): void
+    {
+        $this->rules_version = filled($this->rules_version) ? $this->rules_version : null;
+        $this->rulesVersionPicked = $this->rules_version !== null;
+        $this->defaultRulesVersionIfUnset();
+    }
+
+    /**
+     * A typed year wins over the name and start date. Clearing the field hands
+     * the year back to them.
+     */
+    public function updatedYear(): void
+    {
+        $typedYear = $this->year;
+        $this->year = $this->previousYear;
+        $this->yearEdited = $typedYear !== null;
+
+        $this->changeYear($typedYear ?? $this->detectedYear(), autofillDates: true);
+    }
+
+    public function updatedStartTime(): void
+    {
+        if (! $this->yearEdited && $this->yearInName() === null) {
+            $this->changeYear($this->startTimeYear(), autofillDates: false);
+        }
+    }
+
     public function updated($property): void
     {
-        // Auto-calculate year from name if it contains a year
-        if ($property === 'name' && preg_match('/\d{4}/', $this->name, $matches)) {
-            $previousYear = $this->year;
-            $this->year = (int) $matches[0];
+        if ($property === 'name' && ! $this->yearEdited) {
+            $this->changeYear($this->detectedYear(), autofillDates: true);
+        }
 
-            // Recalculate Field Day dates when year changes
-            if ($this->year !== $previousYear && $this->mode !== 'edit') {
-                $this->autofillEventDates();
+        if (preg_match('/^siteCallsigns\.(\d+)\.operating_class_id$/', $property, $matches) === 1) {
+            $index = (int) $matches[1];
+
+            if (! $this->rowAllowsGota($this->siteCallsigns[$index] ?? [])) {
+                $this->siteCallsigns[$index]['gota_callsign'] = null;
             }
         }
 
@@ -790,6 +1047,8 @@ class EventForm extends Component
             }
         }
 
+        $this->syncNewLocationName($property);
+
         // Sync alternate power checkbox with individual fields
         if ($property === 'uses_alternate_power') {
             $this->uses_solar = $this->uses_alternate_power;
@@ -799,9 +1058,581 @@ class EventForm extends Component
         }
     }
 
+    /**
+     * Suggest the city as the saved location's name until the user types
+     * their own name.
+     */
+    private function syncNewLocationName(string $property): void
+    {
+        if ($property === 'newLocationName') {
+            $this->locationNameEdited = true;
+        }
+
+        if (in_array($property, ['city', 'saveNewLocation', 'changedLocationChoice'], true) && ! $this->locationNameEdited) {
+            $this->newLocationName = filled($this->city) ? trim($this->city) : null;
+        }
+    }
+
+    /**
+     * Whether this event is another callsign at a site, so its shared
+     * settings are set on the site's main event.
+     */
+    #[Computed]
+    public function isSiteEntry(): bool
+    {
+        return $this->linked_event_id !== null;
+    }
+
+    /**
+     * The site's main event, for a callsign linked to it.
+     */
+    #[Computed]
+    public function siteMainEvent(): ?Event
+    {
+        return $this->linked_event_id === null
+            ? null
+            : Event::withTrashed()->with('eventConfiguration')->find($this->linked_event_id);
+    }
+
+    /**
+     * Whether another callsign at this site has contacts or has started,
+     * which locks the event type and start date for the whole site.
+     */
+    #[Computed]
+    public function siteLocked(): bool
+    {
+        return $this->lockedSiteEntryIds !== [];
+    }
+
+    /**
+     * Load the other callsigns at this event's site into the form's rows.
+     */
+    private function loadSiteCallsigns(): void
+    {
+        if ($this->event === null || $this->event->linked_event_id !== null) {
+            return;
+        }
+
+        $entries = $this->event->linkedEvents()
+            ->with(['eventConfiguration' => fn ($query) => $query->withCount('contacts')])
+            ->orderBy('id')
+            ->get();
+
+        $this->siteCallsigns = [];
+        $this->lockedSiteEntryIds = [];
+        $this->siteEntryContactCounts = [];
+
+        foreach ($entries as $entry) {
+            $configuration = $entry->eventConfiguration;
+
+            $this->siteCallsigns[] = [
+                'key' => 'entry-'.$entry->id,
+                'event_id' => $entry->id,
+                'callsign' => $configuration?->callsign,
+                'operating_class_id' => $configuration?->operating_class_id,
+                'transmitter_count' => $configuration?->transmitter_count ?? 1,
+                'gota_callsign' => $configuration?->has_gota_station ? $configuration->gota_callsign : null,
+            ];
+
+            $this->siteEntryContactCounts[$entry->id] = (int) ($configuration?->contacts_count ?? 0);
+
+            if ($configuration?->isLocked()) {
+                $this->lockedSiteEntryIds[] = $entry->id;
+            }
+        }
+    }
+
+    /**
+     * Add an empty row for another callsign at this site.
+     */
+    public function addSiteCallsign(): void
+    {
+        if ($this->linked_event_id !== null) {
+            return;
+        }
+
+        $this->siteCallsigns[] = [
+            'key' => 'new-'.str()->random(8),
+            'event_id' => null,
+            'callsign' => null,
+            'operating_class_id' => null,
+            'transmitter_count' => 1,
+            'gota_callsign' => null,
+        ];
+    }
+
+    /**
+     * Remove a row. A saved callsign with contacts asks first, since removing
+     * it archives its log.
+     */
+    public function removeSiteCallsign(string $key): void
+    {
+        $row = collect($this->siteCallsigns)->firstWhere('key', $key);
+
+        if ($row === null) {
+            return;
+        }
+
+        if ($row['event_id'] !== null && ($this->siteEntryContactCounts[$row['event_id']] ?? 0) > 0) {
+            $this->confirmingRemoveKey = $key;
+            $this->showRemoveSiteCallsignModal = true;
+
+            return;
+        }
+
+        $this->dropSiteCallsign($key);
+    }
+
+    /**
+     * Confirm button in the remove-callsign modal.
+     */
+    public function confirmRemoveSiteCallsign(): void
+    {
+        if ($this->confirmingRemoveKey !== null) {
+            $this->dropSiteCallsign($this->confirmingRemoveKey);
+        }
+
+        $this->confirmingRemoveKey = null;
+        $this->showRemoveSiteCallsignModal = false;
+    }
+
+    public function cancelRemoveSiteCallsign(): void
+    {
+        $this->confirmingRemoveKey = null;
+        $this->showRemoveSiteCallsignModal = false;
+    }
+
+    /**
+     * The row waiting in the remove-callsign modal, if any.
+     *
+     * @return array{callsign: ?string, contacts: int}|null
+     */
+    #[Computed]
+    public function rowPendingRemoval(): ?array
+    {
+        $row = collect($this->siteCallsigns)->firstWhere('key', $this->confirmingRemoveKey);
+
+        return $row === null ? null : [
+            'callsign' => $row['callsign'],
+            'contacts' => $this->siteEntryContactCounts[$row['event_id']] ?? 0,
+        ];
+    }
+
+    private function dropSiteCallsign(string $key): void
+    {
+        $row = collect($this->siteCallsigns)->firstWhere('key', $key);
+
+        if ($row === null) {
+            return;
+        }
+
+        if ($row['event_id'] !== null) {
+            $this->removedSiteEntryIds[] = (int) $row['event_id'];
+        }
+
+        $this->siteCallsigns = array_values(array_filter(
+            $this->siteCallsigns,
+            fn (array $candidate): bool => $candidate['key'] !== $key,
+        ));
+    }
+
+    /**
+     * Trim and upper-case the rows' callsigns before they're checked.
+     */
+    private function tidySiteCallsigns(): void
+    {
+        foreach ($this->siteCallsigns as $index => $row) {
+            $this->siteCallsigns[$index]['callsign'] = strtoupper(trim((string) $row['callsign']));
+            $this->siteCallsigns[$index]['gota_callsign'] = filled($row['gota_callsign'])
+                ? strtoupper(trim((string) $row['gota_callsign']))
+                : null;
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     */
+    public function isRowLocked(array $row): bool
+    {
+        return ($row['event_id'] ?? null) !== null && in_array((int) $row['event_id'], $this->lockedSiteEntryIds, true);
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     */
+    public function rowAllowsGota(array $row): bool
+    {
+        $classId = $row['operating_class_id'] ?? null;
+
+        return filled($classId) && (bool) $this->operatingClasses->firstWhere('id', (int) $classId)?->allows_gota;
+    }
+
+    /**
+     * Copy the main event's shared settings into this form, so a linked
+     * callsign always saves what its site's main event has.
+     */
+    private function loadSharedFromSiteMain(): void
+    {
+        $main = $this->siteMainEvent;
+
+        if ($main === null) {
+            return;
+        }
+
+        $mainConfig = $main->eventConfiguration;
+
+        $this->name = $main->name;
+        $this->event_type_id = $main->event_type_id;
+        $this->year = $main->year;
+        $this->rules_version = $main->rules_version;
+        $this->start_time = $main->start_time?->format(self::DATETIME_FORMAT);
+        $this->end_time = $main->end_time?->format(self::DATETIME_FORMAT);
+        $this->setup_started_early = (bool) $main->setup_started_early;
+
+        if ($mainConfig === null) {
+            return;
+        }
+
+        $this->section_id = $mainConfig->section_id;
+        $this->gridSquare = $mainConfig->grid_square;
+        $this->latitude = $mainConfig->latitude;
+        $this->longitude = $mainConfig->longitude;
+        $this->city = $mainConfig->city;
+        $this->state = $mainConfig->state;
+        $this->talk_in_frequency = $mainConfig->talk_in_frequency;
+        $this->saved_location_id = $mainConfig->saved_location_id;
+        $this->locationEdited = false;
+        $this->saveNewLocation = false;
+        $this->changedLocationChoice = 'none';
+        $this->is_open_to_public = (bool) $mainConfig->is_open_to_public;
+        $this->public_directions = $mainConfig->public_directions;
+        $this->public_visiting_hours = $mainConfig->public_visiting_hours;
+        $this->public_contact_email = $mainConfig->public_contact_email;
+        $this->public_contact_phone = $mainConfig->public_contact_phone;
+        $this->public_website_url = $mainConfig->public_website_url;
+        $this->public_description = $mainConfig->public_description;
+        $this->guestbook_enabled = (bool) $mainConfig->guestbook_enabled;
+        $this->guestbook_detection_radius = $mainConfig->guestbook_detection_radius ?? 500;
+        $this->guestbook_local_subnets = is_array($mainConfig->guestbook_local_subnets)
+            ? implode("\n", $mainConfig->guestbook_local_subnets)
+            : $mainConfig->guestbook_local_subnets;
+    }
+
+    /**
+     * Save the other callsigns' rows: add new ones, update changed ones,
+     * delete removed ones, and copy the shared settings to all of them.
+     */
+    private function saveSiteCallsigns(Event $event): void
+    {
+        $service = app(SiteEntryService::class);
+        $event->load('eventConfiguration', 'eventType');
+        $entries = $event->linkedEvents()->with('eventConfiguration')->get()->keyBy('id');
+
+        foreach (array_unique($this->removedSiteEntryIds) as $removedId) {
+            if ($entries->has($removedId)) {
+                $service->removeEntry($entries->get($removedId));
+                $entries->forget($removedId);
+            }
+        }
+
+        foreach ($this->siteCallsigns as $index => $row) {
+            $values = [
+                'callsign' => (string) $row['callsign'],
+                'operating_class_id' => (int) $row['operating_class_id'],
+                'transmitter_count' => (int) $row['transmitter_count'],
+                'gota_callsign' => $this->rowAllowsGota($row) ? $row['gota_callsign'] : null,
+            ];
+
+            $entry = $row['event_id'] !== null ? $entries->get((int) $row['event_id']) : null;
+
+            if ($entry !== null) {
+                $service->updateEntry($entry, $values);
+            } elseif ($row['event_id'] === null) {
+                $this->siteCallsigns[$index]['event_id'] = $service->createEntry($event, $values)->id;
+            }
+        }
+
+        $service->syncShared($event);
+
+        $this->removedSiteEntryIds = [];
+    }
+
+    /**
+     * Saved locations for the picker, or none when the user can't use them.
+     *
+     * @return Collection<int, SavedLocation>
+     */
+    #[Computed]
+    public function savedLocations(): Collection
+    {
+        if (! auth()->user()?->can('viewAny', SavedLocation::class)) {
+            return collect();
+        }
+
+        return SavedLocation::query()->orderBy('name')->get();
+    }
+
+    /**
+     * Copy the picked saved location into the form. The values stay editable
+     * and are copied, not referenced, so the event keeps them if the saved
+     * location changes later.
+     */
+    public function updatedSavedLocationId(mixed $value): void
+    {
+        $this->saveNewLocation = false;
+        $this->changedLocationChoice = 'none';
+
+        $location = $value ? SavedLocation::find($value) : null;
+
+        if ($location === null) {
+            $this->saved_location_id = null;
+
+            return;
+        }
+
+        $this->gridSquare = $location->grid_square;
+        $this->latitude = $location->latitude !== null ? (float) $location->latitude : null;
+        $this->longitude = $location->longitude !== null ? (float) $location->longitude : null;
+        $this->city = $location->city;
+        $this->state = $location->state;
+        $this->talk_in_frequency = $location->talk_in_frequency;
+        $this->public_directions = $location->public_directions;
+        $this->guestbook_detection_radius = $location->guestbook_detection_radius ?? 500;
+        $this->guestbook_local_subnets = $location->guestbook_local_subnets
+            ? implode("\n", $location->guestbook_local_subnets)
+            : null;
+
+        if ($location->section_id !== null && $this->sections->contains('id', $location->section_id)) {
+            $this->section_id = $location->section_id;
+        }
+
+        $this->newLocationName = null;
+    }
+
+    /**
+     * What the form offers to do with the location on save: 'new' when a
+     * location was typed, or an existing event's location matches no saved
+     * location, 'changed' when it
+     * started from a saved location and was edited, or null.
+     */
+    #[Computed]
+    public function locationOffer(): ?string
+    {
+        if (! auth()->user()?->can('create', SavedLocation::class)) {
+            return null;
+        }
+
+        $selected = $this->saved_location_id ? SavedLocation::find($this->saved_location_id) : null;
+
+        return match (true) {
+            $selected !== null => $this->locationEdited && ! $this->matchesSavedLocation($selected) ? 'changed' : null,
+            $this->hasUnsavedLocation() => 'new',
+            default => null,
+        };
+    }
+
+    /**
+     * Whether the form holds a location that matches no saved location. A new
+     * event offers once a location is typed; an existing or cloned event
+     * already has one worth saving.
+     */
+    private function hasUnsavedLocation(): bool
+    {
+        if (! $this->locationEdited && $this->mode === 'create') {
+            return false;
+        }
+
+        $typed = collect(self::LOCATION_PROPERTIES)->contains(fn (string $property): bool => filled($this->{$property}));
+
+        return $typed && ! SavedLocation::query()->get()
+            ->contains(fn (SavedLocation $location): bool => $this->matchesSavedLocation($location));
+    }
+
+    /**
+     * The saved location the form started from, for the offer's wording.
+     */
+    #[Computed]
+    public function selectedSavedLocation(): ?SavedLocation
+    {
+        return $this->saved_location_id ? SavedLocation::find($this->saved_location_id) : null;
+    }
+
+    private function matchesSavedLocation(SavedLocation $location): bool
+    {
+        $form = $this->normalizedFormLocation();
+
+        foreach ($this->normalizedSavedLocation($location) as $column => $value) {
+            // A saved location without a section doesn't pin the event's section.
+            if ($column === 'section_id' && $value === null) {
+                continue;
+            }
+
+            if ($form[$column] !== $value) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * The form's location values in the shape a saved location stores them.
+     *
+     * @return array<string, mixed>
+     */
+    private function normalizedFormLocation(): array
+    {
+        $values = [];
+
+        foreach (self::SAVED_LOCATION_PROPERTIES as $column => $property) {
+            $values[$column] = $this->{$property};
+        }
+
+        $values['guestbook_local_subnets'] = SavedLocation::subnetsFromText($values['guestbook_local_subnets']);
+
+        return $this->normalizeLocationValues($values);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function normalizedSavedLocation(SavedLocation $location): array
+    {
+        return $this->normalizeLocationValues($location->only(SavedLocation::LOCATION_FIELDS));
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     * @return array<string, mixed>
+     */
+    private function normalizeLocationValues(array $values): array
+    {
+        foreach ($values as $column => $value) {
+            $values[$column] = match (true) {
+                $value === null, $value === '', $value === [] => null,
+                in_array($column, ['latitude', 'longitude'], true) => round((float) $value, 7),
+                in_array($column, ['section_id', 'guestbook_detection_radius'], true) => (int) $value,
+                $column === 'grid_square', $column === 'state' => strtoupper(trim((string) $value)),
+                is_string($value) => trim($value),
+                default => $value,
+            };
+        }
+
+        return $values;
+    }
+
+    /**
+     * Whether the save will create a new saved location from the form.
+     */
+    private function wantsNewSavedLocation(): bool
+    {
+        return match ($this->locationOffer) {
+            'new' => $this->saveNewLocation,
+            'changed' => $this->changedLocationChoice === 'new',
+            default => false,
+        };
+    }
+
+    /**
+     * Save or update the saved location as the user chose, and record which
+     * one the event's configuration came from. Declining changes nothing.
+     */
+    private function applySavedLocationChoice(EventConfiguration $configuration): void
+    {
+        $offer = $this->locationOffer;
+        $values = $this->savedLocationValues();
+
+        if ($this->wantsNewSavedLocation()) {
+            $this->authorize('create', SavedLocation::class);
+
+            $location = SavedLocation::create([
+                'name' => trim((string) $this->newLocationName),
+                ...$values,
+            ]);
+            $this->saved_location_id = $location->id;
+        } elseif ($offer === 'changed' && $this->changedLocationChoice === 'update') {
+            $location = SavedLocation::findOrFail($this->saved_location_id);
+            $this->authorize('update', $location);
+
+            $location->update($values);
+        }
+
+        $savedLocationId = $this->saved_location_id !== null && SavedLocation::whereKey($this->saved_location_id)->exists()
+            ? $this->saved_location_id
+            : null;
+
+        $configuration->update(['saved_location_id' => $savedLocationId]);
+    }
+
+    /**
+     * The form's location values, ready to store on a saved location.
+     *
+     * @return array<string, mixed>
+     */
+    private function savedLocationValues(): array
+    {
+        return [
+            'grid_square' => $this->gridSquare ?: null,
+            'latitude' => $this->latitude,
+            'longitude' => $this->longitude,
+            'city' => $this->city ?: null,
+            'state' => $this->state ?: null,
+            'section_id' => $this->section_id,
+            'talk_in_frequency' => $this->talk_in_frequency ?: null,
+            'public_directions' => $this->public_directions ?: null,
+            'guestbook_detection_radius' => $this->guestbook_detection_radius ?? 500,
+            'guestbook_local_subnets' => SavedLocation::subnetsFromText($this->guestbook_local_subnets),
+        ];
+    }
+
     public function save(): void
     {
+        if (! $this->persist()) {
+            return;
+        }
+
+        session()->flash('toast', ['title' => 'Success', 'description' => 'Event saved.', 'type' => 'success']);
+        $this->redirect(route('events.index'), navigate: true);
+    }
+
+    /**
+     * Power and Stations button on a site callsign row. A row that hasn't
+     * been saved yet has no event to configure, so save the form first and
+     * then open the new callsign's own settings.
+     */
+    public function configureSiteCallsign(string $key): void
+    {
+        if (collect($this->siteCallsigns)->firstWhere('key', $key) === null || ! $this->persist()) {
+            return;
+        }
+
+        $eventId = collect($this->siteCallsigns)->firstWhere('key', $key)['event_id'] ?? null;
+
+        if ($eventId === null) {
+            return;
+        }
+
+        session()->flash('toast', ['title' => 'Success', 'description' => 'Event saved.', 'type' => 'success']);
+        $this->redirect(route('events.edit', $eventId), navigate: true);
+    }
+
+    /**
+     * Validate and save the form. Returns false when it stays on the form,
+     * either with an error or a warning about fields that locked mid-edit.
+     */
+    private function persist(): bool
+    {
         $this->authorizeMode();
+
+        if ($this->linked_event_id !== null) {
+            $this->loadSharedFromSiteMain();
+        }
+
+        $this->callsign = strtoupper(trim((string) $this->callsign));
+        $this->gota_callsign = filled($this->gota_callsign) ? strtoupper(trim($this->gota_callsign)) : null;
+        $this->state = filled($this->state) ? strtoupper(trim($this->state)) : null;
+        $this->tidySiteCallsigns();
+        $this->newLocationName = SavedLocation::tidyName($this->newLocationName);
 
         $validated = $this->validate();
 
@@ -814,7 +1645,7 @@ class EventForm extends Component
                 if (appNow() > $newEndTime) {
                     $this->addError('end_time', 'Cannot set the end date before the current time on an active event.');
 
-                    return;
+                    return false;
                 }
             }
         }
@@ -841,11 +1672,10 @@ class EventForm extends Component
                 timeout: 10000,
             );
 
-            return;
+            return false;
         }
 
-        session()->flash('toast', ['title' => 'Success', 'description' => 'Event saved.', 'type' => 'success']);
-        $this->redirect(route('events.index'), navigate: true);
+        return true;
     }
 
     /**
@@ -889,13 +1719,13 @@ class EventForm extends Component
         // Convert subnets string to array
         $subnets = null;
         if (! empty($validated['guestbook_local_subnets'])) {
-            $subnets = array_filter(
+            $subnets = array_values(array_filter(
                 array_map('trim', explode("\n", $validated['guestbook_local_subnets'])),
                 fn ($line) => ! empty($line)
-            );
+            ));
         }
 
-        EventConfiguration::create([
+        $configuration = EventConfiguration::create([
             'event_id' => $event->id,
             'created_by_user_id' => auth()->id(),
             'callsign' => $validated['callsign'],
@@ -932,6 +1762,9 @@ class EventForm extends Component
             'guestbook_detection_radius' => $validated['guestbook_detection_radius'] ?? 500,
             'guestbook_local_subnets' => $subnets,
         ]);
+
+        $this->applySavedLocationChoice($configuration);
+        $this->saveSiteCallsigns($event);
 
         AuditLog::log('event.created', newValues: [
             'name' => $event->name,
@@ -974,7 +1807,11 @@ class EventForm extends Component
             $eventData['rules_version'] = $validated['rules_version'];
         }
 
-        if (! $this->isLocked) {
+        // Contacts may have been logged at another callsign since the form opened.
+        $siteLocked = $this->event->linkedEvents()->with('eventConfiguration')->get()
+            ->contains(fn (Event $entry): bool => $entry->eventConfiguration?->isLocked() ?? false);
+
+        if (! $this->isLocked && ! $siteLocked) {
             $eventData['event_type_id'] = $validated['event_type_id'];
             $eventData['start_time'] = $validated['start_time'];
 
@@ -989,10 +1826,10 @@ class EventForm extends Component
         // Convert subnets string to array
         $subnets = null;
         if (! empty($validated['guestbook_local_subnets'])) {
-            $subnets = array_filter(
+            $subnets = array_values(array_filter(
                 array_map('trim', explode("\n", $validated['guestbook_local_subnets'])),
                 fn ($line) => ! empty($line)
-            );
+            ));
         }
 
         $configData = [
@@ -1038,6 +1875,12 @@ class EventForm extends Component
         }
 
         $this->configuration->update($configData);
+
+        $this->applySavedLocationChoice($this->configuration);
+
+        if ($this->event->linked_event_id === null) {
+            $this->saveSiteCallsigns($this->event);
+        }
 
         AuditLog::log('event.updated', oldValues: $oldValues, newValues: [
             'name' => $validated['name'],
@@ -1092,16 +1935,19 @@ class EventForm extends Component
     {
         return [
             'name' => ['required', 'string', 'max:255'],
-            'event_type_id' => ['required', 'exists:event_types,id'],
             'start_time' => ['required', 'date'],
             'end_time' => ['required', 'date', 'after:start_time'],
             'setup_started_early' => ['boolean'],
-            'callsign' => ['required', 'string', 'max:20', 'regex:/^[A-Z0-9\/]+$/i'],
+            'callsign' => ['required', 'string', 'max:20', self::CALLSIGN_RULE, $this->siteCallsignRule()],
             'club_name' => ['nullable', 'string', 'max:255'],
             'section_id' => [$this->contestFieldRule(), Rule::exists('sections', 'id')->whereNotIn('code', $this->foldedSectionCodes())],
             'operating_class_id' => [$this->contestFieldRule(), 'exists:operating_classes,id'],
             'transmitter_count' => [$this->contestFieldRule(), 'integer', 'min:1', 'max:99'],
+            'year' => ['required', 'integer', 'between:2000,2099'],
             'rules_version' => ['nullable', 'string', 'max:16', 'regex:/^[A-Za-z0-9._-]+$/'],
+            'event_type_id' => ['required', 'exists:event_types,id'],
+            ...$this->siteCallsignRules(),
+            ...$this->savedLocationRules(),
             ...$this->powerRules(),
             ...$this->gotaRules(),
             ...$this->locationRules(),
@@ -1192,9 +2038,122 @@ class EventForm extends Component
                 'nullable',
                 'string',
                 'max:20',
-                'regex:/^[A-Z0-9\/]+$/i',
+                self::CALLSIGN_RULE,
+                $this->siteCallsignRule(),
             ],
         ];
+    }
+
+    /**
+     * Validation rules for the other callsigns at this site.
+     *
+     * @return array<string, array<int, mixed>>
+     */
+    private function siteCallsignRules(): array
+    {
+        if ($this->linked_event_id !== null) {
+            return [];
+        }
+
+        return [
+            'siteCallsigns' => ['array', 'max:9'],
+            'siteCallsigns.*.callsign' => ['required', 'string', 'max:20', self::CALLSIGN_RULE, $this->siteCallsignRule()],
+            'siteCallsigns.*.operating_class_id' => [
+                'required',
+                Rule::exists('operating_classes', 'id')->where('event_type_id', $this->event_type_id),
+            ],
+            'siteCallsigns.*.transmitter_count' => ['required', 'integer', 'min:1', 'max:99'],
+            'siteCallsigns.*.gota_callsign' => ['nullable', 'string', 'max:20', self::CALLSIGN_RULE, $this->siteCallsignRule()],
+        ];
+    }
+
+    /**
+     * A callsign can be used once at a site, as a callsign or a GOTA callsign.
+     */
+    private function siteCallsignRule(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail): void {
+            $taken = $this->siteCallsignOwner($attribute, is_string($value) ? $value : '');
+
+            if ($taken !== null) {
+                $fail("This callsign is already in use at this site ({$taken}).");
+            }
+        };
+    }
+
+    /**
+     * Who else at this site uses the callsign, or null when nobody does. The
+     * main event's form checks its own rows; a linked callsign's form checks
+     * the other events saved at its site.
+     */
+    private function siteCallsignOwner(string $attribute, string $callsign): ?string
+    {
+        $callsign = strtoupper(trim($callsign));
+
+        if ($callsign === '') {
+            return null;
+        }
+
+        if ($this->linked_event_id !== null) {
+            return $this->savedSiteCallsignOwner($callsign);
+        }
+
+        $match = collect($this->formSiteCallsigns())
+            ->first(fn (array $entry, string $otherAttribute): bool => $otherAttribute !== $attribute && $entry[0] === $callsign);
+
+        return $match[1] ?? null;
+    }
+
+    /**
+     * Every callsign typed on the main event's form, keyed by its field.
+     *
+     * @return array<string, array{string, string}> callsign and the station using it
+     */
+    private function formSiteCallsigns(): array
+    {
+        $callsigns = [];
+        $main = strtoupper(trim((string) $this->callsign));
+
+        if ($main !== '') {
+            $callsigns['callsign'] = [$main, $main];
+        }
+
+        if ($this->has_gota_station && filled($this->gota_callsign)) {
+            $callsigns['gota_callsign'] = [strtoupper(trim($this->gota_callsign)), "{$main}'s GOTA station"];
+        }
+
+        foreach ($this->siteCallsigns as $index => $row) {
+            $rowCallsign = strtoupper(trim((string) $row['callsign']));
+
+            if ($rowCallsign !== '') {
+                $callsigns["siteCallsigns.{$index}.callsign"] = [$rowCallsign, $rowCallsign];
+            }
+
+            if (filled($row['gota_callsign'])) {
+                $callsigns["siteCallsigns.{$index}.gota_callsign"] = [strtoupper(trim((string) $row['gota_callsign'])), "{$rowCallsign}'s GOTA station"];
+            }
+        }
+
+        return $callsigns;
+    }
+
+    /**
+     * The other saved event at this linked callsign's site that uses the
+     * callsign, or null when none does.
+     */
+    private function savedSiteCallsignOwner(string $callsign): ?string
+    {
+        $owner = Event::query()
+            ->with('eventConfiguration:id,event_id,callsign,gota_callsign')
+            ->where(fn ($query) => $query->whereKey($this->linked_event_id)->orWhere('linked_event_id', $this->linked_event_id))
+            ->when($this->eventId !== null, fn ($query) => $query->whereKeyNot($this->eventId))
+            ->get()
+            ->first(fn (Event $event): bool => $event->eventConfiguration !== null && in_array($callsign, [
+                strtoupper((string) $event->eventConfiguration->callsign),
+                strtoupper((string) $event->eventConfiguration->gota_callsign),
+            ], true));
+
+        return $owner?->eventConfiguration?->callsign;
     }
 
     /**
@@ -1211,6 +2170,27 @@ class EventForm extends Component
             'city' => ['nullable', 'string', 'max:100'],
             'state' => ['nullable', 'string', 'size:2', 'alpha'],
             'talk_in_frequency' => ['nullable', 'string', 'max:50'],
+        ];
+    }
+
+    /**
+     * Validation rules for the saved location offer.
+     *
+     * @return array<string, array<int, mixed>>
+     */
+    private function savedLocationRules(): array
+    {
+        return [
+            'saved_location_id' => ['nullable', 'integer'],
+            'saveNewLocation' => ['boolean'],
+            'changedLocationChoice' => ['string', Rule::in(['none', 'update', 'new'])],
+            'newLocationName' => [
+                Rule::requiredIf(fn (): bool => $this->wantsNewSavedLocation()),
+                'nullable',
+                'string',
+                'max:100',
+                ...($this->wantsNewSavedLocation() ? [SavedLocation::uniqueNameRule()] : []),
+            ],
         ];
     }
 
@@ -1251,41 +2231,14 @@ class EventForm extends Component
     }
 
     /**
-     * Validate CIDR subnet notation lines.
+     * Validate the guestbook's local subnets, one network per line.
      */
     private function validateSubnets(?string $value, \Closure $fail): void
     {
-        if (empty($value)) {
-            return;
-        }
+        $error = SavedLocation::invalidSubnetMessage($value);
 
-        $lines = array_filter(
-            array_map('trim', explode("\n", $value)),
-            fn ($line) => ! empty($line)
-        );
-
-        foreach ($lines as $line) {
-            if (! preg_match('/^(\d{1,3}\.){3}\d{1,3}\/\d{1,2}$/', $line)) {
-                $fail("The line '{$line}' is not a valid CIDR notation. Expected format: 192.168.1.0/24");
-
-                return;
-            }
-
-            [$ip, $prefix] = explode('/', $line);
-
-            foreach (explode('.', $ip) as $octet) {
-                if ((int) $octet > 255) {
-                    $fail("The line '{$line}' contains an invalid IP address.");
-
-                    return;
-                }
-            }
-
-            if ((int) $prefix > 32) {
-                $fail("The line '{$line}' contains an invalid prefix length. Must be 0-32.");
-
-                return;
-            }
+        if ($error !== null) {
+            $fail($error);
         }
     }
 
@@ -1313,6 +2266,7 @@ class EventForm extends Component
             'state.alpha' => 'State / Province must be a 2-letter abbreviation (e.g. MD, CA).',
             'guestbook_detection_radius.min' => 'Detection radius must be at least 100 meters.',
             'guestbook_detection_radius.max' => 'Detection radius cannot exceed 2000 meters.',
+            'newLocationName.required' => 'Give the location a name so you can find it next time.',
         ];
     }
 
@@ -1331,9 +2285,9 @@ class EventForm extends Component
         return [
             'event_type_id' => 'event type',
             'section_id' => 'section',
-            'operating_class_id' => 'operating class',
+            'operating_class_id' => self::OPERATING_CLASS_LABEL,
             'max_power_watts' => 'maximum power',
-            'gota_callsign' => 'GOTA callsign',
+            'gota_callsign' => self::GOTA_CALLSIGN_LABEL,
             'uses_other_power' => 'other power source',
             'talk_in_frequency' => 'talk-in frequency',
             'public_directions' => 'directions',
@@ -1343,6 +2297,11 @@ class EventForm extends Component
             'public_website_url' => 'website',
             'public_description' => 'public description',
             'guestbook_detection_radius' => 'detection radius',
+            'siteCallsigns.*.callsign' => 'callsign',
+            'siteCallsigns.*.operating_class_id' => self::OPERATING_CLASS_LABEL,
+            'siteCallsigns.*.transmitter_count' => 'number of transmitters',
+            'siteCallsigns.*.gota_callsign' => self::GOTA_CALLSIGN_LABEL,
+            'newLocationName' => 'location name',
         ];
     }
 }

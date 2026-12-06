@@ -77,6 +77,12 @@ test('component can render for create mode', function () {
         ->assertSee('Basic Information');
 });
 
+test('max power sends its value when you leave the field so the power warning updates', function () {
+    // Livewire 4's bare .blur no longer sends anything to the server.
+    Livewire::test(StationForm::class)
+        ->assertSeeHtml('wire:model.live.blur="max_power_watts"');
+});
+
 test('hostname hint explains how each external logger matches a station', function () {
     Livewire::test(StationForm::class)
         ->assertSee('N1MM+ matches on the PC\'s computer name')
@@ -92,6 +98,16 @@ test('says to add a radio when every radio is already in use', function () {
     Livewire::test(StationForm::class)
         ->set('event_configuration_id', $this->eventConfig->id)
         ->assertSee('Every radio is already the primary radio at another station.');
+});
+
+test('says no radios have been added yet on a new install', function () {
+    $this->radio->delete();
+
+    Livewire::test(StationForm::class)
+        ->set('event_configuration_id', $this->eventConfig->id)
+        ->assertSee('No radios have been added yet.')
+        ->assertDontSee('Every radio is already the primary radio at another station.')
+        ->assertSee(route('equipment.create', ['return' => '/stations/create']), false);
 });
 
 test('does not mention adding a radio while one is free', function () {
@@ -739,4 +755,96 @@ test('choosing Other power explains that a methane generator is a Generator', fu
         ->assertSee('Use Other for wind, water, or another source without an engine.')
         ->set('power_source', 'solar')
         ->assertDontSee('Use Other for wind, water');
+});
+
+test('ARRL Field Day power source help mentions the emergency power bonus and natural power multiplier', function () {
+    Livewire::test(StationForm::class)
+        ->set('event_configuration_id', $this->eventConfig->id)
+        ->set('power_source', 'generator')
+        ->assertSee('Counts toward the 100% emergency power bonus.')
+        ->assertDontSee('Counts as alternative power');
+});
+
+test('Winter Field Day power source help talks about alternative power, not ARRL bonuses', function (string $rulesVersion) {
+    $wfdType = EventType::create(['code' => 'WFD', 'name' => 'Winter Field Day', 'description' => 'WFD', 'is_active' => true]);
+    $wfdClass = OperatingClass::create([
+        'event_type_id' => $wfdType->id,
+        'code' => 'O',
+        'name' => 'Outdoor',
+        'allows_gota' => false,
+        'requires_emergency_power' => false,
+    ]);
+    $wfdEvent = Event::factory()->create([
+        'event_type_id' => $wfdType->id,
+        'rules_version' => $rulesVersion,
+        'is_active' => true,
+        'start_time' => now()->subHours(12),
+        'end_time' => now()->addHours(12),
+    ]);
+    $wfdConfig = EventConfiguration::factory()->create([
+        'event_id' => $wfdEvent->id,
+        'section_id' => $this->eventConfig->section_id,
+        'operating_class_id' => $wfdClass->id,
+    ]);
+
+    Livewire::test(StationForm::class)
+        ->set('event_configuration_id', $wfdConfig->id)
+        ->set('power_source', 'generator')
+        ->assertSee('Counts as alternative power.')
+        ->assertDontSee('emergency power bonus')
+        ->assertDontSee('natural power multiplier')
+        ->set('power_source', 'commercial_mains')
+        ->assertSee('Rules out alternative power credit for the whole entry.')
+        ->assertDontSee('emergency power bonus');
+})->with(['2026', '2027']);
+
+test('ARRL Field Day over-limit power warns about the power multiplier', function () {
+    $this->eventConfig->update(['max_power_watts' => 100]);
+
+    Livewire::test(StationForm::class)
+        ->set('event_configuration_id', $this->eventConfig->id)
+        ->set('max_power_watts', 200)
+        ->assertSee('For ARRL Field Day, the highest station power sets the power multiplier')
+        ->assertDontSee('Power over limit');
+});
+
+test('Winter Field Day over-limit power names the 100 W cap, not an ARRL multiplier', function () {
+    $wfdType = EventType::create(['code' => 'WFD', 'name' => 'Winter Field Day', 'description' => 'WFD', 'is_active' => true]);
+    $wfdClass = OperatingClass::create([
+        'event_type_id' => $wfdType->id,
+        'code' => 'O',
+        'name' => 'Outdoor',
+        'allows_gota' => false,
+        'requires_emergency_power' => false,
+    ]);
+    $wfdEvent = Event::factory()->create([
+        'event_type_id' => $wfdType->id,
+        'rules_version' => '2027',
+        'is_active' => true,
+        'start_time' => now()->subHours(12),
+        'end_time' => now()->addHours(12),
+    ]);
+    $wfdConfig = EventConfiguration::factory()->create([
+        'event_id' => $wfdEvent->id,
+        'section_id' => $this->eventConfig->section_id,
+        'operating_class_id' => $wfdClass->id,
+        'max_power_watts' => 100,
+    ]);
+
+    Livewire::test(StationForm::class)
+        ->set('event_configuration_id', $wfdConfig->id)
+        ->set('max_power_watts', 200)
+        ->assertSee('Power over limit:')
+        ->assertSee('Winter Field Day caps every station at 100 W PEP.')
+        ->assertDontSee('ARRL Field Day')
+        ->assertDontSee('power multiplier');
+
+    $wfdConfig->update(['max_power_watts' => 5]);
+
+    Livewire::test(StationForm::class)
+        ->set('event_configuration_id', $wfdConfig->id)
+        ->set('max_power_watts', 50)
+        ->assertSee('Power over limit:')
+        ->assertDontSee('caps every station at 100 W PEP')
+        ->assertDontSee('power multiplier');
 });

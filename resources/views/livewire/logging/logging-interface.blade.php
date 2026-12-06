@@ -10,6 +10,7 @@
         server_time_ms: {{ appNow()->getTimestampMs() }},
         get submode() { return document.querySelector('[data-submode-input]')?.value?.trim() || null },
         is_gota: {{ $operatingSession->station->is_gota ? 'true' : 'false' }},
+        exchange_example: @js($this->exchangeExample),
         get gota_operator_first_name() { return document.querySelector('[wire\\:model=gotaOperatorFirstName]')?.value || null },
         get gota_operator_last_name() { return document.querySelector('[wire\\:model=gotaOperatorLastName]')?.value || null },
         get gota_operator_callsign() { return document.querySelector('[wire\\:model=gotaOperatorCallsign]')?.value || null },
@@ -71,7 +72,7 @@
             <div class="flex items-center gap-3 flex-shrink-0">
                 <div class="flex items-center gap-1">
                     <span class="text-xs uppercase tracking-wider text-base-content/70 max-sm:sr-only">QSOs</span>
-                    <span class="font-mono font-bold text-xl sm:text-2xl tabular-nums" x-text="parseInt({{ $operatingSession->qso_count }}) + sessionQueueCount">{{ $operatingSession->qso_count }}</span>
+                    <span class="font-mono font-bold text-xl sm:text-2xl tabular-nums" x-text="parseInt({{ $runQsoCount = $this->runQsoCount() }}) + sessionQueueCount">{{ $runQsoCount }}</span>
                 </div>
 
                 {{-- Sync Status Indicator --}}
@@ -244,7 +245,7 @@
                             autocorrect="off"
                             spellcheck="false"
                             placeholder="e.g. W1AW"
-                            class="input-sm uppercase"
+                            class="input-sm callsign-caps"
                         />
                     </div>
                 @endif
@@ -254,6 +255,7 @@
         {{-- Log: QSO history (oldest → newest) with the exchange input docked underneath, chat-style --}}
         <x-logging.qso-log
             title="Recent QSOs"
+            :example="$this->exchangeExample"
             :subtitle="$this->earlierContacts->isNotEmpty() ? 'Earlier sessions greyed out' : 'Current session'"
         >
             <x-slot:cards>
@@ -378,6 +380,7 @@
 
             <x-logging.exchange-composer
                 :advanced="true"
+                :placeholder="$this->exchangeExample"
                 :suggestions="$suggestions"
                 :duplicate-warning="$isDuplicate ? $dupeWarning : null"
                 :participant-warning="$participantWarning ?: null"

@@ -305,13 +305,14 @@ describe('is_urgently_empty', function () {
         expect($shift->is_urgently_empty)->toBeFalse();
     });
 
-    test('is false when shift is currently in progress', function () {
+    test('is true when an empty shift is in progress', function () {
         $shift = Shift::factory()->create([
             'start_time' => appNow()->subMinutes(30),
             'end_time' => appNow()->addMinutes(90),
+            'is_open' => true,
         ]);
 
-        expect($shift->is_urgently_empty)->toBeFalse();
+        expect($shift->is_urgently_empty)->toBeTrue();
     });
 
     test('is false when shift has already ended', function () {

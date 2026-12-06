@@ -13,6 +13,8 @@
         progress-indicator
     />
 
+    <x-site-events :event="$this->event" linked-only />
+
     @if(! $this->event)
         <x-alert icon="phosphor-info" class="alert-info">
             <strong class="block">Not taking responses right now</strong>
@@ -58,9 +60,18 @@
             </div>
         </x-card>
     @else
-        <x-alert icon="phosphor-info" class="alert-info">
-            Shift sign-ups aren't open yet. Let the organizers know you plan to participate, on the air or helping set up, and roughly when you're free. To change your answers later, send the form again with the same email.
-        </x-alert>
+        @if($this->shiftsOpen)
+            <x-alert icon="phosphor-info" class="alert-info">
+                <div class="flex flex-col items-start gap-3">
+                    <p>Shift sign-ups are open, so you can pick your shifts on the schedule. You can still use this form to let the organizers know you plan to participate and roughly when you're free. To change your answers later, send the form again with the same email.</p>
+                    <x-button label="View the Schedule" icon="phosphor-calendar" class="btn-sm" link="{{ route('schedule.index') }}" />
+                </div>
+            </x-alert>
+        @else
+            <x-alert icon="phosphor-info" class="alert-info">
+                Shift sign-ups aren't open yet. Let the organizers know you plan to participate, on the air or helping set up, and roughly when you're free. To change your answers later, send the form again with the same email.
+            </x-alert>
+        @endif
 
         <form wire:submit="save">
             {{-- Honeypot field: hidden from people, bots fill it in --}}
@@ -77,28 +88,13 @@
             <x-card class="mb-6">
                 <x-slot:title>About You</x-slot:title>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <x-input
-                        label="First Name"
-                        wire:model="firstName"
-                        autocomplete="given-name"
-                        autocapitalize="words"
-                        icon="phosphor-user"
-                        required
-                    />
-
-                    <x-input
-                        label="Last Name"
-                        wire:model="lastName"
-                        autocomplete="family-name"
-                        autocapitalize="words"
-                        icon="phosphor-user"
-                        required
-                    />
-
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4" x-data="callsignPrefill({ enabled: @js(\App\Services\CallsignLookupService::isEnabled()) })">
+                    {{-- Call sign first, so a lookup can fill in the rest --}}
                     <x-input
                         label="Call Sign"
                         wire:model="callsign"
+                        class="callsign-caps"
+                        x-on:blur="lookup($event.target.value)"
                         autocomplete="off"
                         autocapitalize="characters"
                         autocorrect="off"
@@ -117,6 +113,26 @@
                         icon="phosphor-identification-card"
                     />
 
+                    <div>
+                    <x-input
+                        label="First Name"
+                        wire:model="firstName"
+                        autocomplete="given-name"
+                        autocapitalize="words"
+                        icon="phosphor-user"
+                        required
+                    />
+                    <x-callsign-prefill-hint field="firstName">From your license. Use the name you go by.</x-callsign-prefill-hint>
+                    </div>
+
+                    <x-input
+                        label="Last Name"
+                        wire:model="lastName"
+                        autocomplete="family-name"
+                        autocapitalize="words"
+                        icon="phosphor-user"
+                        required
+                    />
                     <div class="md:col-span-2">
                         <x-input
                             label="Email"

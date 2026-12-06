@@ -22,6 +22,8 @@
             // Same event the rest of the app is showing, not whichever config row is first
             $activeEvent = app(\App\Services\EventContextService::class)->getContextEvent()?->eventConfiguration
                 ?? \App\Models\EventConfiguration::where('is_active', true)->latest('id')->first();
+            // The brand is the site's: a linked callsign shows the main event's callsign, logo and tagline.
+            $activeEvent = $activeEvent?->event?->siteEvent()->eventConfiguration ?? $activeEvent;
 
             // Set branding data with priority hierarchy
             // Logo: System settings > Event config > Default
@@ -44,7 +46,7 @@
 
             // Event Name: Active event > Site name > Default
             if ($activeEvent) {
-                $eventName = $activeEvent->event->name ?? ($siteName ?: config('app.name'));
+                $eventName = $activeEvent->event?->siteDisplayName() ?? ($siteName ?: config('app.name'));
             } else {
                 $eventName = $siteName ?: config('app.name');
             }

@@ -110,7 +110,7 @@ questions:
 
 - variable: app.trustedProxies
   label: Trusted Proxies
-  description: "Addresses (IPs or CIDRs, comma-separated) whose forwarded client IP and HTTPS headers the application believes. The default covers the private ranges an ingress controller forwards from. Narrow it to the ingress controller's pod range if untrusted devices can reach the application's pods directly, because anyone trusted here can fake their address and get around login rate limits."
+  description: "Addresses (IPs or CIDRs, comma-separated) whose forwarded client IP and HTTPS headers the application believes. The default covers the private ranges an ingress controller forwards from. Narrow it to the ingress controller's pod range if untrusted devices can reach the application's pods directly, because anyone trusted here can fake their address and get around login rate limits. Add cloudflare for Cloudflare's edge ranges."
   type: string
   default: "127.0.0.1,::1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7"
   group: "Networking"

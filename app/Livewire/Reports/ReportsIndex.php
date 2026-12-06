@@ -271,8 +271,10 @@ class ReportsIndex extends Component
 
         $mode = $this->volunteerHoursMode;
 
+        $scheduleConfigId = $this->event->scheduleConfiguration()?->id ?? $this->config()->id;
+
         $assignments = ShiftAssignment::query()
-            ->whereHas('shift', fn ($q) => $q->where('event_configuration_id', $this->config()->id))
+            ->whereHas('shift', fn ($q) => $q->where('event_configuration_id', $scheduleConfigId))
             ->where('status', '!=', ShiftAssignment::STATUS_NO_SHOW)
             ->with(['shift', 'user'])
             ->get();

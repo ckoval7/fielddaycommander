@@ -169,19 +169,22 @@ class BulletinScheduleCsvService
 
     /**
      * Save parsed rows to an event's schedule, all or nothing. Rows already on
-     * the schedule, or repeated within the file, are skipped.
+     * the schedule, or repeated within the file, are skipped. Linked events
+     * at one site share the primary event's schedule.
      *
      * @param  list<array{scheduled_at: CarbonImmutable, mode: string, frequencies: string, source: string, notes: ?string}>  $rows
      * @return array{added: int, skipped: int}
      */
     public function store(array $rows, Event $event, bool $replace, ?int $createdBy): array
     {
-        return DB::transaction(function () use ($rows, $event, $replace, $createdBy): array {
+        $siteEventId = $event->siteEvent()->id;
+
+        return DB::transaction(function () use ($rows, $siteEventId, $replace, $createdBy): array {
             if ($replace) {
-                BulletinScheduleEntry::forEvent($event->id)->delete();
+                BulletinScheduleEntry::forEvent($siteEventId)->delete();
             }
 
-            $seen = BulletinScheduleEntry::forEvent($event->id)
+            $seen = BulletinScheduleEntry::forEvent($siteEventId)
                 ->get()
                 ->map(fn (BulletinScheduleEntry $entry): string => $this->scheduleKey($entry->scheduled_at->format(self::TIME_FORMAT), $entry->mode, $entry->source))
                 ->flip()
@@ -203,7 +206,7 @@ class BulletinScheduleCsvService
 
                 BulletinScheduleEntry::create([
                     ...$row,
-                    'event_id' => $event->id,
+                    'event_id' => $siteEventId,
                     'created_by' => $createdBy,
                 ]);
                 $added++;

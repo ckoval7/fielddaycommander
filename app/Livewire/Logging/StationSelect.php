@@ -59,6 +59,7 @@ class StationSelect extends Component
             ->first();
 
         if ($activeSession && StationMode::allowsStation($activeSession->station_id)) {
+            app(EventContextService::class)->followEvent($activeSession->station?->eventConfiguration?->event);
             $this->redirect(route('logging.session', $activeSession), navigate: true);
 
             return;
@@ -354,7 +355,7 @@ class StationSelect extends Component
                 ->active()
                 ->where('band_id', $this->selectedBandId)
                 ->where('mode_id', $this->selectedModeId)
-                ->whereHas('station', fn ($q) => $q->where('is_gota', false))
+                ->whereHas('station', fn ($q) => $q->where('is_gota', false)->where('event_configuration_id', $station?->event_configuration_id))
                 ->with('station')
                 ->first();
 

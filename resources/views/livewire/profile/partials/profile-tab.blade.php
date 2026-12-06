@@ -2,6 +2,12 @@
     SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
     SPDX-License-Identifier: GPL-3.0-or-later
 --}}
+{{-- Reminder changes wait for Save Changes, so warn before leaving with them. --}}
+<div
+    x-data="leaveGuard"
+    data-unsaved="{{ $this->hasUnsavedReminderChanges ? 'true' : 'false' }}"
+    data-leave-message="Your reminder changes aren't saved. Leave this page anyway?"
+>
 <x-form wire:submit="saveProfile">
     <div class="space-y-6">
         {{-- Basic Information Section --}}
@@ -13,6 +19,7 @@
                 <x-input
                     label="Call Sign"
                     wire:model="call_sign"
+                    class="callsign-caps"
                     autocomplete="off"
                     autocapitalize="characters"
                     autocorrect="off"
@@ -209,11 +216,6 @@
                     </div>
                 @endif
 
-                <div class="card-actions justify-end mt-4">
-                    <x-button type="submit" spinner="saveProfile" class="btn-primary">
-                        Save Changes
-                    </x-button>
-                </div>
             </div>
         </div>
 
@@ -394,10 +396,10 @@
                                             <button
                                                 type="button"
                                                 wire:click="removeShiftReminderMinute({{ $minutes }})"
-                                                class="btn btn-ghost btn-xs btn-square -mr-1.5"
+                                                class="btn btn-ghost btn-xs btn-square -mr-1.5 text-current border-0 hover:bg-current/20 active:bg-current/30 pointer-coarse:size-11"
                                                 aria-label="Remove {{ $minutes }}-minute reminder"
                                             >
-                                                <x-icon name="phosphor-x" class="w-3 h-3" />
+                                                <x-icon name="phosphor-x-bold" class="w-3.5 h-3.5" />
                                             </button>
                                         </span>
                                     @endforeach
@@ -452,10 +454,10 @@
                                             <button
                                                 type="button"
                                                 wire:click="removeBulletinReminderMinute({{ $minutes }})"
-                                                class="btn btn-ghost btn-xs btn-square -mr-1.5"
+                                                class="btn btn-ghost btn-xs btn-square -mr-1.5 text-current border-0 hover:bg-current/20 active:bg-current/30 pointer-coarse:size-11"
                                                 aria-label="Remove {{ $minutes }}-minute reminder"
                                             >
-                                                <x-icon name="phosphor-x" class="w-3 h-3" />
+                                                <x-icon name="phosphor-x-bold" class="w-3.5 h-3.5" />
                                             </button>
                                         </span>
                                     @endforeach
@@ -491,12 +493,21 @@
                     </div>
                 @endif
 
-                <div class="card-actions justify-end mt-4">
-                    <x-button type="submit" spinner="saveProfile" class="btn-primary">
-                        Save Changes
-                    </x-button>
-                </div>
             </div>
+        </div>
+
+        {{-- One save for the whole tab, at the end of the form --}}
+        <div class="flex flex-wrap items-center justify-end gap-3">
+            @if($this->hasUnsavedReminderChanges)
+                <span class="flex items-center gap-1.5 text-sm text-base-content/70">
+                    <x-icon name="phosphor-warning-circle" class="w-4 h-4 shrink-0" />
+                    Reminder changes aren't saved yet.
+                </span>
+            @endif
+            <x-button type="submit" spinner="saveProfile" class="btn-primary max-sm:w-full">
+                Save Changes
+            </x-button>
         </div>
     </div>
 </x-form>
+</div>

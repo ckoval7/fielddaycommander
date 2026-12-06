@@ -26,11 +26,19 @@ class OperatingSessionObserver
 
         $this->broadcastStationStatus($session);
 
+        // A band or mode switch continues the same operator's time at the
+        // station, so it isn't news.
+        if ($session->previous_session_id !== null) {
+            return;
+        }
+
         try {
             $operator = $session->operator;
             $station = $session->station;
             $operatorName = $operator?->call_sign ?? 'Someone';
             $stationName = $station?->name ?? 'a station';
+            $siteCallsign = $station?->eventConfiguration?->sharedSiteCallsign();
+            $stationName .= $siteCallsign ? " ({$siteCallsign})" : '';
 
             $this->notificationService->notifyAll(
                 category: NotificationCategory::StationStatus,
@@ -38,6 +46,7 @@ class OperatingSessionObserver
                 message: "{$operatorName} started operating at {$stationName}",
                 url: '/stations',
                 groupKey: "station_status_{$station?->id}",
+                eventId: $station?->eventConfiguration?->event_id,
             );
         } catch (\Exception $e) {
             Log::error('Failed to send operating session created notification', [
@@ -67,6 +76,8 @@ class OperatingSessionObserver
         try {
             $station = $session->station;
             $stationName = $station?->name ?? 'A station';
+            $siteCallsign = $station?->eventConfiguration?->sharedSiteCallsign();
+            $stationName .= $siteCallsign ? " ({$siteCallsign})" : '';
 
             $this->notificationService->notifyAll(
                 category: NotificationCategory::StationStatus,
@@ -74,6 +85,7 @@ class OperatingSessionObserver
                 message: "{$stationName} is now available",
                 url: '/stations',
                 groupKey: "station_status_{$station?->id}",
+                eventId: $station?->eventConfiguration?->event_id,
             );
         } catch (\Exception $e) {
             Log::error('Failed to send operating session ended notification', [

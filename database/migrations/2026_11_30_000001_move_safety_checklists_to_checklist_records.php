@@ -21,7 +21,7 @@ return new class extends Migration
     /**
      * Old checklist type => the checklist it becomes.
      *
-     * @var array<string, array{name: string, template_key: string, bonus_code: string|null, completion_rule: string, shift_roles: list<string>}>
+     * @var array<string, array{name: string, template_key: string|null, bonus_code: string|null, completion_rule: string, shift_roles: list<string>}>
      */
     private const TYPES = [
         'safety_officer' => [
@@ -37,6 +37,13 @@ return new class extends Migration
             'bonus_code' => 'site_responsibilities',
             'completion_rule' => 'required_and_majority',
             'shift_roles' => ['Site Responsibilities'],
+        ],
+        'general' => [
+            'name' => 'General Safety',
+            'template_key' => null,
+            'bonus_code' => null,
+            'completion_rule' => 'required_items',
+            'shift_roles' => [],
         ],
         'briefing' => [
             'name' => 'Volunteer Briefing',
@@ -110,7 +117,7 @@ return new class extends Migration
     }
 
     /**
-     * @param  array{name: string, template_key: string, bonus_code: string|null, completion_rule: string, shift_roles: list<string>}  $type
+     * @param  array{name: string, template_key: string|null, bonus_code: string|null, completion_rule: string, shift_roles: list<string>}  $type
      */
     private function moveChecklist(int $eventConfigurationId, string $checklistType, array $type): void
     {

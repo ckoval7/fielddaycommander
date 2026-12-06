@@ -83,7 +83,7 @@
                         <div class="text-sm text-base-content/60">Expected Delivery</div>
                         <div class="font-semibold text-sm mt-1">
                             @if($detailCommitment->expected_delivery_at)
-                                {{ $detailCommitment->expected_delivery_at->format('M j, Y g:i A') }}
+                                {{ toLocalTime($detailCommitment->expected_delivery_at)?->format('M j, Y ' . timeFormat() . ' T') }}
                             @else
                                 <span class="text-base-content/70">Not set</span>
                             @endif
@@ -103,7 +103,7 @@
                         <div class="text-sm text-base-content/60">Committed</div>
                         <div class="font-semibold text-sm mt-1">
                             @if($detailCommitment->committed_at)
-                                {{ $detailCommitment->committed_at->format('M j, Y g:i A') }}
+                                {{ toLocalTime($detailCommitment->committed_at)?->format('M j, Y ' . timeFormat() . ' T') }}
                             @else
                                 <span class="text-base-content/70">Unknown</span>
                             @endif
@@ -134,7 +134,7 @@
                     <div>Assigned by {{ $detailCommitment->assignedBy->call_sign ?? $detailCommitment->assignedBy->first_name }}</div>
                 @endif
                 @if($detailCommitment->statusChangedBy && $detailCommitment->status_changed_at)
-                    <div>Last status change by {{ $detailCommitment->statusChangedBy->call_sign ?? $detailCommitment->statusChangedBy->first_name }} on {{ $detailCommitment->status_changed_at->format('M j, Y g:i A') }}</div>
+                    <div>Last status change by {{ $detailCommitment->statusChangedBy->call_sign ?? $detailCommitment->statusChangedBy->first_name }} on {{ toLocalTime($detailCommitment->status_changed_at)?->format('M j, Y ' . timeFormat() . ' T') }}</div>
                 @endif
             </div>
         </div>

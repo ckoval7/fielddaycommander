@@ -96,6 +96,37 @@ describe('list display', function () {
             ->assertSee('W1AW');
     });
 
+    test('a linked event manages the guestbook it shares with its primary event', function () {
+        $this->actingAs($this->admin);
+
+        $linked = Event::factory()->create([
+            'start_time' => $this->event->start_time,
+            'end_time' => $this->event->end_time,
+            'linked_event_id' => $this->event->id,
+        ]);
+        $linkedConfig = EventConfiguration::factory()->create([
+            'event_id' => $linked->id,
+            'guestbook_enabled' => false,
+        ]);
+
+        GuestbookEntry::factory()->create([
+            'event_configuration_id' => $this->eventConfig->id,
+            'first_name' => 'Primary',
+            'last_name' => 'Visitor',
+        ]);
+        GuestbookEntry::factory()->create([
+            'event_configuration_id' => $linkedConfig->id,
+            'first_name' => 'Linked',
+            'last_name' => 'Visitor',
+        ]);
+
+        Livewire::test(GuestbookManager::class, ['event' => $linked])
+            ->assertSet('eventConfig.id', $this->eventConfig->id)
+            ->assertSee('Primary Visitor')
+            ->assertSee('Linked Visitor')
+            ->assertDontSee('The guestbook is currently disabled');
+    });
+
     test('does not show entries from other events', function () {
         $this->actingAs($this->admin);
 

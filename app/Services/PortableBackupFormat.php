@@ -127,6 +127,7 @@ final class PortableBackupFormat
         'roles',
         'roll_call_stations',
         'roll_calls',
+        'saved_locations',
         'sections',
         'shift_assignments',
         'shift_roles',

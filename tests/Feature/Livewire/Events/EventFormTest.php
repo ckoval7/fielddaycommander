@@ -1944,3 +1944,153 @@ test('alternate power hint tells methane generators to tick Generator too', func
         ->assertSee('A methane generator counts as alternate power.')
         ->assertSeeHtml('Also tick <strong>Generator</strong>');
 });
+
+test('the event name field updates the year while typing', function () {
+    $this->actingAs($this->user);
+
+    Livewire::test(EventForm::class, ['mode' => 'create'])
+        ->assertSeeHtml('wire:model.live.debounce.500ms="name"')
+        ->assertSeeHtml('wire:model.live.blur="year"');
+});
+
+test('a hand-typed year wins over the year in the event name', function () {
+    $this->actingAs($this->user);
+
+    $component = Livewire::test(EventForm::class, ['mode' => 'create'])
+        ->set('event_type_id', $this->eventType->id)
+        ->set('year', 2025)
+        ->assertSet('yearEdited', true)
+        ->set('name', 'Field Day 2027')
+        ->assertSet('year', 2025);
+
+    // Clearing the year hands it back to the name.
+    $component->set('year', null)
+        ->assertSet('yearEdited', false)
+        ->assertSet('year', 2027);
+});
+
+test('the year follows the start date when the name has no year', function () {
+    $this->actingAs($this->user);
+
+    Livewire::test(EventForm::class, ['mode' => 'create'])
+        ->set('name', 'Club Field Day')
+        ->set('start_time', '2025-06-28 18:00:00')
+        ->assertSet('year', 2025);
+});
+
+test('a year in the name wins over the start date', function () {
+    $this->actingAs($this->user);
+
+    Livewire::test(EventForm::class, ['mode' => 'create'])
+        ->set('name', 'Field Day 2027')
+        ->set('start_time', '2025-06-28 18:00:00')
+        ->assertSet('year', 2027);
+});
+
+test('a new year moves default scoring rules to that year', function () {
+    $this->actingAs($this->user);
+
+    Livewire::test(EventForm::class, ['mode' => 'create'])
+        ->set('event_type_id', $this->eventType->id)
+        ->set('name', 'Field Day 2026')
+        ->assertSet('rules_version', '2026')
+        ->set('name', 'Field Day 2025')
+        ->assertSet('rules_version', '2025');
+});
+
+test('a hand-picked rules version stays when the year changes', function () {
+    $this->actingAs($this->user);
+
+    Livewire::test(EventForm::class, ['mode' => 'create'])
+        ->set('event_type_id', $this->eventType->id)
+        ->set('name', 'Field Day 2026')
+        ->set('rules_version', '2026')
+        ->assertSet('rulesVersionPicked', true)
+        ->set('name', 'Field Day 2025')
+        ->assertSet('year', 2025)
+        ->assertSet('rules_version', '2026');
+});
+
+test('a hand-typed year is saved with the event', function () {
+    $this->actingAs($this->user);
+
+    Livewire::test(EventForm::class, ['mode' => 'create'])
+        ->set('name', 'Club Field Day')
+        ->set('event_type_id', $this->eventType->id)
+        ->set('year', 2025)
+        ->set('start_time', '2025-06-28 18:00:00')
+        ->set('end_time', '2025-06-29 20:59:00')
+        ->set('callsign', 'W1AW')
+        ->set('section_id', $this->section->id)
+        ->set('operating_class_id', $this->operatingClassA->id)
+        ->set('transmitter_count', 1)
+        ->set('max_power_watts', 100)
+        ->set('uses_battery', true)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(Event::where('name', 'Club Field Day')->value('year'))->toBe(2025);
+});
+
+test('a saved year that differs from the name stays when the event is renamed', function () {
+    $this->actingAs($this->user);
+
+    $event = Event::factory()->create([
+        'name' => 'Field Day 2025 Encore',
+        'event_type_id' => $this->eventType->id,
+        'year' => 2026,
+        'start_time' => '2026-06-27 18:00:00',
+        'end_time' => '2026-06-28 20:59:00',
+    ]);
+    EventConfiguration::factory()->create(['event_id' => $event->id]);
+
+    Livewire::test(EventForm::class, ['mode' => 'edit', 'eventId' => $event->id])
+        ->assertSet('yearEdited', true)
+        ->set('name', 'Field Day 2025 Encore Night')
+        ->assertSet('year', 2026);
+});
+
+test('a saved year that matches the name still follows it when the event is renamed', function () {
+    $this->actingAs($this->user);
+
+    $event = Event::factory()->create([
+        'name' => 'Field Day 2026',
+        'event_type_id' => $this->eventType->id,
+        'year' => 2026,
+        'start_time' => '2026-06-27 18:00:00',
+        'end_time' => '2026-06-28 20:59:00',
+    ]);
+    EventConfiguration::factory()->create(['event_id' => $event->id]);
+
+    Livewire::test(EventForm::class, ['mode' => 'edit', 'eventId' => $event->id])
+        ->assertSet('yearEdited', false)
+        ->set('name', 'Field Day 2027')
+        ->assertSet('year', 2027);
+});
+
+test('event form saves the GOTA callsign and state in capitals', function () {
+    $this->actingAs($this->user);
+
+    Livewire::test(EventForm::class, ['mode' => 'create'])
+        ->set('name', 'Lowercase Event')
+        ->set('event_type_id', $this->eventType->id)
+        ->set('start_time', '2025-06-28 18:00:00')
+        ->set('end_time', '2025-06-29 20:59:00')
+        ->set('callsign', 'w1aw')
+        ->set('section_id', $this->section->id)
+        ->set('operating_class_id', $this->operatingClassA->id)
+        ->set('transmitter_count', 2)
+        ->set('max_power_watts', 100)
+        ->set('uses_battery', true)
+        ->set('has_gota_station', true)
+        ->set('gota_callsign', ' k1got ')
+        ->set('city', 'Hartford')
+        ->set('state', 'ct')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $configuration = Event::where('name', 'Lowercase Event')->first()->eventConfiguration;
+
+    expect($configuration->gota_callsign)->toBe('K1GOT')
+        ->and($configuration->state)->toBe('CT');
+});

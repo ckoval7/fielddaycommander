@@ -6,6 +6,7 @@
 namespace App\Livewire\Events;
 
 use App\Enums\VisitorCategory;
+use App\Livewire\Concerns\DeletesSiteEvents;
 use App\Livewire\Concerns\HasBandModeGrid;
 use App\Models\AuditLog;
 use App\Models\Band;
@@ -14,7 +15,6 @@ use App\Models\Contact;
 use App\Models\EquipmentEvent;
 use App\Models\Event;
 use App\Models\EventConfiguration;
-use App\Models\GuestbookEntry;
 use App\Models\Mode;
 use App\Models\Station;
 use App\Scoring\Dto\Nomenclature;
@@ -32,6 +32,7 @@ use Livewire\Component;
 class EventDashboard extends Component
 {
     use AuthorizesRequests;
+    use DeletesSiteEvents;
     use HasBandModeGrid;
 
     public Event $event;
@@ -140,7 +141,9 @@ class EventDashboard extends Component
     #[Computed]
     public function guestbookStats(): array
     {
-        if (! $this->config()?->guestbook_enabled) {
+        $guestbookConfig = $this->config()?->guestbookConfiguration();
+
+        if (! $guestbookConfig?->guestbook_enabled) {
             return [
                 'total' => 0,
                 'elected_official' => null,
@@ -149,13 +152,12 @@ class EventDashboard extends Component
             ];
         }
 
-        $configId = $this->config()->id;
         $bonusCategories = $this->event->guestbookBonusCategories();
 
-        $total = GuestbookEntry::where('event_configuration_id', $configId)->count();
+        $total = $guestbookConfig->siteGuestbookEntries()->count();
 
         $visited = fn (VisitorCategory $category): ?bool => in_array($category, $bonusCategories, true)
-            ? GuestbookEntry::where('event_configuration_id', $configId)
+            ? $guestbookConfig->siteGuestbookEntries()
                 ->where('visitor_category', $category)
                 ->where('is_verified', true)
                 ->exists()
@@ -466,6 +468,11 @@ class EventDashboard extends Component
         $this->authorize('delete-events');
 
         $event = $this->event;
+
+        if ($this->offerSiteDeleteChoices($event)) {
+            return;
+        }
+
         $hasContacts = $event->eventConfiguration?->hasContacts() ?? false;
 
         AuditLog::log('event.deleted', auditable: $event, oldValues: [
@@ -482,6 +489,12 @@ class EventDashboard extends Component
             session()->flash('toast', ['title' => 'Event Deleted', 'description' => "Event '{$event->name}' has been permanently deleted.", 'type' => 'success']);
         }
 
+        $this->redirect(route('events.index'), navigate: true);
+    }
+
+    protected function siteEventDeleted(string $message): void
+    {
+        session()->flash('toast', ['title' => 'Event Deleted', 'description' => $message, 'type' => 'success']);
         $this->redirect(route('events.index'), navigate: true);
     }
 

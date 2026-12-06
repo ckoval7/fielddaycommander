@@ -44,7 +44,7 @@ at an existing server through `externalDatabase` or `externalRedis`.
 | `app.key` | Laravel encryption key. Generated on first install when blank. | `""` |
 | `image.repository` | Container image. | `ghcr.io/ckoval7/fielddaycommander` |
 | `image.tag` | Image tag. Defaults to the chart's `appVersion`. | `""` |
-| `app.trustedProxies` | Proxies whose forwarded client IP and scheme are believed. | private ranges |
+| `app.trustedProxies` | Proxies whose forwarded client IP and scheme are believed. `cloudflare` stands for Cloudflare's edge ranges. | private ranges |
 | `ingress.enabled` | Expose through an ingress controller. | `false` |
 | `ingress.maxBodySize` | Largest request body ingress-nginx accepts (photo uploads go up to 25 MB). Blank keeps the controller's limit. | `35m` |
 | `service.type` | Service type for the web interface. | `ClusterIP` |
@@ -66,6 +66,7 @@ at an existing server through `externalDatabase` or `externalRedis`.
 | `setup.existingSecret` | Secret with a `setup.json` that completes first-time setup on boot instead of the wizard. | `""` |
 | `app.systemAccountLocked` | Lock the SYSTEM account; open it with `php artisan user:sign-in-link`. | `false` |
 | `signInLinks.keySecret` | Secret with a `SIGN_IN_LINK_KEY` for links signed by an outside service. | `""` |
+| `callsignLookup.hamdbUrl` | Base URL for call sign lookups (`HAMDB_URL`). Leave empty to use the Field Day Commander mirror (callsign.fieldday.tools). | `""` |
 | `reverb.enabled` | Run the Reverb WebSocket server for live updates. | `true` |
 | `externalLoggers.enabled` | Expose the UDP and N3FJP TCP ports for radio logging software. | `true` |
 | `externalLoggers.n3fjp.enabled` | Publish the N3FJP TCP port as a hostPort. | `true` |
@@ -237,6 +238,22 @@ real one, say) fails with "provided port is already allocated". Give it other
 numbers under `externalLoggers.service.nodePorts`, or set them to `""` to let
 Kubernetes pick free ports, which `kubectl get svc <release>-fd-commander-udp`
 then shows.
+
+#### Running two callsigns
+
+When two events share one site (a second callsign, such as a WFDA entry),
+each callsign's loggers need their own ports, set in that event's **External
+Loggers** settings. Publish the second callsign's ports with
+`externalLoggers.extraUdpPorts` (N1MM, WSJT-X and UDP ADIF listeners) and
+`externalLoggers.extraN3fjpPorts` (N3FJP, published as hostPorts):
+
+```yaml
+externalLoggers:
+  extraUdpPorts: [12061, 2239, 2240]
+  extraN3fjpPorts: [1001]
+```
+
+Both lists are empty by default, so single-callsign installs don't change.
 
 ### Real-time updates
 

@@ -273,18 +273,21 @@
         @endif
 
         <x-slot:actions>
-            <x-button
-                label="Cancel"
-                wire:click="cancelTakeover"
-                class="w-full sm:w-auto"
-            />
-            <x-button
-                label="Take Over Station"
-                wire:click="confirmTakeover"
-                class="btn-warning w-full sm:w-auto"
-                icon="phosphor-arrow-clockwise"
-                spinner="confirmTakeover"
-            />
+            {{-- Stacked on phones so Cancel stays on screen --}}
+            <div class="flex flex-col sm:flex-row sm:justify-end gap-2 w-full">
+                <x-button
+                    label="Cancel"
+                    wire:click="cancelTakeover"
+                    class="w-full sm:w-auto"
+                />
+                <x-button
+                    label="Take Over Station"
+                    wire:click="confirmTakeover"
+                    class="btn-warning w-full sm:w-auto"
+                    icon="phosphor-arrow-clockwise"
+                    spinner="confirmTakeover"
+                />
+            </div>
         </x-slot:actions>
     </x-modal>
 </div>

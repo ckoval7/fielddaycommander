@@ -10,6 +10,7 @@
         <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between mb-6">
             <div>
                 <h1 class="text-2xl md:text-3xl font-bold">{{ $headerText }}</h1>
+                <x-site-events :event="$this->siteEvent" linked-only />
                 @if($isManual)
                     <span class="badge badge-warning mt-1">Manual Override Active</span>
                 @endif
@@ -69,7 +70,11 @@
                 <x-icon name="phosphor-cloud-duotone" class="w-16 h-16 mb-4 opacity-30" />
                 @if($canManageWeather)
                     <p class="text-lg font-medium text-base-content/70">No weather data yet.</p>
-                    <p class="text-sm mt-1 max-w-sm">Set the event’s latitude, longitude, and state in its configuration. Enable Open-Meteo in Manage Weather. The server needs internet access to fetch forecasts.</p>
+                    @if($this->hasLocation)
+                        <p class="text-sm mt-1 max-w-sm">The event’s location is set. Turn on Open-Meteo in Manage Weather if it’s off. The server needs internet access to fetch forecasts.</p>
+                    @else
+                        <p class="text-sm mt-1 max-w-sm">Set the latitude, longitude, and state in {{ $this->locationEventName ?? 'the event' }}’s settings. Turn on Open-Meteo in Manage Weather. The server needs internet access to fetch forecasts.</p>
+                    @endif
                 @else
                     <p class="text-lg font-medium text-base-content/70">No weather data available.</p>
                 @endif
@@ -234,7 +239,7 @@
                 @if($isManual)
                     Manual override active. Entered by {{ $manualOverride['updated_by'] ?? 'unknown' }}
                     @if(! empty($manualOverride['updated_at']))
-                        at {{ \Carbon\Carbon::parse($manualOverride['updated_at'])->format('M j, Y g:i A') }}
+                        at {{ toLocalTime(\Carbon\Carbon::parse($manualOverride['updated_at']))?->format('M j, Y ' . timeFormat() . ' T') }}
                     @endif
                 @elseif($lastFetch)
                     Updated {{ \Carbon\Carbon::parse($lastFetch)->diffForHumans() }} · Forecast: Open-Meteo · Alerts: NWS

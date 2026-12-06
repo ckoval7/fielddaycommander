@@ -26,16 +26,20 @@ class ScheduleTimeline extends Component
 
     public ?Event $event = null;
 
-    public ?EventConfiguration $eventConfig = null;
+    /**
+     * The configuration that owns the schedule: the site's primary event, so a
+     * linked event shows and edits the shifts it shares with its primary.
+     */
+    public ?EventConfiguration $scheduleConfig = null;
 
     public function mount(): void
     {
         $this->event = $this->getDefaultEvent();
-        $this->eventConfig = $this->event?->eventConfiguration;
+        $this->scheduleConfig = $this->event?->scheduleConfiguration();
 
-        // Seed default roles if none exist for this event config
-        if ($this->eventConfig && $this->eventConfig->shiftRoles()->count() === 0) {
-            ShiftRole::seedDefaults($this->eventConfig);
+        // Seed default roles if none exist; a linked event shares its primary's roles
+        if ($this->scheduleConfig && $this->event->linked_event_id === null && $this->scheduleConfig->shiftRoles()->count() === 0) {
+            ShiftRole::seedDefaults($this->scheduleConfig);
         }
     }
 
@@ -46,8 +50,9 @@ class ScheduleTimeline extends Component
     #[Computed]
     public function interestFormOpen(): bool
     {
-        return $this->eventConfig !== null
-            && app(EventContextService::class)->getOpenInterestEvent()?->id === $this->eventConfig->event_id;
+        return $this->scheduleConfig !== null
+            && ($this->event?->isSiblingOf(app(EventContextService::class)->getOpenInterestEvent()) ?? false)
+            && ! $this->scheduleConfig->shifts()->where('is_open', true)->exists();
     }
 
     /**
@@ -58,12 +63,12 @@ class ScheduleTimeline extends Component
     #[Computed]
     public function filteredShifts(): Collection
     {
-        if (! $this->eventConfig) {
+        if (! $this->scheduleConfig) {
             return collect();
         }
 
         $query = Shift::query()
-            ->forEvent($this->eventConfig->id)
+            ->forEvent($this->scheduleConfig->id)
             ->with(['shiftRole', 'assignments.user']);
 
         $this->applyShiftFilters($query);
@@ -94,14 +99,14 @@ class ScheduleTimeline extends Component
     #[Computed]
     public function shiftsByRole(): array
     {
-        if (! $this->eventConfig) {
+        if (! $this->scheduleConfig) {
             return [];
         }
 
         $shifts = $this->filteredShifts;
 
         $roles = ShiftRole::query()
-            ->forEvent($this->eventConfig->id)
+            ->forEvent($this->scheduleConfig->id)
             ->ordered()
             ->get();
 
@@ -129,14 +134,14 @@ class ScheduleTimeline extends Component
     #[Computed]
     public function myAssignments(): Collection
     {
-        if (! $this->eventConfig) {
+        if (! $this->scheduleConfig) {
             return collect();
         }
 
         return ShiftAssignment::query()
             ->forUser(auth()->id())
             ->whereHas('shift', function ($query) {
-                $query->where('event_configuration_id', $this->eventConfig->id);
+                $query->where('event_configuration_id', $this->scheduleConfig->id);
             })
             ->with(['shift.shiftRole'])
             ->get();

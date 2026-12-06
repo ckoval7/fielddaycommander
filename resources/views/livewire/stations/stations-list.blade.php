@@ -164,7 +164,7 @@
                                     <p class="text-xs sm:text-sm mt-1 break-words">{{ $station->unavailable_note }}</p>
                                 @endif
                                 <p class="text-xs text-base-content/60 mt-1">
-                                    Since {{ $station->unavailable_since?->format('M j, H:i') }}
+                                    Since {{ toLocalTime($station->unavailable_since)?->format('M j, ' . timeFormat() . ' T') }}
                                     @if($station->unavailableBy)
                                         by {{ $station->unavailableBy->call_sign }}
                                     @endif

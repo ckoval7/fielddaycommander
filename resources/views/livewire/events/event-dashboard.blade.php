@@ -8,8 +8,8 @@
     <!-- Header Section -->
     <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <div class="flex-1">
-            <div class="flex items-center gap-3 mb-2">
-                <h1 class="text-3xl font-bold">{{ $event->name }}</h1>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mb-2">
+                <h1 class="text-3xl font-bold min-w-0 break-words">{{ $event->name }}</h1>
                 <x-badge value="{{ $event->eventType->name ?? 'N/A' }}" class="badge-outline" />
                 @if($event->status === 'active')
                     <x-badge value="Active" class="badge-success" />
@@ -64,7 +64,7 @@
                     type="button"
                     class="btn btn-outline btn-error"
                     wire:click="delete"
-                    wire:confirm="Delete '{{ $event->name }}'? {{ $event->eventConfiguration?->hasContacts() ? 'This event has contacts and will be archived.' : 'This event will be permanently deleted.' }}"
+                    @if($event->linked_event_id !== null || ! $event->linkedEvents()->exists()) wire:confirm="Delete '{{ $event->name }}'? {{ $event->eventConfiguration?->hasContacts() ? 'This event has contacts and will be archived.' : 'This event will be permanently deleted.' }}" @endif
                 >
                     <x-icon name="phosphor-trash" class="w-5 h-5" />
                     Delete
@@ -292,7 +292,7 @@
                     @endif
                 </x-card>
 
-                @if($event->eventConfiguration && $event->eventConfiguration->guestbook_enabled)
+                @if($event->eventConfiguration?->guestbookConfiguration()->guestbook_enabled)
                     <!-- Guestbook Visitors Card -->
                     <x-card title="Guestbook Visitors" shadow>
                         <div class="space-y-4">
@@ -341,7 +341,7 @@
                                         label="Manage Guestbook"
                                         icon="phosphor-book-open"
                                         class="btn-outline btn-sm w-full"
-                                        link="{{ route('events.guestbook', ['event' => $event->id]) }}"
+                                        link="{{ route('events.guestbook', ['event' => $event->siteEvent()->id]) }}"
                                         wire:navigate
                                     />
                                 </div>
@@ -667,4 +667,5 @@
             </x-tab>
         @endcanany
     </x-tabs>
+    @include('livewire.events.partials.site-delete-modal')
 </div>

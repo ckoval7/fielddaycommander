@@ -210,9 +210,19 @@ class W1awBulletinForm extends Component
             ->findOrFail($bulletinId);
     }
 
+    /**
+     * The event whose bulletin schedule this page shows. Linked events at one
+     * site share the primary event's schedule; each callsign still records
+     * its own copy of the bulletin.
+     */
+    protected function scheduleEventId(): int
+    {
+        return $this->event->siteEvent()->id;
+    }
+
     public function getScheduleEntriesProperty(): Collection
     {
-        return BulletinScheduleEntry::forEvent($this->event->id)
+        return BulletinScheduleEntry::forEvent($this->scheduleEventId())
             ->orderBy('scheduled_at')
             ->get();
     }
@@ -222,7 +232,10 @@ class W1awBulletinForm extends Component
         return $this->scheduleEntries->where('scheduled_at', '>', appNow())->first();
     }
 
-    public function addScheduleEntry(): void
+    /**
+     * Add a transmission, or save the one being edited.
+     */
+    public function saveScheduleEntry(): void
     {
         if (! auth()->user()->can('manage-bulletins')) {
             abort(403);
@@ -236,19 +249,26 @@ class W1awBulletinForm extends Component
             'scheduleNotes' => 'nullable|string|max:500',
         ]);
 
-        BulletinScheduleEntry::create([
-            'event_id' => $this->event->id,
+        $attributes = [
             'scheduled_at' => $this->scheduleScheduledAt,
             'mode' => $this->scheduleMode,
             'frequencies' => $this->scheduleFrequencies,
             'source' => $this->scheduleSource,
             'notes' => $this->scheduleNotes ?: null,
-            'created_by' => auth()->id(),
-        ]);
+        ];
 
-        $this->reset(['scheduleMode', 'scheduleFrequencies', 'scheduleScheduledAt', 'scheduleNotes']);
-        $this->scheduleSource = $this->defaultScheduleSource();
-        $this->dispatch('toast', title: 'Transmission added', type: 'success');
+        if ($this->editingEntryId !== null) {
+            BulletinScheduleEntry::forEvent($this->scheduleEventId())->findOrFail($this->editingEntryId)->update($attributes);
+        } else {
+            BulletinScheduleEntry::create($attributes + [
+                'event_id' => $this->scheduleEventId(),
+                'created_by' => auth()->id(),
+            ]);
+        }
+
+        $title = $this->editingEntryId !== null ? 'Transmission updated' : 'Transmission added';
+        $this->cancelEditScheduleEntry();
+        $this->dispatch('toast', title: $title, type: 'success');
     }
 
     public function editScheduleEntry(int $entryId): void
@@ -257,42 +277,13 @@ class W1awBulletinForm extends Component
             abort(403);
         }
 
-        $entry = BulletinScheduleEntry::forEvent($this->event->id)->findOrFail($entryId);
+        $entry = BulletinScheduleEntry::forEvent($this->scheduleEventId())->findOrFail($entryId);
         $this->editingEntryId = $entry->id;
         $this->scheduleMode = $entry->mode;
         $this->scheduleFrequencies = $entry->frequencies;
         $this->scheduleSource = $entry->source;
         $this->scheduleScheduledAt = $entry->scheduled_at->format(self::TIME_FORMAT);
         $this->scheduleNotes = $entry->notes ?? '';
-    }
-
-    public function updateScheduleEntry(): void
-    {
-        if (! auth()->user()->can('manage-bulletins')) {
-            abort(403);
-        }
-
-        $this->validate([
-            'scheduleMode' => 'required|in:cw,digital,phone',
-            'scheduleFrequencies' => 'required|string|max:255',
-            'scheduleScheduledAt' => 'required|date',
-            'scheduleSource' => $this->scheduleSourceRules(),
-            'scheduleNotes' => 'nullable|string|max:500',
-        ]);
-
-        $entry = BulletinScheduleEntry::forEvent($this->event->id)->findOrFail($this->editingEntryId);
-        $entry->update([
-            'scheduled_at' => $this->scheduleScheduledAt,
-            'mode' => $this->scheduleMode,
-            'frequencies' => $this->scheduleFrequencies,
-            'source' => $this->scheduleSource,
-            'notes' => $this->scheduleNotes ?: null,
-        ]);
-
-        $this->editingEntryId = null;
-        $this->reset(['scheduleMode', 'scheduleFrequencies', 'scheduleScheduledAt', 'scheduleNotes']);
-        $this->scheduleSource = $this->defaultScheduleSource();
-        $this->dispatch('toast', title: 'Transmission updated', type: 'success');
     }
 
     public function cancelEditScheduleEntry(): void
@@ -308,7 +299,7 @@ class W1awBulletinForm extends Component
             abort(403);
         }
 
-        BulletinScheduleEntry::forEvent($this->event->id)->findOrFail($entryId)->delete();
+        BulletinScheduleEntry::forEvent($this->scheduleEventId())->findOrFail($entryId)->delete();
         $this->dispatch('toast', title: 'Transmission deleted', type: 'success');
     }
 
@@ -374,7 +365,7 @@ class W1awBulletinForm extends Component
             abort(403);
         }
 
-        $entries = BulletinScheduleEntry::forEvent($this->event->id)->orderBy('scheduled_at')->get();
+        $entries = BulletinScheduleEntry::forEvent($this->scheduleEventId())->orderBy('scheduled_at')->get();
         $filename = Str::slug($this->event->name ?: 'event').'-bulletin-schedule.csv';
 
         return response()->streamDownload(function () use ($csv, $entries): void {

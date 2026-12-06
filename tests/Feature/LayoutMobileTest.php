@@ -76,3 +76,22 @@ test('touch-height menu rows keep their labels vertically centered', function ()
 
     expect($css)->toMatch('/\.menu :where\(li:not\(\.menu-title\) > :is\(a, button, summary\)\),\s*\.menu :where\(li:not\(\.menu-title\) > details > summary\) \{[^}]*min-height: 2\.75rem;[^}]*align-content: center;/');
 });
+
+test('modal action buttons wrap instead of running off a phone screen', function () {
+    $css = file_get_contents(resource_path('css/app.css'));
+
+    expect($css)->toMatch('/\n\.modal-action \{[^}]*flex-wrap: wrap;/');
+});
+
+test('long modals scroll their body and keep the action buttons in view', function () {
+    $css = file_get_contents(resource_path('css/app.css'));
+
+    expect($css)->toMatch('/\\.modal-box:not\\(\\.\\\\!overflow-visible\\):has\\(> \\.modal-action\\) \\{[^}]*display: flex;[^}]*flex-direction: column;/')
+        ->and($css)->toMatch('/> :is\\(div:has\\(\\+ \\.modal-action\\), div:has\\(\\+ hr \\+ \\.modal-action\\)\\) \\{[^}]*min-height: 0;[^}]*overflow-y: auto;/');
+});
+
+test('a select after an icon ends before the dropdown arrow', function () {
+    $css = file_get_contents(resource_path('css/app.css'));
+
+    expect($css)->toMatch('/\\.select > :not\\(select\\) \\+ select \\{[^}]*flex: 1 1 0%;[^}]*width: 0;[^}]*padding-inline: 0 2\\.25rem;[^}]*overflow: clip;[^}]*overflow-clip-margin: content-box;/');
+});

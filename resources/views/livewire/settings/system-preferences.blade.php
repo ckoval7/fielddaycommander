@@ -109,6 +109,16 @@
     </x-card>
 
     <x-card>
+        <x-slot:title>Call Sign Lookup</x-slot:title>
+
+        <x-toggle
+            label="Suggest names from call signs"
+            wire:model="callsign_lookup"
+            hint="Suggests names and license classes from HamDB.org or your own server."
+        />
+    </x-card>
+
+    <x-card>
         <x-slot:title>Contact Information</x-slot:title>
 
         <x-input

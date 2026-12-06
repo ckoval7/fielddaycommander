@@ -47,4 +47,14 @@ return [
         'bind_address' => env('EXTERNAL_LOGGER_BIND_ADDRESS', '0.0.0.0'),
     ],
 
+    /*
+     * HamDB-compatible callbook used to suggest names from call signs (turned
+     * on and off in System Preferences). Empty uses the Field Day Commander
+     * mirror. Point HAMDB_URL at any server that serves the same
+     * /v1/{call}/json/{app} API, such as https://api.hamdb.org.
+     */
+    'hamdb' => [
+        'url' => env('HAMDB_URL') ?: 'https://callsign.fieldday.tools',
+    ],
+
 ];

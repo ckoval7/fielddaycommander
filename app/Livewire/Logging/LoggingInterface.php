@@ -14,6 +14,7 @@ use App\Livewire\Logging\Concerns\HasRecentContactNumbers;
 use App\Models\AuditLog;
 use App\Models\Band;
 use App\Models\Contact;
+use App\Models\Event;
 use App\Models\Mode;
 use App\Models\OperatingSession;
 use App\Models\User;
@@ -21,6 +22,7 @@ use App\Services\BandModeSwitchService;
 use App\Services\BandResolverService;
 use App\Services\DuplicateCheckService;
 use App\Services\EmptySessionPruner;
+use App\Services\EventContextService;
 use App\Services\ExchangeParserService;
 use App\Services\LoggingWarningService;
 use App\Support\AdvancedContactFields;
@@ -78,6 +80,11 @@ class LoggingInterface extends Component
         }
 
         $event = $operatingSession->station->eventConfiguration?->event;
+
+        // Opening a session at the other call of a linked site switches this
+        // browser to that call, so the header matches where contacts go.
+        app(EventContextService::class)->followEvent($event);
+
         if (! $event || Carbon::parse($event->operatingEndsAt())->lt(appNow())) {
             $operatingSession->update(['end_time' => $event?->operatingEndsAt() ?? appNow()]);
             $this->redirect(route('logging.station-select'), navigate: true);
@@ -282,6 +289,31 @@ class LoggingInterface extends Component
             'session_id' => $session->id,
             'url' => route('logging.session', $session),
         ];
+    }
+
+    /**
+     * Contacts logged since the operator sat down, carried across band and
+     * mode switches, which each start a new session.
+     */
+    public function runQsoCount(): int
+    {
+        $earlierIds = $this->operatingSession->switchChainIds();
+
+        $earlier = $earlierIds === []
+            ? 0
+            : (int) OperatingSession::query()->whereKey($earlierIds)->sum('qso_count');
+
+        return $earlier + (int) $this->operatingSession->qso_count;
+    }
+
+    /**
+     * Sample callsign, class and section for this session's event, shown as
+     * the exchange placeholder and help text.
+     */
+    #[Computed]
+    public function exchangeExample(): string
+    {
+        return Event::exchangeExampleFor($this->operatingSession->station->eventConfiguration?->event?->eventType?->code);
     }
 
     /**

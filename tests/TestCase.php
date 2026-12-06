@@ -17,5 +17,8 @@ abstract class TestCase extends BaseTestCase
 
         // Fail loudly if a test reaches a real external API without an Http::fake().
         Http::preventStrayRequests();
+
+        // Forms look up call signs as they're typed; tests opt back in.
+        config(['services.hamdb.url' => null]);
     }
 }

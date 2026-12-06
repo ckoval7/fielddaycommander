@@ -1352,3 +1352,13 @@ test('create modal closes and the email failure is reported when the invitation 
 
     expect(User::where('call_sign', 'W1AW')->exists())->toBeTrue();
 });
+
+test('a new user starts with the Operator role selected', function () {
+    Role::firstOrCreate(['name' => 'Config Only', 'guard_name' => 'web']);
+
+    $this->actingAs($this->admin);
+
+    Livewire::test(UserManagement::class)
+        ->call('openCreateModal')
+        ->assertSet('role_id', $this->roles['Operator']->id);
+});

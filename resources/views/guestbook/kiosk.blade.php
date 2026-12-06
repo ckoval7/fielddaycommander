@@ -11,7 +11,16 @@ Like the TV dashboard it reloads itself on a 419 rather than leaving the page.
 --}}
 @php
     // The same check the form makes: a running event, or one in its setup window
-    $guestbookOpen = app(\App\Services\EventContextService::class)->getOpenGuestbookEvent() !== null;
+    $guestbookEvent = app(\App\Services\EventContextService::class)->getOpenGuestbookEvent();
+    $guestbookOpen = $guestbookEvent !== null;
+
+    // Visitors should see whose station this is: the site's logo, name and event.
+    $siteName = \App\Models\Setting::get('site_name') ?: config('app.name');
+    $siteLogoPath = \App\Models\Setting::get('site_logo_path');
+    $logoUrl = $siteLogoPath && \Illuminate\Support\Facades\Storage::disk('public')->exists($siteLogoPath)
+        ? \Illuminate\Support\Facades\Storage::url($siteLogoPath)
+        : null;
+    $eventName = $guestbookEvent?->siteDisplayName();
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-reload-on-session-expiry>
@@ -30,7 +39,15 @@ Like the TV dashboard it reloads itself on a 419 rather than leaving the page.
                 </div>
             </div>
         @else
-            <h1 class="text-3xl font-bold">Sign Our Guestbook</h1>
+            <div class="flex items-center gap-4">
+                @if ($logoUrl)
+                    <img src="{{ $logoUrl }}" alt="" class="w-16 h-16 sm:w-20 sm:h-20 object-contain shrink-0">
+                @endif
+                <div class="min-w-0">
+                    <div class="text-lg sm:text-xl font-semibold text-base-content/80 break-words">{{ $siteName }}@if ($eventName && $eventName !== $siteName) · {{ $eventName }}@endif</div>
+                    <h1 class="text-3xl font-bold">Sign Our Guestbook</h1>
+                </div>
+            </div>
             <section class="mx-auto max-w-3xl">
                 <livewire:guestbook.guestbook-form kiosk />
             </section>

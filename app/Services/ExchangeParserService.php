@@ -5,6 +5,7 @@
 
 namespace App\Services;
 
+use App\Models\Event;
 use App\Models\EventType;
 use App\Models\OperatingClass;
 use App\Models\Section;
@@ -58,7 +59,7 @@ class ExchangeParserService
             'errors' => [],
         ];
 
-        $tokens = $this->tokenize($input, $result['errors']);
+        $tokens = $this->tokenize($input, $result['errors'], $eventTypeId);
 
         if ($tokens !== null
             && $this->applyCallsign($tokens[0], $result)
@@ -76,7 +77,7 @@ class ExchangeParserService
      * @param  array<string>  $errors
      * @return array{0: string, 1: string, 2: string}|null
      */
-    private function tokenize(string $input, array &$errors): ?array
+    private function tokenize(string $input, array &$errors, ?int $eventTypeId = null): ?array
     {
         $input = trim($input);
 
@@ -89,8 +90,9 @@ class ExchangeParserService
         $tokens = preg_split('/\s+/', self::normalize($input));
 
         if (count($tokens) !== 3) {
+            $eventTypeCode = $eventTypeId === null ? null : $this->eventTypeCode($eventTypeId);
             $errors[] = count($tokens) < 3
-                ? 'Enter callsign, class, and section (e.g. W1AW 3A CT)'
+                ? 'Enter callsign, class, and section (e.g. '.Event::exchangeExampleFor($eventTypeCode).')'
                 : 'Use only callsign, class, and section';
 
             return null;
