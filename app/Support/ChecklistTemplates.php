@@ -544,12 +544,15 @@ class ChecklistTemplates
         if ($template['shift_roles'] !== []) {
             // The ARRL lists are limited to their safety role, so make sure the
             // event has its default roles before looking them up.
-            if (! $eventConfiguration->shiftRoles()->withTrashed()->exists()) {
-                ShiftRole::seedDefaults($eventConfiguration);
+            // A linked event uses its site's schedule, so its roles too.
+            $scheduleConfiguration = $eventConfiguration->scheduleConfiguration();
+
+            if (! $scheduleConfiguration->shiftRoles()->withTrashed()->exists()) {
+                ShiftRole::seedDefaults($scheduleConfiguration);
             }
 
             $checklist->shiftRoles()->sync(
-                ShiftRole::where('event_configuration_id', $eventConfiguration->id)
+                ShiftRole::where('event_configuration_id', $scheduleConfiguration->id)
                     ->whereIn('name', $template['shift_roles'])
                     ->pluck('id')
             );

@@ -6,6 +6,7 @@
 use App\Models\Checklist;
 use App\Models\ChecklistItem;
 use App\Models\ChecklistRun;
+use App\Models\Event;
 use App\Models\EventConfiguration;
 use App\Models\OperatingClass;
 use App\Models\Shift;
@@ -149,5 +150,46 @@ describe('templates', function () {
 
         expect($copy->bonus_code)->toBeNull()
             ->and($copy->items()->count())->toBe(15);
+    });
+});
+
+describe('linked events', function () {
+    beforeEach(function () {
+        $linkedEvent = Event::factory()->create(['linked_event_id' => $this->eventConfig->event_id]);
+        $this->linkedConfig = EventConfiguration::factory()->publicService()->create(['event_id' => $linkedEvent->id]);
+    });
+
+    test('a linked event\'s checklists take the people on the site\'s shared schedule', function () {
+        $checklist = Checklist::factory()->perPerson()->create(['event_configuration_id' => $this->linkedConfig->id]);
+        $run = ChecklistRun::factory()->create(['checklist_id' => $checklist->id]);
+
+        expect($this->service->canAnswer($this->volunteer, $run))->toBeTrue()
+            ->and($this->service->canAnswer($this->stranger, $run))->toBeFalse()
+            ->and($this->service->peopleFor($checklist)->pluck('id')->all())->toBe([$this->volunteer->id]);
+    });
+
+    test('a linked event\'s checklist limited to a role takes whoever holds it on the site\'s schedule', function () {
+        $role = ShiftRole::factory()->create(['event_configuration_id' => $this->eventConfig->id]);
+        $checklist = Checklist::factory()->create(['event_configuration_id' => $this->linkedConfig->id]);
+        $checklist->shiftRoles()->attach($role);
+        $officer = User::factory()->create();
+        ShiftAssignment::factory()->create([
+            'shift_id' => Shift::factory()->create(['event_configuration_id' => $this->eventConfig->id, 'shift_role_id' => $role->id])->id,
+            'user_id' => $officer->id,
+            'status' => ShiftAssignment::STATUS_SCHEDULED,
+        ]);
+        $run = ChecklistRun::factory()->create(['checklist_id' => $checklist->id]);
+
+        expect($this->service->canAnswer($officer, $run))->toBeTrue()
+            ->and($this->service->canAnswer($this->volunteer, $run))->toBeFalse();
+    });
+
+    test('a template on a linked event uses the site\'s roles instead of seeding its own', function () {
+        $officer = ShiftRole::factory()->create(['event_configuration_id' => $this->eventConfig->id, 'name' => 'Safety Officer']);
+
+        $checklist = ChecklistTemplates::create($this->linkedConfig->fresh(), 'arrl_safety_officer');
+
+        expect($checklist->shiftRoles->pluck('id')->all())->toBe([$officer->id])
+            ->and($this->linkedConfig->shiftRoles()->withTrashed()->exists())->toBeFalse();
     });
 });

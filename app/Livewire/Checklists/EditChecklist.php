@@ -77,7 +77,7 @@ class EditChecklist extends Component
     #[Computed]
     public function shiftRoleOptions(): Collection
     {
-        return ShiftRole::where('event_configuration_id', $this->checklist->event_configuration_id)
+        return ShiftRole::where('event_configuration_id', $this->checklist->eventConfiguration->scheduleConfiguration()->id)
             ->orderBy('sort_order')
             ->get(['id', 'name']);
     }

@@ -35,7 +35,7 @@ class TacticalCallsignResolver
             ->whereNotNull('tactical_callsign')
             ->pluck('tactical_callsign');
 
-        $roles = $config->shiftRoles()
+        $roles = $config->scheduleConfiguration()->shiftRoles()
             ->whereNotNull('tactical_callsign')
             ->pluck('tactical_callsign');
 
@@ -65,7 +65,7 @@ class TacticalCallsignResolver
             return $this->stationOperatorCallsign($station);
         }
 
-        $role = $this->matchByName($config->shiftRoles(), $name);
+        $role = $this->matchByName($config->scheduleConfiguration()->shiftRoles(), $name);
 
         return $role !== null ? $this->roleOperatorCallsign($config, $role) : null;
     }
@@ -122,7 +122,7 @@ class TacticalCallsignResolver
     {
         return ShiftAssignment::query()
             ->checkedIn()
-            ->whereHas('shift', fn ($query) => $query->forEvent($config->id)->forRole($role->id))
+            ->whereHas('shift', fn ($query) => $query->forEvent($config->scheduleConfiguration()->id)->forRole($role->id))
             ->with('user')
             ->latest('checked_in_at')
             ->first()

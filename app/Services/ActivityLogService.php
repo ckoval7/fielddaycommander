@@ -48,7 +48,7 @@ class ActivityLogService
             ->where(fn (Builder $query) => $query
                 ->whereHas('shiftAssignments', fn (Builder $q) => $q
                     ->where('status', '!=', ShiftAssignment::STATUS_NO_SHOW)
-                    ->whereHas('shift', fn (Builder $shift) => $shift->forEvent($config->id)))
+                    ->whereHas('shift', fn (Builder $shift) => $shift->forEvent($config->scheduleConfiguration()->id)))
                 ->orWhereIn('id', OperatingSession::query()
                     ->whereIn('station_id', $config->stations()->select('id'))
                     ->where('is_transcription', false)
@@ -221,7 +221,7 @@ class ActivityLogService
         return ShiftAssignment::query()
             ->where('user_id', $user->id)
             ->where('status', '!=', ShiftAssignment::STATUS_NO_SHOW)
-            ->whereHas('shift', fn (Builder $query) => $query->forEvent($config->id))
+            ->whereHas('shift', fn (Builder $query) => $query->forEvent($config->scheduleConfiguration()->id))
             ->with('shift.shiftRole')
             ->get();
     }

@@ -188,9 +188,11 @@ class IcsFormBuilder
             'Date/Time' => $this->now()->format(self::DATETIME_FORMAT),
         ];
 
+        $scheduleConfig = $config->scheduleConfiguration();
+
         $checkIns = ShiftAssignment::query()
             ->whereNotNull('checked_in_at')
-            ->whereHas('shift', fn ($query) => $this->shiftsInPeriod($query->forEvent($config->id), $period))
+            ->whereHas('shift', fn ($query) => $this->shiftsInPeriod($query->forEvent($scheduleConfig->id), $period))
             ->with(['user.credentials', 'shift.shiftRole'])
             ->orderBy('checked_in_at')
             ->get();
@@ -235,9 +237,11 @@ class IcsFormBuilder
             'DateTime_9' => $this->now()->format(self::DATETIME_FORMAT),
         ];
 
+        $scheduleConfig = $config->scheduleConfiguration();
+
         $entries = ShiftAssignment::query()
             ->where('status', '!=', ShiftAssignment::STATUS_NO_SHOW)
-            ->whereHas('shift', fn ($query) => $this->shiftsInPeriod($query->forEvent($config->id), $period))
+            ->whereHas('shift', fn ($query) => $this->shiftsInPeriod($query->forEvent($scheduleConfig->id), $period))
             ->whereHas('user')
             ->with(['user.credentials', 'shift.shiftRole'])
             ->get()
@@ -287,7 +291,7 @@ class IcsFormBuilder
     {
         $event = $config->event;
         $period ??= $this->wholeEvent($config);
-        $scheduleConfig = $event?->scheduleConfiguration() ?? $config;
+        $scheduleConfig = $config->scheduleConfiguration();
 
         $header = [
             '1 Incident Name' => (string) $event->name,

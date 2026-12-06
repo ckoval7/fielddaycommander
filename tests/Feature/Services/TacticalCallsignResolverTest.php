@@ -3,6 +3,7 @@
 // SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use App\Models\Event;
 use App\Models\EventConfiguration;
 use App\Models\OperatingSession;
 use App\Models\Shift;
@@ -93,4 +94,19 @@ test('tactical names list stations and roles once each, in natural order', funct
     ShiftRole::factory()->create(['event_configuration_id' => $this->config->id, 'tactical_callsign' => 'net control']);
 
     expect($this->resolver->tacticalNames($this->config)->all())->toBe(['Aid 2', 'Aid 10', 'Net Control']);
+});
+
+test('a linked event resolves role names from the site\'s shared schedule', function () {
+    $linkedEvent = Event::factory()->create(['linked_event_id' => $this->config->event_id]);
+    $linkedConfig = EventConfiguration::factory()->publicService()->create(['event_id' => $linkedEvent->id]);
+    $role = ShiftRole::factory()->create(['event_configuration_id' => $this->config->id, 'name' => 'Net Control Operator', 'tactical_callsign' => 'Net Control']);
+    ShiftAssignment::factory()->create([
+        'shift_id' => Shift::factory()->create(['event_configuration_id' => $this->config->id, 'shift_role_id' => $role->id])->id,
+        'user_id' => User::factory()->create(['call_sign' => 'K1NCS'])->id,
+        'status' => ShiftAssignment::STATUS_CHECKED_IN,
+        'checked_in_at' => now()->subHour(),
+    ]);
+
+    expect($this->resolver->resolve($linkedConfig->fresh(), 'Net Control'))->toBe('K1NCS')
+        ->and($this->resolver->tacticalNames($linkedConfig->fresh())->all())->toBe(['Net Control']);
 });

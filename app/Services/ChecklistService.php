@@ -99,7 +99,7 @@ class ChecklistService
             ->where(fn ($query) => $query
                 ->whereHas('shiftAssignments', fn ($q) => $q
                     ->where('status', '!=', ShiftAssignment::STATUS_NO_SHOW)
-                    ->whereHas('shift', fn ($s) => $s->where('event_configuration_id', $checklist->event_configuration_id)))
+                    ->whereHas('shift', fn ($s) => $s->where('event_configuration_id', $this->scheduleConfigurationId($checklist))))
                 ->orWhereIn('id', $startedIds))
             ->orderBy('call_sign')
             ->get(['id', 'call_sign', 'first_name', 'last_name']);
@@ -171,14 +171,14 @@ class ChecklistService
         }
 
         if ($roleIds->isNotEmpty()) {
-            return $this->hasShift($user, $checklist->event_configuration_id, $roleIds);
+            return $this->hasShift($user, $this->scheduleConfigurationId($checklist), $roleIds);
         }
 
         if ($checklist->scope === ChecklistScope::Person && $run->user_id === $user->id) {
             return true;
         }
 
-        return $user->can('manage-shifts') || $this->hasShift($user, $checklist->event_configuration_id);
+        return $user->can('manage-shifts') || $this->hasShift($user, $this->scheduleConfigurationId($checklist));
     }
 
     /**
@@ -269,11 +269,20 @@ class ChecklistService
             $roleNames = $source->shiftRoles()->pluck('name');
 
             if ($roleNames->isNotEmpty()) {
-                $copy->shiftRoles()->sync($target->shiftRoles()->whereIn('name', $roleNames)->pluck('id'));
+                $copy->shiftRoles()->sync($target->scheduleConfiguration()->shiftRoles()->whereIn('name', $roleNames)->pluck('id'));
             }
 
             return $copy;
         });
+    }
+
+    /**
+     * The configuration whose shifts and roles a checklist's people come
+     * from. A linked event shares its primary's schedule.
+     */
+    private function scheduleConfigurationId(Checklist $checklist): int
+    {
+        return $checklist->eventConfiguration->scheduleConfiguration()->id;
     }
 
     /**

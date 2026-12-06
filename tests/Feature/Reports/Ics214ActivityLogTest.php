@@ -21,6 +21,7 @@ use App\Models\ShiftAssignment;
 use App\Models\ShiftRole;
 use App\Models\Station;
 use App\Models\User;
+use App\Services\ActivityLogService;
 use App\Services\IcsFormBuilder;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
@@ -400,4 +401,33 @@ test('a wrapped entry moves to the next page rather than splitting across two', 
         ->and($second['DateTimeRow1_2'])->not->toBe('')
         ->and($second['Notable ActivitiesRow1_2'])->toStartWith('LONG MESSAGE')
         ->and($second['DateTimeRow2_2'])->toBe('');
+});
+
+test('a linked event\'s activity log uses the site\'s shared schedule', function () {
+    $linkedEvent = Event::factory()->publicService()->create([
+        'name' => 'City Marathon K1ABC',
+        'linked_event_id' => $this->event->id,
+        'start_time' => $this->event->start_time,
+        'end_time' => $this->event->end_time,
+    ]);
+    $linkedConfig = EventConfiguration::factory()->publicService()->create(['event_id' => $linkedEvent->id]);
+    $role = ShiftRole::factory()->create(['event_configuration_id' => $this->config->id, 'name' => 'Aid Station Operator']);
+    $shift = Shift::factory()->create([
+        'event_configuration_id' => $this->config->id,
+        'shift_role_id' => $role->id,
+        'start_time' => now()->subHours(5),
+        'end_time' => now()->addHour(),
+    ]);
+    ShiftAssignment::factory()->create([
+        'shift_id' => $shift->id,
+        'user_id' => $this->sam->id,
+        'status' => ShiftAssignment::STATUS_CHECKED_IN,
+        'checked_in_at' => now()->subHours(4),
+    ]);
+
+    $page = app(IcsFormBuilder::class)->ics214($linkedConfig->fresh(), $this->sam, $this->user)['pages'][0];
+
+    expect(app(ActivityLogService::class)->people($linkedConfig->fresh())->pluck('id')->all())->toBe([$this->sam->id])
+        ->and($page['4 ICS Position'])->toBe('Aid Station Operator')
+        ->and($page['Notable ActivitiesRow1'])->toBe('Checked in: Aid Station Operator shift');
 });

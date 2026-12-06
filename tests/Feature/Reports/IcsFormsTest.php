@@ -400,3 +400,31 @@ test('without periods the reports page has no period picker', function () {
         ->assertSet('icsPeriod', null)
         ->assertDontSeeHtml('data-testid="ics-period"');
 });
+
+test('a linked event\'s ICS-211 and ICS-205A list the site\'s shared schedule', function () {
+    $linkedEvent = Event::factory()->publicService()->create([
+        'name' => 'City Marathon K1ABC',
+        'linked_event_id' => $this->event->id,
+        'start_time' => $this->event->start_time,
+        'end_time' => $this->event->end_time,
+    ]);
+    $linkedConfig = EventConfiguration::factory()->publicService()->create(['event_id' => $linkedEvent->id, 'club_name' => 'Anytown ARES']);
+    $role = ShiftRole::factory()->create(['event_configuration_id' => $this->config->id, 'name' => 'Logger', 'tactical_callsign' => null]);
+    $shift = Shift::factory()->create(['event_configuration_id' => $this->config->id, 'shift_role_id' => $role->id]);
+    $sam = User::factory()->create(['first_name' => 'Sam', 'last_name' => 'Ray', 'call_sign' => 'K1SAM']);
+    ShiftAssignment::factory()->create([
+        'shift_id' => $shift->id,
+        'user_id' => $sam->id,
+        'status' => ShiftAssignment::STATUS_CHECKED_IN,
+        'checked_in_at' => now()->subHour(),
+    ]);
+
+    $builder = app(IcsFormBuilder::class);
+    $checkIns = $builder->ics211($linkedConfig->fresh(), $this->user)['pages'][0];
+    $commsList = $builder->ics205a($linkedConfig->fresh(), $this->user)['pages'][0];
+
+    expect($checkIns['R1 Resource Name or ID 1'])->toBe('K1SAM')
+        ->and($checkIns['R1 Incident Assignment 1'])->toBe('Logger')
+        ->and($commsList['Name AlphabetizedRow1'])->toBe('Ray, Sam, K1SAM')
+        ->and($commsList['Incident Assigned PositionRow1'])->toBe('Logger');
+});

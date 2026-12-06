@@ -346,6 +346,16 @@ class EventConfiguration extends Model
     }
 
     /**
+     * The configuration that holds the volunteer schedule this event shares
+     * with its site: the site's primary event's, or this one when it isn't
+     * linked. Shifts and shift roles live there.
+     */
+    public function scheduleConfiguration(): EventConfiguration
+    {
+        return $this->event?->scheduleConfiguration() ?? $this;
+    }
+
+    /**
      * The configuration that owns the guestbook this event shares with its
      * site: the site's primary event's, or this one when it isn't linked.
      * Its guestbook switch and location settings apply to every event at
@@ -353,7 +363,7 @@ class EventConfiguration extends Model
      */
     public function guestbookConfiguration(): EventConfiguration
     {
-        return $this->event?->scheduleConfiguration() ?? $this;
+        return $this->scheduleConfiguration();
     }
 
     /**
