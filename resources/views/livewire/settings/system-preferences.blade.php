@@ -118,6 +118,18 @@
         />
     </x-card>
 
+    @if(\App\Services\UpdateCheckService::isAllowed())
+        <x-card>
+            <x-slot:title>Updates</x-slot:title>
+
+            <x-toggle
+                label="Check for new versions"
+                wire:model="update_check"
+                hint="Field Day Commander checks fieldday.tools daily for the latest release. The check shares your app version and sends no club or personal details. It doesn't download or install updates."
+            />
+        </x-card>
+    @endif
+
     <x-card>
         <x-slot:title>Contact Information</x-slot:title>
 

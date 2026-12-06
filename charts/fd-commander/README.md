@@ -65,6 +65,7 @@ at an existing server through `externalDatabase` or `externalRedis`.
 | `networkPolicy.extraEgress` | Additional egress rules. | `[]` |
 | `setup.existingSecret` | Secret with a `setup.json` that completes first-time setup on boot instead of the wizard. | `""` |
 | `app.systemAccountLocked` | Lock the SYSTEM account; open it with `php artisan user:sign-in-link`. | `false` |
+| `app.updateCheck` | Check [fieldday.tools](https://fieldday.tools) daily for the latest release. The app version is sent in the `User-Agent` header. Set to `false` to disable checks and hide the switch in **System Preferences**. | `true` |
 | `signInLinks.keySecret` | Secret with a `SIGN_IN_LINK_KEY` for links signed by an outside service. | `""` |
 | `callsignLookup.hamdbUrl` | Base URL for call sign lookups (`HAMDB_URL`). Leave empty to use the Field Day Commander mirror (callsign.fieldday.tools). | `""` |
 | `reverb.enabled` | Run the Reverb WebSocket server for live updates. | `true` |

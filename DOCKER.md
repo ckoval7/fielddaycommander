@@ -100,6 +100,7 @@ These variables in `.env` are used by `docker-compose.yml`:
 | `SETUP_FILE` | *(empty)* | Path inside the container to a first-time setup JSON file. |
 | `SIGN_IN_LINK_KEY` | *(empty)* | Key an outside service can use to sign one-time links. Command-line links don't need it. |
 | `HAMDB_URL` | `https://callsign.fieldday.tools` | Base URL for call sign lookups. Set it to `https://api.hamdb.org` to use HamDB.org, or enter the URL of your own HamDB-compatible server. |
+| `UPDATE_CHECK` | `true` | Checks [fieldday.tools](https://fieldday.tools) daily for the latest release. The app version is sent in the `User-Agent` header. If the check runs offline, any previous result stays in effect and no error appears in the app. To stop daily checks, turn off **Check for new versions** under **System Preferences** > **Updates**, then click **Save Preferences**. Set `UPDATE_CHECK=false` to disable checks and hide the switch. |
 | `SIGN_IN_LINK_MAX_MINUTES` | `10` | Maximum lifetime of a one-time sign-in link, in minutes. |
 | `N3FJP_PORT` | `1000` | N3FJP TCP port published on the host and container. Set it in `.env` to match **TCP Port** on **External Loggers**, in the **N3FJP** card. |
 | `DB_DATABASE` | `fd_commander` | MySQL database name |

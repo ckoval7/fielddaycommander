@@ -7,6 +7,7 @@ namespace App\Services;
 
 use App\Enums\LicenseClass;
 use App\Models\Setting;
+use App\Support\UserAgent;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -27,14 +28,6 @@ class CallsignLookupService
      * product name and never identifies the club or the person.
      */
     protected const APP_NAME = 'fielddaycommander';
-
-    /**
-     * The public mirror only answers clients that name themselves this way.
-     * Like APP_NAME, it never identifies the club or the person.
-     */
-    protected const USER_AGENT_PRODUCT = 'FieldDayCommander';
-
-    protected const USER_AGENT_URL = 'https://fieldday.tools';
 
     protected const FOUND_TTL_SECONDS = 7 * 24 * 3600;
 
@@ -214,7 +207,7 @@ class CallsignLookupService
      */
     protected static function userAgent(): string
     {
-        return sprintf('%s/%s (+%s)', self::USER_AGENT_PRODUCT, config('app.version'), self::USER_AGENT_URL);
+        return UserAgent::value();
     }
 
     /**
