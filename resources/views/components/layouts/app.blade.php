@@ -168,6 +168,13 @@
         <livewire:components.system-account-banner />
     @endauth
 
+    {{-- Update Banner: a newer release, for admins --}}
+    @auth
+        @if(\App\Services\UpdateCheckService::isEnabled())
+            <livewire:components.update-banner />
+        @endif
+    @endauth
+
     {{-- Weather Alert Banner: pinned under the header so it shows at any scroll position --}}
     <div
         data-weather-alert-sticky

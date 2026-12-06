@@ -4,6 +4,7 @@
 
 ### Added
 
+- Field Day Commander now checks fieldday.tools once a day for a newer release. The check sends only your version number. If you can manage settings, you'll see a banner for newer releases with both version numbers and a **What's new** link to the release notes. Dismiss it until the next release, or for 7 days if the update includes security fixes you're missing. To stop the check, turn off **Check for new versions** in **System Preferences**, or set `UPDATE_CHECK=false` (`app.updateCheck` in Helm).
 - You can move your club from hosted Field Day Commander to a server at your operating site for the event. Once you've restored the move file on Windows or [Docker](DOCKER.md#run-a-hosted-clubs-event-on-docker), you can upload a backup from that server on the club management portal's **Local server** page to reopen your hosted site with your event data.
 
 ## 26.12.1 - 2026-12-05
