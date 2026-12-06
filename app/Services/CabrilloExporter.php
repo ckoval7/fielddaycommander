@@ -13,6 +13,18 @@ use Illuminate\Support\Facades\Log;
 class CabrilloExporter
 {
     /**
+     * Longest line the Cabrillo 3.0 spec allows.
+     */
+    private const MAX_LINE_LENGTH = 75;
+
+    /**
+     * Frequency field for a satellite contact logged without a dial frequency.
+     * Cabrillo has no satellite designator, so the uplink band is used, and
+     * most Field Day satellites (SO-50, the ISS, RS-44) take their uplink on 2m.
+     */
+    private const SATELLITE_FALLBACK_FREQUENCY = '144';
+
+    /**
      * Build a Cabrillo 3.0 log file for the given event configuration.
      */
     public function export(EventConfiguration $config): string
@@ -52,7 +64,8 @@ class CabrilloExporter
             $lines[] = $this->formatQso($config, $contact);
         }
 
-        $lines[] = 'END-OF-LOG:';
+        // The WFDA example log writes the tag with a trailing space.
+        $lines[] = $this->isWinterFieldDay($config) ? 'END-OF-LOG: ' : 'END-OF-LOG:';
 
         return implode("\r\n", $lines)."\r\n";
     }
@@ -110,8 +123,8 @@ class CabrilloExporter
                     $name = trim($op->gota_operator_first_name.' '.$op->gota_operator_last_name);
 
                     return $op->gota_operator_callsign ? "{$name} ({$op->gota_operator_callsign})" : $name;
-                })->implode(', ');
-                $lines[] = 'SOAPBOX: GOTA Operators: '.$opList;
+                })->all();
+                array_push($lines, ...$this->wrappedListLines('SOAPBOX: GOTA Operators:', 'SOAPBOX:', $opList));
             }
         }
 
@@ -145,7 +158,7 @@ class CabrilloExporter
 
         $operators = $this->operatorCallsigns($config);
         if ($operators !== []) {
-            $lines[] = 'OPERATORS: '.implode(', ', $operators);
+            array_push($lines, ...$this->wrappedListLines('OPERATORS:', 'OPERATORS:', $operators));
         }
 
         $contact = $config->createdBy;
@@ -161,6 +174,41 @@ class CabrilloExporter
         }
 
         return $lines;
+    }
+
+    /**
+     * Spread a comma-separated list over as many lines as it takes to keep
+     * each one within the spec's 75 characters. Lines that continue onto the
+     * next end with a comma.
+     *
+     * @param  list<string>  $items
+     * @return list<string>
+     */
+    private function wrappedListLines(string $firstPrefix, string $continuationPrefix, array $items): array
+    {
+        $lines = [];
+        $current = $firstPrefix;
+        $currentHasItems = false;
+
+        foreach ($items as $item) {
+            $candidate = $current.($currentHasItems ? ', ' : ' ').$item;
+
+            if ($currentHasItems && mb_strlen($candidate) + 1 > self::MAX_LINE_LENGTH) {
+                $lines[] = $current.',';
+                $current = $continuationPrefix;
+                $candidate = $current.' '.$item;
+            }
+
+            $current = $candidate;
+            $currentHasItems = true;
+        }
+
+        $lines[] = $current;
+
+        return array_map(
+            fn (string $line): string => mb_strimwidth($line, 0, self::MAX_LINE_LENGTH),
+            $lines,
+        );
     }
 
     private function isWinterFieldDay(EventConfiguration $config): bool
@@ -251,6 +299,10 @@ class CabrilloExporter
         $freqKhz = $this->cabrilloFrequency(
             $dialMhz !== null && $dialMhz < 1000 ? $dialMhz : $contact->band->frequency_mhz
         );
+
+        if ($freqKhz === 0 && ($contact->is_satellite || $contact->band->is_satellite)) {
+            $freqKhz = self::SATELLITE_FALLBACK_FREQUENCY;
+        }
         $mode = $this->cabrilloMode($contact->mode->category);
         $date = $contact->qso_time->format('Y-m-d');
         $time = $contact->qso_time->format('Hi');
