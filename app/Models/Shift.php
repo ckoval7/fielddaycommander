@@ -24,6 +24,7 @@ class Shift extends Model
     protected $fillable = [
         'event_configuration_id',
         'shift_role_id',
+        'reports_to_shift_role_id',
         'start_time',
         'end_time',
         'capacity',
@@ -56,6 +57,15 @@ class Shift extends Model
     public function shiftRole(): BelongsTo
     {
         return $this->belongsTo(ShiftRole::class);
+    }
+
+    /**
+     * The role this shift's volunteers report to. Whoever holds that role
+     * during the shift is the person to see.
+     */
+    public function reportsToRole(): BelongsTo
+    {
+        return $this->belongsTo(ShiftRole::class, 'reports_to_shift_role_id');
     }
 
     /**

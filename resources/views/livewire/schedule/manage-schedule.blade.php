@@ -95,6 +95,14 @@
                             </x-alert>
                         @endif
 
+                        {{-- More people report to a role at once than it can supervise --}}
+                        @foreach($this->spanOfControlWarnings as $warning)
+                            <x-alert icon="phosphor-users-four" class="alert-warning" data-testid="span-of-control-warning">
+                                <strong class="block">Too many volunteers for {{ $warning['role']->name }}</strong>
+                                {{ $warning['reports'] }} people report to {{ $warning['role']->name }} at {{ toLocalTime($warning['at'])->format('M j, '.timeFormat().' T') }}, with {{ $warning['supervisors'] === 0 ? 'nobody' : $warning['supervisors'] }} scheduled in that role. ICS allows up to {{ \App\Services\ReportingLineService::SPAN_OF_CONTROL }} people per supervisor. Add supervisors or split the shifts across roles.
+                            </x-alert>
+                        @endforeach
+
                         {{-- Shifts list --}}
                         @if($this->shifts->isEmpty())
                             <x-card shadow>
@@ -137,6 +145,9 @@
                                                     @if($shift->notes)
                                                         <span class="ml-2">| {{ $shift->notes }}</span>
                                                     @endif
+                                                </div>
+                                                <div class="mt-1">
+                                                    @include('livewire.schedule.partials.reports-to', ['role' => $shift->reportsToRole, 'people' => $this->supervisors[$shift->id] ?? collect()])
                                                 </div>
                                             </div>
 
@@ -522,6 +533,13 @@
                     maxlength="50"
                     hint="Optional. The net log shows whoever is checked in to this role under this name."
                 />
+                <x-select
+                    label="ICS-203 Position"
+                    wire:model="roleIcsPosition"
+                    :options="$this->icsPositionOptions()"
+                    placeholder="Agency or organization rep"
+                    hint="Optional. Pick where this role appears on the form."
+                />
                 @if($this->isScoredEvent)
                     <x-input
                         label="Bonus Points"
@@ -612,6 +630,15 @@
                     placeholder="Select a role"
                     required
                 />
+                <x-select
+                    label="Reports To"
+                    wire:model="shiftReportsToRoleId"
+                    :options="$this->roles"
+                    option-value="id"
+                    option-label="name"
+                    placeholder="No reporting role"
+                    hint="Optional. Pick the role volunteers report to."
+                />
                 <x-flatpickr
                     label="Start Time"
                     wire:model="shiftStartTime"
@@ -694,6 +721,15 @@
                     option-label="name"
                     placeholder="Select a role"
                     required
+                />
+                <x-select
+                    label="Reports To"
+                    wire:model="bulkReportsToRoleId"
+                    :options="$this->roles"
+                    option-value="id"
+                    option-label="name"
+                    placeholder="No reporting role"
+                    hint="Optional. Pick the role volunteers report to."
                 />
                 <x-flatpickr
                     label="Start Time"

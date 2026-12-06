@@ -240,6 +240,8 @@ test('a backup from before checklist records restores and moves its safety check
     $newerColumns = [
         'events' => ['linked_event_id'],
         'event_configurations' => ['saved_location_id'],
+        'shifts' => ['reports_to_shift_role_id'],
+        'shift_roles' => ['ics_position'],
     ];
     $entries = portableZip($backup);
     $olderData = [];

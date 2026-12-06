@@ -23,7 +23,7 @@ use Illuminate\View\View;
 /**
  * ICS forms for the event in context.
  *
- * The ICS-205, 205A, 211, 213 and 214 endpoints return JSON that the browser uses to
+ * The ICS-203, 205, 205A, 211, 213 and 214 endpoints return JSON that the browser uses to
  * fill FEMA's own fillable PDFs. FEMA does not publish an ICS-309, so the
  * communications log is a print page laid out like the standard form.
  *
@@ -37,6 +37,13 @@ class IcsFormController extends Controller
         protected IcsFormBuilder $builder,
         protected OperationalPeriodService $periods,
     ) {}
+
+    public function ics203(Request $request): JsonResponse
+    {
+        $config = $this->configuration();
+
+        return response()->json($this->builder->ics203($config, $request->user(), $this->period($request, $config)));
+    }
 
     public function ics205(Request $request): JsonResponse
     {

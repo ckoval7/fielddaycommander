@@ -11,10 +11,13 @@ use App\Models\AuditLog;
 use App\Models\Event;
 use App\Models\EventConfiguration;
 use App\Models\ShiftAssignment;
+use App\Models\User;
 use App\Services\EventContextService;
+use App\Services\ReportingLineService;
 use App\Support\VolunteerHours;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
@@ -57,7 +60,7 @@ class MyShifts extends Component
                     ->where('start_time', '<=', appNow())
                     ->where('end_time', '>=', appNow());
             })
-            ->with(['shift.shiftRole']);
+            ->with(['shift.shiftRole', 'shift.reportsToRole']);
 
         $this->applyAssignmentFilters($query);
         $this->applyAssignmentSorting($query);
@@ -83,12 +86,25 @@ class MyShifts extends Component
                 $query->where('event_configuration_id', $this->scheduleConfig->id)
                     ->where('start_time', '>', appNow());
             })
-            ->with(['shift.shiftRole']);
+            ->with(['shift.shiftRole', 'shift.reportsToRole']);
 
         $this->applyAssignmentFilters($query);
         $this->applyAssignmentSorting($query);
 
         return $query->get();
+    }
+
+    /**
+     * Who to report to on each current and upcoming shift, keyed by shift id.
+     *
+     * @return array<int, SupportCollection<int, User>>
+     */
+    #[Computed]
+    public function supervisors(): array
+    {
+        return app(ReportingLineService::class)->supervisorsFor(
+            $this->currentShifts->concat($this->upcomingShifts)->map(fn (ShiftAssignment $assignment) => $assignment->shift)->filter()
+        );
     }
 
     /**

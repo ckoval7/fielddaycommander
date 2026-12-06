@@ -70,7 +70,7 @@ function expectFieldsExistInFemaPdf(array $form, string $pdf): void
 test('the blank FEMA forms ship with the app', function (string $form) {
     expect(public_path("forms/ics/{$form}.pdf"))->toBeFile()
         ->and(file_get_contents(public_path("forms/ics/{$form}.pdf"), length: 5))->toBe('%PDF-');
-})->with(['ics-205', 'ics-205a', 'ics-211', 'ics-213']);
+})->with(['ics-203', 'ics-205', 'ics-205a', 'ics-211', 'ics-213']);
 
 test('the ICS-205 lists the talk-in frequency and each station channel', function () {
     Station::factory()->create([
