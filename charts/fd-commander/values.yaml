@@ -106,6 +106,9 @@ app:
   # user list. Open it with a one-time link from
   #   kubectl exec deploy/<release> -- php artisan user:sign-in-link
   systemAccountLocked: false
+  # Check fieldday.tools daily for the latest release (UPDATE_CHECK).
+  # Set to false to disable checks and hide the switch in System Preferences.
+  updateCheck: true
   # Send the session cookie only over HTTPS. Enabled automatically when
   # ingress.tls.enabled is set or app.url starts with https://; turn on by
   # hand if TLS terminates elsewhere in front of the app.

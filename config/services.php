@@ -57,4 +57,15 @@ return [
         'url' => env('HAMDB_URL') ?: 'https://callsign.fieldday.tools',
     ],
 
+    /*
+     * Once a day, ask fieldday.tools whether a newer release is out, and
+     * tell admins with a banner (also turned off in System Preferences).
+     * Sends only the version, in the User-Agent. Off for hosted clubs,
+     * which are updated for them. No answer, no banner.
+     */
+    'updates' => [
+        'enabled' => (bool) env('UPDATE_CHECK', true),
+        'url' => env('UPDATE_CHECK_URL') ?: 'https://fieldday.tools/api/v1/releases/latest',
+    ],
+
 ];
