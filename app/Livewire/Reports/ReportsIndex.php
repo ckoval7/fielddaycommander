@@ -11,10 +11,13 @@ use App\Models\EventConfiguration;
 use App\Models\Section;
 use App\Models\Setting;
 use App\Models\ShiftAssignment;
+use App\Models\ShiftRole;
 use App\Services\EventContextService;
 use App\Services\OperationalPeriodService;
+use App\Services\ReportingLineService;
 use App\Support\EventSections;
 use App\Support\VolunteerHours;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
@@ -69,6 +72,30 @@ class ReportsIndex extends Component
         return $this->icsPeriod !== null && $this->operationalPeriods->contains('id', $this->icsPeriod)
             ? ['period' => $this->icsPeriod]
             : [];
+    }
+
+    /**
+     * Roles with more people reporting to them at once than ICS's span of
+     * control allows, during the chosen period.
+     *
+     * @return Collection<int, array{role: ShiftRole, at: CarbonInterface, reports: int, supervisors: int}>
+     */
+    #[Computed]
+    public function spanOfControlWarnings(): Collection
+    {
+        $config = $this->config();
+        $scheduleConfig = $this->event?->scheduleConfiguration();
+
+        if (! $config || ! $scheduleConfig) {
+            return collect();
+        }
+
+        $period = app(OperationalPeriodService::class)->resolve($config, $this->icsQuery['period'] ?? null);
+
+        // The whole event (no saved periods) also covers setup and teardown shifts outside its times.
+        return $period->exists
+            ? app(ReportingLineService::class)->spanOfControlWarnings($scheduleConfig->id, $period->start_time, $period->end_time)
+            : app(ReportingLineService::class)->spanOfControlWarnings($scheduleConfig->id);
     }
 
     protected function config(): ?EventConfiguration

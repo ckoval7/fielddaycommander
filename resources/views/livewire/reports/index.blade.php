@@ -316,8 +316,16 @@
             </div>
         @endif
 
+        @foreach($this->spanOfControlWarnings as $warning)
+            <x-alert icon="phosphor-users-four" class="alert-warning mb-4" data-testid="span-of-control-warning">
+                <strong class="block">Too many volunteers for {{ $warning['role']->name }}</strong>
+                {{ $warning['reports'] }} people report to {{ $warning['role']->name }} at {{ toLocalTime($warning['at'])->format('M j, '.timeFormat().' T') }}, with {{ $warning['supervisors'] === 0 ? 'nobody' : $warning['supervisors'] }} scheduled in that role. ICS allows up to {{ \App\Services\ReportingLineService::SPAN_OF_CONTROL }} people per supervisor.
+            </x-alert>
+        @endforeach
+
         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
             @foreach ([
+                ['form' => 'ics-203', 'icon' => 'phosphor-tree-structure', 'title' => 'ICS-203 Org Assignments', 'subtitle' => 'Shift sign-ups by ICS position · FEMA PDF'],
                 ['form' => 'ics-205', 'icon' => 'phosphor-cell-signal-high', 'title' => 'ICS-205 Radio Plan', 'subtitle' => 'Channels from stations and talk-in · FEMA PDF'],
                 ['form' => 'ics-205a', 'icon' => 'phosphor-address-book', 'title' => 'ICS-205A Comms List', 'subtitle' => 'Volunteers from shift sign-ups · FEMA PDF'],
                 ['form' => 'ics-211', 'icon' => 'phosphor-users-three', 'title' => 'ICS-211 Check-In List', 'subtitle' => 'Volunteers from shift check-ins · FEMA PDF'],

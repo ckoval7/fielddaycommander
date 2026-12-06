@@ -5,11 +5,13 @@
 
 namespace App\Services;
 
+use App\Enums\IcsPosition;
 use App\Models\EventConfiguration;
 use App\Models\Message;
 use App\Models\OperationalPeriod;
 use App\Models\Shift;
 use App\Models\ShiftAssignment;
+use App\Models\ShiftRole;
 use App\Models\Station;
 use App\Models\User;
 use Carbon\Carbon;
@@ -63,6 +65,56 @@ class IcsFormBuilder
      * so capitals at the form's 10pt still fit.
      */
     private const ACTIVITY_LINE_LENGTH = 72;
+
+    /**
+     * ICS-203 positions with one box: everyone in them shares it.
+     *
+     * @var array<string, string>
+     */
+    private const ORG_SINGLE_BOXES = [
+        'deputy_incident_commander' => 'Deputy_2',
+        'safety_officer' => 'Safety Officer_3',
+        'public_information_officer' => 'Public Info Officer',
+        'liaison_officer' => 'Liaison Officer_2',
+        'planning_chief' => 'Planning Section Chief',
+        'planning_deputy' => 'Planning Section Deputy',
+        'resources_unit' => 'Planning Section Resources Unit',
+        'situation_unit' => 'Planning Section Situation Unit',
+        'documentation_unit' => 'Planning Section Documentation Unit',
+        'demobilization_unit' => 'Planning Section Demobilization Unit',
+        'logistics_chief' => 'Logistics Section Chief',
+        'logistics_deputy' => 'Logistics Section Deputy',
+        'support_branch_director' => 'Support Branch Director',
+        'supply_unit' => 'Support Branch Supply Unit',
+        'facilities_unit' => 'Support Branch Facilities Unit',
+        'ground_support_unit' => 'Support Branch Ground Support Unit',
+        'service_branch_director' => 'Service Branch Director',
+        'communications_unit' => 'Service Branch Communications Unit',
+        'medical_unit' => 'Service Branch Medical Unit',
+        'food_unit' => 'Service Branch Food Unit',
+        'air_operations_branch_director' => 'Air Ops Branch Dir',
+        'finance_chief' => 'Finance/Adminsitration Section Chief',
+        'finance_deputy' => 'Finance/Adminsitration Section Deputy',
+        'time_unit' => 'Finance/Adminsitration Section Time Unit',
+        'procurement_unit' => 'Finance/Adminsitration Section Procurement Unit',
+        'compensation_claims_unit' => 'Finance/Adminsitration Section CompClaims Unit',
+        'cost_unit' => 'Finance/Adminsitration Section Cost Unit',
+    ];
+
+    /**
+     * ICS-203 positions with a box per person, in order. People past the
+     * last box share it.
+     *
+     * @var array<string, list<string>>
+     */
+    private const ORG_PERSON_BOXES = [
+        'incident_commander' => ['ICUCs', '3 Incident Commanders and Command StaffRow2', '3 Incident Commanders and Command StaffRow3'],
+        'operations_chief' => ['Operations Section Chief 1', 'Operations Section Chief 2'],
+        'operations_deputy' => ['Operations Section Deputy 1', 'Operations Section Deputy 2'],
+        'staging_area' => ['Operations Section Staging Area 1', 'Operations Section Staging Area 2'],
+        'branch_director' => ['Branch Director 1', 'Branch Director 2', 'Branch Director 3', 'Branch Director 4', 'Branch Director 5', 'Branch Director 6'],
+        'branch_deputy' => ['Branch Director Deputy 1', 'Branch Director Deputy 2', 'Branch Director Deputy 3', 'Branch Director Deputy 4', 'Branch Director Deputy 5', 'Branch Director Deputy 6'],
+    ];
 
     private const DATE_FORMAT = 'Y-m-d';
 
@@ -219,6 +271,177 @@ class IcsFormBuilder
                 "Methods of Contact phone pager cell etcRow{$row}" => $entry['contact'],
             ], self::COMMS_LIST_ROWS_PER_PAGE),
         ];
+    }
+
+    /**
+     * ICS-203 Organization Assignment List: the people on shifts during the
+     * period, in the box their role's ICS position names. Roles without a
+     * position are listed as agency or organization representatives.
+     *
+     * The representative, technical specialist and division/group tables
+     * continue on more copies of the form when they run out of rows.
+     *
+     * @return IcsForm
+     */
+    public function ics203(EventConfiguration $config, ?User $preparedBy, ?OperationalPeriod $period = null): array
+    {
+        $event = $config->event;
+        $period ??= $this->wholeEvent($config);
+        $scheduleConfig = $event?->scheduleConfiguration() ?? $config;
+
+        $header = [
+            '1 Incident Name' => (string) $event->name,
+            ...$this->periodFields($period),
+            '9 Prepared by Name' => $this->personName($preparedBy),
+            'PositionTitle_6' => 'Communications',
+            'DateTime_6' => $this->now()->format(self::DATETIME_FORMAT),
+        ];
+
+        $staffing = $this->roleStaffing($scheduleConfig, $period);
+        $first = [];
+
+        foreach (self::ORG_SINGLE_BOXES as $position => $field) {
+            $first[$field] = $this->peopleIn($staffing, $position)->implode('; ');
+        }
+
+        foreach (self::ORG_PERSON_BOXES as $position => $fields) {
+            $first = [...$first, ...$this->spreadAcross($this->peopleIn($staffing, $position), $fields)];
+        }
+
+        $tables = [
+            $this->orgRows($staffing->filter(fn (array $staff): bool => $staff['role']->ics_position === null), $this->numberedRows('AgencyOrganizationRow', 'NameRow', 1, 6)),
+            $this->orgRows($staffing->filter(fn (array $staff): bool => $staff['role']->ics_position === IcsPosition::TechnicalSpecialist), [
+                [null, 'Planning Section Technical Specialists'],
+                ['Technical SpecialistsRow1', '5 Planning SectionRow8'],
+                ['Technical SpecialistsRow2', '5 Planning SectionRow9'],
+                ['Technical SpecialistsRow3', '5 Planning SectionRow10'],
+            ]),
+            $this->orgRows($staffing->filter(fn (array $staff): bool => $staff['role']->ics_position === IcsPosition::DivisionGroup), [
+                ['Division/Group Identifier 1', 'DivisionGroup Name 1'],
+                ['DivisionGroup  Identifier 2', 'DivisionGroup Name 2'],
+                ['DivisionGroup  Identifier 3', 'DivisionGroup Name 3'],
+                ...$this->numberedRows('DivisionGroup Identifier ', 'DivisionGroup Name ', 4, 15),
+            ]),
+        ];
+
+        $pageCount = max(1, ...array_map('count', $tables));
+        $pages = [];
+
+        for ($page = 0; $page < $pageCount; $page++) {
+            $pages[] = array_filter(
+                array_merge($header, $page === 0 ? $first : [], ...array_map(fn (array $table): array => $table[$page] ?? [], $tables)),
+                fn (string $value): bool => $value !== '',
+            );
+        }
+
+        return [
+            'template' => asset('forms/ics/ics-203.pdf'),
+            'filename' => $this->filename('ics-203', $event->name),
+            'pages' => $pages,
+        ];
+    }
+
+    /**
+     * Each role with people on its shifts during the period, in role order,
+     * with those people in shift order.
+     *
+     * @return Collection<int, array{role: ShiftRole, people: Collection<int, User>}>
+     */
+    protected function roleStaffing(EventConfiguration $scheduleConfig, OperationalPeriod $period): Collection
+    {
+        return ShiftAssignment::query()
+            ->where('status', '!=', ShiftAssignment::STATUS_NO_SHOW)
+            ->whereHas('shift', fn ($query) => $this->shiftsInPeriod($query->forEvent($scheduleConfig->id), $period))
+            ->whereHas('user')
+            ->whereHas('shift.shiftRole')
+            ->with(['user', 'shift.shiftRole'])
+            ->get()
+            ->sortBy(fn (ShiftAssignment $assignment): string => $assignment->shift->start_time->format('YmdHis').'-'.mb_strtolower("{$assignment->user->last_name} {$assignment->user->first_name}"))
+            ->groupBy(fn (ShiftAssignment $assignment): int => $assignment->shift->shift_role_id)
+            ->map(fn (Collection $assignments): array => [
+                'role' => $assignments->first()->shift->shiftRole,
+                'people' => $assignments->pluck('user')->unique('id')->values(),
+            ])
+            ->sortBy(fn (array $staff): string => sprintf('%05d-%s', $staff['role']->sort_order, mb_strtolower($staff['role']->name)))
+            ->values();
+    }
+
+    /**
+     * Names of everyone in roles at an ICS position.
+     *
+     * @param  Collection<int, array{role: ShiftRole, people: Collection<int, User>}>  $staffing
+     * @return Collection<int, string>
+     */
+    protected function peopleIn(Collection $staffing, string $position): Collection
+    {
+        return $staffing
+            ->filter(fn (array $staff): bool => $staff['role']->ics_position?->value === $position)
+            ->flatMap(fn (array $staff) => $staff['people'])
+            ->unique('id')
+            ->map(fn (User $user): string => $this->personName($user))
+            ->values();
+    }
+
+    /**
+     * One name per box; names past the last box share it.
+     *
+     * @param  Collection<int, string>  $names
+     * @param  list<string>  $fields
+     * @return array<string, string>
+     */
+    protected function spreadAcross(Collection $names, array $fields): array
+    {
+        $boxes = [];
+        $last = count($fields) - 1;
+
+        foreach ($fields as $index => $field) {
+            $boxes[$field] = ($index === $last ? $names->slice($index) : $names->slice($index, 1))->implode('; ');
+        }
+
+        return $boxes;
+    }
+
+    /**
+     * A row per person in a two-column table of role and name, split into
+     * pages of the table's rows. A row without a role box puts the role
+     * after the name.
+     *
+     * @param  Collection<int, array{role: ShiftRole, people: Collection<int, User>}>  $staffing
+     * @param  list<array{0: string|null, 1: string}>  $rows  [role field, name field] per table row
+     * @return list<array<string, string>>
+     */
+    protected function orgRows(Collection $staffing, array $rows): array
+    {
+        $entries = $staffing->flatMap(fn (array $staff) => $staff['people']->map(fn (User $user): array => [
+            'role' => collect([$staff['role']->name, $staff['role']->tactical_callsign])
+                ->filter()
+                ->unique(fn (string $part) => mb_strtolower($part))
+                ->implode(' / '),
+            'name' => $this->personName($user),
+        ]));
+
+        return $entries->chunk(count($rows))
+            ->map(fn (Collection $chunk): array => $chunk->values()->reduce(function (array $fields, array $entry, int $index) use ($rows): array {
+                [$roleField, $nameField] = $rows[$index];
+
+                if ($roleField === null) {
+                    return [...$fields, $nameField => "{$entry['name']} ({$entry['role']})"];
+                }
+
+                return [...$fields, $roleField => $entry['role'], $nameField => $entry['name']];
+            }, []))
+            ->values()
+            ->all();
+    }
+
+    /**
+     * [role field, name field] pairs for rows numbered $from to $to.
+     *
+     * @return list<array{0: string, 1: string}>
+     */
+    protected function numberedRows(string $roleField, string $nameField, int $from, int $to): array
+    {
+        return array_map(fn (int $row): array => ["{$roleField}{$row}", "{$nameField}{$row}"], range($from, $to));
     }
 
     /**

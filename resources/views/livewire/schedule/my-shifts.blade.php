@@ -107,6 +107,11 @@
                                                 <span class="badge badge-sm text-white" style="background-color: {{ $role->color }}">{{ $role->name }}</span>
                                             @endif
                                         </div>
+                                        @if($shift->reportsToRole)
+                                            <div class="md:flex-1 min-w-0">
+                                                @include('livewire.schedule.partials.reports-to', ['role' => $shift->reportsToRole, 'people' => $this->supervisors[$shift->id] ?? collect()])
+                                            </div>
+                                        @endif
 
                                         {{-- Time Range --}}
                                         <div class="text-sm text-base-content/70">
@@ -199,6 +204,11 @@
                                                 <span class="badge badge-sm text-white" style="background-color: {{ $role->color }}">{{ $role->name }}</span>
                                             @endif
                                         </div>
+                                        @if($shift->reportsToRole)
+                                            <div class="md:flex-1 min-w-0">
+                                                @include('livewire.schedule.partials.reports-to', ['role' => $shift->reportsToRole, 'people' => $this->supervisors[$shift->id] ?? collect()])
+                                            </div>
+                                        @endif
 
                                         {{-- Time Range --}}
                                         <div class="text-sm text-base-content/70">

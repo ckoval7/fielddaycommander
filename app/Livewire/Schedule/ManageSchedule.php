@@ -5,6 +5,7 @@
 
 namespace App\Livewire\Schedule;
 
+use App\Enums\IcsPosition;
 use App\Livewire\Schedule\Concerns\WithOperationalPeriods;
 use App\Livewire\Schedule\Concerns\WithScheduleFilters;
 use App\Livewire\Schedule\Concerns\WithShiftAssignment;
@@ -14,9 +15,12 @@ use App\Models\EventConfiguration;
 use App\Models\Shift;
 use App\Models\ShiftAssignment;
 use App\Models\ShiftRole;
+use App\Models\User;
 use App\Services\EventContextService;
+use App\Services\ReportingLineService;
 use App\Support\LocalTimeRange;
 use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -24,6 +28,9 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Enum;
+use Illuminate\Validation\Rules\Exists;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -61,6 +68,8 @@ class ManageSchedule extends Component
 
     public string $roleTacticalCallsign = '';
 
+    public ?string $roleIcsPosition = null;
+
     public ?int $roleBonusPoints = null;
 
     public bool $roleRequiresConfirmation = false;
@@ -76,6 +85,8 @@ class ManageSchedule extends Component
 
     public ?int $shiftRoleId = null;
 
+    public ?int $shiftReportsToRoleId = null;
+
     public string $shiftStartTime = '';
 
     public string $shiftEndTime = '';
@@ -90,6 +101,8 @@ class ManageSchedule extends Component
     public bool $showBulkModal = false;
 
     public ?int $bulkRoleId = null;
+
+    public ?int $bulkReportsToRoleId = null;
 
     public string $bulkStartTime = '';
 
@@ -171,7 +184,7 @@ class ManageSchedule extends Component
 
         $query = Shift::query()
             ->forEvent($this->scheduleConfig->id)
-            ->with(['shiftRole', 'assignments.user']);
+            ->with(['shiftRole', 'reportsToRole', 'assignments.user']);
 
         $this->applyShiftFilters($query);
         $this->applyShiftSorting($query);
@@ -202,6 +215,53 @@ class ManageSchedule extends Component
             ->get();
     }
 
+    /**
+     * The people each listed shift reports to, keyed by shift id.
+     *
+     * @return array<int, Collection<int, User>>
+     */
+    #[Computed]
+    public function supervisors(): array
+    {
+        return app(ReportingLineService::class)->supervisorsFor($this->shifts);
+    }
+
+    /**
+     * Roles with more people reporting to them at once than ICS's span of
+     * control allows, across the whole schedule.
+     *
+     * @return Collection<int, array{role: ShiftRole, at: CarbonInterface, reports: int, supervisors: int}>
+     */
+    #[Computed]
+    public function spanOfControlWarnings(): Collection
+    {
+        if (! $this->scheduleConfig) {
+            return collect();
+        }
+
+        return app(ReportingLineService::class)->spanOfControlWarnings($this->scheduleConfig->id);
+    }
+
+    /**
+     * ICS-203 position options for the role form.
+     *
+     * @return list<array{id: string, name: string}>
+     */
+    public function icsPositionOptions(): array
+    {
+        return IcsPosition::options();
+    }
+
+    /**
+     * A role at this event's schedule.
+     */
+    protected function scheduleRoleRule(): Exists
+    {
+        return Rule::exists('shift_roles', 'id')
+            ->where('event_configuration_id', $this->scheduleConfig?->id)
+            ->whereNull('deleted_at');
+    }
+
     // --- Role CRUD ---
 
     public function openRoleModal(?int $roleId = null): void
@@ -214,6 +274,7 @@ class ManageSchedule extends Component
             $this->roleName = $role->name;
             $this->roleDescription = $role->description ?? '';
             $this->roleTacticalCallsign = $role->tactical_callsign ?? '';
+            $this->roleIcsPosition = $role->ics_position?->value;
             $this->roleBonusPoints = $role->bonus_points;
             $this->roleRequiresConfirmation = $role->requires_confirmation;
             $this->roleIcon = $role->icon ?? 'phosphor-users-three';
@@ -233,6 +294,7 @@ class ManageSchedule extends Component
             'roleName' => ['required', 'string', 'max:255'],
             'roleDescription' => ['nullable', 'string', 'max:1000'],
             'roleTacticalCallsign' => ['nullable', 'string', 'max:50'],
+            'roleIcsPosition' => ['nullable', new Enum(IcsPosition::class)],
             'roleBonusPoints' => ['nullable', 'integer', 'min:0'],
             'roleRequiresConfirmation' => ['boolean'],
             'roleIcon' => ['required', 'string', 'max:255'],
@@ -253,6 +315,7 @@ class ManageSchedule extends Component
             'name' => $this->roleName,
             'description' => $this->roleDescription ?: null,
             'tactical_callsign' => trim($this->roleTacticalCallsign) ?: null,
+            'ics_position' => $this->roleIcsPosition ?: null,
             'bonus_points' => $this->roleBonusPoints,
             'requires_confirmation' => $requiresConfirmation,
             'icon' => $this->roleIcon,
@@ -366,6 +429,7 @@ class ManageSchedule extends Component
             $shift = Shift::findOrFail($shiftId);
             $this->editingShiftId = $shift->id;
             $this->shiftRoleId = $shift->shift_role_id;
+            $this->shiftReportsToRoleId = $shift->reports_to_shift_role_id;
             $this->shiftStartTime = toLocalTime($shift->start_time)->format(self::DATETIME_LOCAL_FORMAT);
             $this->shiftEndTime = toLocalTime($shift->end_time)->format(self::DATETIME_LOCAL_FORMAT);
             $this->shiftCapacity = $shift->capacity;
@@ -391,6 +455,7 @@ class ManageSchedule extends Component
 
         $this->validate([
             'shiftRoleId' => ['required', 'exists:shift_roles,id'],
+            'shiftReportsToRoleId' => ['nullable', 'different:shiftRoleId', $this->scheduleRoleRule()],
             'shiftStartTime' => ['required', 'date'],
             'shiftEndTime' => ['required', 'date', 'after:shiftStartTime'],
             'shiftCapacity' => ['required', 'integer', 'min:'.max(1, $slotsTaken)],
@@ -398,6 +463,7 @@ class ManageSchedule extends Component
             'shiftNotes' => ['nullable', 'string', 'max:1000'],
         ], [
             'shiftEndTime.after' => 'End time must be after start time.',
+            'shiftReportsToRoleId.different' => 'Pick a reporting role different from the shift role.',
             'shiftCapacity.min' => $slotsTaken > 1
                 ? "{$slotsTaken} people are signed up for this shift. Remove some before lowering the capacity below {$slotsTaken}."
                 : 'Capacity must be at least 1.',
@@ -407,6 +473,7 @@ class ManageSchedule extends Component
 
         $data = [
             'shift_role_id' => $this->shiftRoleId,
+            'reports_to_shift_role_id' => $this->shiftReportsToRoleId ?: null,
             'start_time' => Carbon::parse($this->shiftStartTime, $tz)->utc(),
             'end_time' => Carbon::parse($this->shiftEndTime, $tz)->utc(),
             'capacity' => $this->shiftCapacity,
@@ -531,6 +598,7 @@ class ManageSchedule extends Component
 
         $this->validate([
             'bulkRoleId' => ['required', 'exists:shift_roles,id'],
+            'bulkReportsToRoleId' => ['nullable', 'different:bulkRoleId', $this->scheduleRoleRule()],
             'bulkStartTime' => ['required', 'date'],
             'bulkEndTime' => ['required', 'date', 'after:bulkStartTime'],
             'bulkDurationMinutes' => ['required', 'integer', 'min:15', 'max:1440'],
@@ -539,6 +607,7 @@ class ManageSchedule extends Component
         ], [
             'bulkEndTime.after' => 'End time must be after start time.',
             'bulkDurationMinutes.min' => 'Duration must be at least 15 minutes.',
+            'bulkReportsToRoleId.different' => 'Pick a reporting role different from the shift role.',
         ]);
 
         $tz = localTimezone();
@@ -551,6 +620,7 @@ class ManageSchedule extends Component
             Shift::create([
                 'event_configuration_id' => $this->scheduleConfig->id,
                 'shift_role_id' => $this->bulkRoleId,
+                'reports_to_shift_role_id' => $this->bulkReportsToRoleId ?: null,
                 'start_time' => $current->copy(),
                 'end_time' => $current->copy()->addMinutes($this->bulkDurationMinutes),
                 'capacity' => $this->bulkCapacity,
@@ -565,6 +635,7 @@ class ManageSchedule extends Component
             Shift::create([
                 'event_configuration_id' => $this->scheduleConfig->id,
                 'shift_role_id' => $this->bulkRoleId,
+                'reports_to_shift_role_id' => $this->bulkReportsToRoleId ?: null,
                 'start_time' => $current->copy(),
                 'end_time' => $end->copy(),
                 'capacity' => $this->bulkCapacity,
@@ -939,6 +1010,7 @@ class ManageSchedule extends Component
         $this->roleName = '';
         $this->roleDescription = '';
         $this->roleTacticalCallsign = '';
+        $this->roleIcsPosition = null;
         $this->roleBonusPoints = null;
         $this->roleRequiresConfirmation = false;
         $this->roleIcon = 'phosphor-users-three';
@@ -949,6 +1021,7 @@ class ManageSchedule extends Component
     {
         $this->editingShiftId = null;
         $this->shiftRoleId = null;
+        $this->shiftReportsToRoleId = null;
         $this->shiftStartTime = '';
         $this->shiftEndTime = '';
         $this->shiftCapacity = 1;
@@ -959,6 +1032,7 @@ class ManageSchedule extends Component
     protected function resetBulkForm(): void
     {
         $this->bulkRoleId = null;
+        $this->bulkReportsToRoleId = null;
         $this->bulkStartTime = '';
         $this->bulkEndTime = '';
         $this->bulkDurationMinutes = 120;
@@ -983,11 +1057,14 @@ class ManageSchedule extends Component
             'roleDescription' => 'description',
             'roleBonusPoints' => 'bonus points',
             'shiftRoleId' => 'role',
+            'shiftReportsToRoleId' => 'reports to',
+            'roleIcsPosition' => 'ICS-203 position',
             'shiftStartTime' => 'start time',
             'shiftEndTime' => 'end time',
             'shiftCapacity' => 'capacity',
             'shiftNotes' => 'notes',
             'bulkRoleId' => 'role',
+            'bulkReportsToRoleId' => 'reports to',
             'bulkStartTime' => 'start time',
             'bulkEndTime' => 'end time',
             'bulkDurationMinutes' => 'shift duration (minutes)',

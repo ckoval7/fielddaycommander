@@ -5,6 +5,7 @@
 
 namespace App\Models;
 
+use App\Enums\IcsPosition;
 use Database\Factories\ShiftRoleFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -165,6 +166,7 @@ class ShiftRole extends Model
         'event_configuration_id',
         'name',
         'tactical_callsign',
+        'ics_position',
         'description',
         'is_default',
         'bonus_points',
@@ -179,6 +181,7 @@ class ShiftRole extends Model
         return [
             'is_default' => 'boolean',
             'requires_confirmation' => 'boolean',
+            'ics_position' => IcsPosition::class,
         ];
     }
 
