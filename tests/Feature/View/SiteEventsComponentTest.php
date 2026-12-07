@@ -58,6 +58,18 @@ test('linked events list every callsign at the site, primary first', function ()
         ->and($html)->toContain('Youth Station');
 });
 
+test('linked events that share a name show the name once after the callsigns', function () {
+    [$primary, $linked] = linkedSite();
+    $linked->update(['name' => 'Field Day 2027']);
+
+    $html = Blade::render('<x-site-events :event="$event" linked-only />', ['event' => $linked->fresh()]);
+
+    expect($html)->toContain('data-site-events')
+        ->and(substr_count($html, 'Field Day 2027'))->toBe(1)
+        ->and(strpos($html, 'W1AW'))->toBeLessThan(strpos($html, 'K1YTH'))
+        ->and(strpos($html, 'K1YTH'))->toBeLessThan(strpos($html, 'Field Day 2027'));
+});
+
 test('the shift schedule lists every event at a linked site under its title', function () {
     [, $linked] = linkedSite();
     session(['viewing_event_id' => $linked->id]);
