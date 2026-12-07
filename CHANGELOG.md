@@ -13,6 +13,7 @@
 - In Cabrillo exports, long operator lists for Winter Field Day and long GOTA operator lists for ARRL Field Day could run past the 75-character line limit. The lists now continue on additional `OPERATORS` or `SOAPBOX` lines, respectively.
 - In Cabrillo exports, Winter Field Day logs ended with `END-OF-LOG:` without a space after the colon. The final line now includes that space.
 - When you ran multiple callsigns from the same site, shared pages such as the Shift Schedule and weather showed the event name after every callsign under the heading, even when the names matched. You'll now see the name once after the list of callsigns if they all share it, or a name after each callsign if the names differ.
+- For ARRL Field Day events, Field Day Commander unchecked **Commercial Power (Grid)** under **Power Sources** when you chose Class D (home station on commercial power) or Class F (Emergency Operations Center, which can use commercial power), but left it checked when you chose Class B (one- or two-person portable) or Class E (home station on emergency power). When you added a callsign under **More callsigns at this site**, Class D saved without commercial power, while Classes B and E kept it if the main callsign had it checked. Choosing Class A, B, or E now unchecks **Commercial Power (Grid)**, and you can check it again yourself, while Classes C, D, and F leave it as you set it. Existing installs get the corrected class definitions when they update, and already saved events keep their power sources.
 
 ## 26.12.1 - 2026-12-05
 

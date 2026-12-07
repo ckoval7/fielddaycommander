@@ -64,9 +64,9 @@ beforeEach(function () {
         'event_type_id' => $this->eventType->id,
         'code' => 'D',
         'name' => 'Class D',
-        'description' => 'Home stations using emergency power',
+        'description' => 'Home stations on commercial power',
         'allows_gota' => false,
-        'requires_emergency_power' => true,
+        'requires_emergency_power' => false,
     ]);
 });
 
@@ -432,6 +432,35 @@ test('event form sets no class power limit for Field Day Class D', function () {
         ->set('max_power_watts', 1500)
         ->call('save')
         ->assertHasNoErrors(['max_power_watts']);
+});
+
+test('choosing Field Day Class D keeps commercial power checked', function () {
+    $this->actingAs($this->user);
+
+    Livewire::test(EventForm::class, ['mode' => 'create'])
+        ->set('event_type_id', $this->eventType->id)
+        ->set('uses_commercial_power', true)
+        ->set('operating_class_id', $this->operatingClassD->id)
+        ->assertSet('uses_commercial_power', true);
+});
+
+test('choosing Field Day Class E unchecks commercial power', function () {
+    $classE = OperatingClass::create([
+        'event_type_id' => $this->eventType->id,
+        'code' => 'E',
+        'name' => 'Class E',
+        'description' => 'Home stations on emergency power',
+        'allows_gota' => false,
+        'requires_emergency_power' => true,
+    ]);
+
+    $this->actingAs($this->user);
+
+    Livewire::test(EventForm::class, ['mode' => 'create'])
+        ->set('event_type_id', $this->eventType->id)
+        ->set('uses_commercial_power', true)
+        ->set('operating_class_id', $classE->id)
+        ->assertSet('uses_commercial_power', false);
 });
 
 test('event form caps every Winter Field Day class at 100 W', function () {
