@@ -2,12 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later AND MIT
 
-import axios from 'axios';
 import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
-
-globalThis.axios = axios;
-globalThis.axios.defaults.headers.common['X-Requested-With'] = 'XMLHttpRequest';
 
 // Configure Laravel Echo if broadcasting is enabled
 // For now, we'll set up Echo to connect to Reverb when it's available
