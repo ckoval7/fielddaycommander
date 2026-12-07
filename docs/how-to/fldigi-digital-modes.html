@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Digital Modes with fldigi - Field Day Commander</title>
-<meta name="description" content="Work RTTY and PSK at Field Day with fldigi: where to find signals, the exchange, a ready-to-use macro set, logging in fldigi, and sending each contact to Field Day Commander.">
+<meta name="description" content="Work RTTY and PSK at Field Day with fldigi: where to find signals, the exchange, a ready-to-use macro set, logging in fldigi, and sending contacts to Field Day Commander directly or through the relay.">
 <link rel="canonical" href="https://fielddaycommander.org/how-to/fldigi-digital-modes.html">
 <meta property="og:site_name" content="Field Day Commander">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Digital Modes with fldigi - Field Day Commander">
-<meta property="og:description" content="Frequencies, the exchange, Field Day macros, and logging in fldigi, with every contact sent to Field Day Commander.">
+<meta property="og:description" content="Frequencies, the exchange, Field Day macros, and logging in fldigi, with contacts sent to Field Day Commander directly or through the relay.">
 <meta property="og:url" content="https://fielddaycommander.org/how-to/fldigi-digital-modes.html">
 <meta property="og:image" content="https://fielddaycommander.org/og-image.png">
 <meta property="og:image:type" content="image/png">
@@ -224,11 +224,15 @@
 
       <p>A word of warning about RTTY: when there's nothing but noise, it prints random letters, and every so often those letters look like a callsign or a section. Only click on text from the station you're working. If you'd rather save by hand, the <strong>Save</strong> button (the disk icon) next to the log boxes does the same thing as <code>&lt;LOG&gt;</code>, and the broom icon next to it clears them.</p>
 
-      <p>If a contact needs correcting, find the existing record in both fldigi and Field Day Commander. Have someone with contact-edit permission correct Field Day Commander's record, and correct fldigi's local copy too. Do not assume a local edit updates the imported contact, and do not save a second QSO as a correction. During practice, check whether editing your installed fldigi version sends another record; inspect Field Day Commander afterward for an unchanged record or an extra copy and reconcile the logs.</p>
+      <p>ADIF over UDP sends new contacts one way. Edits and deletes in fldigi don't go to Field Day Commander. If a contact needs correcting, find the existing record in both logs. Have someone with contact-edit permission correct the Field Day Commander record, and correct fldigi's local copy too. Don't save a second QSO as a correction.</p>
 
       <h2 id="sending-contacts-to-fd-commander">Sending Contacts to Field Day Commander</h2>
 
-      <p>Once fldigi is logging, it can send each contact to Field Day Commander as soon as you save it. That's what puts your digital contacts in the club's score, on the section map, and in the dupe check with every other station. The server side, including firewall ports and how stations are matched, is covered in <a href="external-loggers.html">Connect External Loggers</a>. Configure fldigi, then test a complete contact:</p>
+      <p>If the Field Day Commander server is on your club LAN, use the direct steps below. Use Field Day Commander Relay if the server is on another network, such as at a member's house or hosted on fieldday.tools. You can also use the relay to queue contacts on the logging PC and send them when the link to the server comes back.</p>
+
+      <h3>Directly on the Club LAN</h3>
+
+      <p>For server setup and firewall details, see <a href="external-loggers.html">Connect External Loggers</a>.</p>
 
       <div class="step-box">
         <p><span class="step-number">1</span> In Field Day Commander, open <strong>Logging &gt; External Loggers</strong> and turn on <strong>UDP ADIF (fldigi, etc.)</strong>. It listens on port 2238.</p>
@@ -240,7 +244,7 @@
         <p><span class="step-number">3</span> Use <strong>Select Fields</strong> to include callsign, date, time on, band or frequency, mode, station callsign, operator, class, and section. Check <strong>Enable</strong>, then click <strong>TEST</strong>. A rising packet counter confirms receipt, not a complete or accepted contact.</p>
       </div>
       <div class="step-box">
-        <p><span class="step-number">4</span> In Field Day Commander, edit your digital station and put your event callsign in its <strong>Hostname (NetBIOS Name)</strong> field. fldigi identifies itself by the station callsign, and this is how Field Day Commander knows which station the contacts belong to.</p>
+        <p><span class="step-number">4</span> In Field Day Commander, edit your digital station and put your event callsign in its <strong>Hostname (NetBIOS Name)</strong> field. This step is for the direct connection, where Field Day Commander uses the station callsign to match your digital station.</p>
       </div>
 
       <h3>Test a Complete Contact Before the Event</h3>
@@ -256,6 +260,38 @@
       </ol>
 
       <p>A contact rejected as <strong>outside event window</strong> confirms receipt but does not pass this acceptance test. See the <a href="external-loggers.html">external logger guide</a> for station matching and troubleshooting.</p>
+
+      <h3>Through Field Day Commander Relay</h3>
+
+      <p>The relay runs on 64-bit Windows 10 or later. If you run fldigi on Linux or a Mac, send UDP to the relay on a Windows PC on your club LAN.</p>
+
+      <div class="step-box">
+        <p><span class="step-number">1</span> <a href="relay.html#install-relay">Install the relay</a>, <a href="relay.html#connect-server">connect it to the server</a> with an enrollment code from <strong>Logging &gt; Relays</strong>, and <a href="relay.html#pick-station">pick a <strong>Station</strong></a>.</p>
+      </div>
+      <div class="step-box">
+        <p><span class="step-number">2</span> In the relay, turn on <strong>Receive ADIF contacts over UDP</strong>. The default port is <code>2238</code>. Leave the server's <strong>UDP ADIF (fldigi, etc.)</strong> listener off under <strong>Logging &gt; External Loggers</strong> for this setup.</p>
+      </div>
+      <div class="step-box">
+        <p><span class="step-number">3</span> In fldigi, open <strong>Configure &gt; Config Dialog &gt; Logging/Cloud-UDP</strong>. In <strong>Broadcast UDP ADIF record</strong>, set <strong>Address</strong> to <code>127.0.0.1</code> and <strong>Port</strong> to <code>2238</code> if both programs run on the same PC. If fldigi runs on another computer, turn on <strong>Let other PCs send contacts</strong> in the relay and use the relay PC's IP address in fldigi.</p>
+      </div>
+      <div class="step-box">
+        <p><span class="step-number">4</span> Use <strong>Select Fields</strong> to include the same fields as in the direct setup above, then check <strong>Enable</strong>.</p>
+      </div>
+
+      <div class="callout warning">
+        <div class="callout-title">Keep the UDP listener on the club LAN</div>
+        <p>The UDP listener doesn't have a password. Use it only on your club network and never forward the port from the internet.</p>
+      </div>
+
+      <p>Contacts from fldigi on the relay PC have no station name and use the <strong>Station</strong> you picked in the relay. Contacts from another computer arrive named <code>STATION_CALLSIGN @ IP</code>, using fldigi's station callsign and the sending computer's IP address. Field Day Commander checks for a matching station name, then a matching hostname, ignoring case. Turn on <strong>Use this station for all contacts</strong> if every contact through this relay should go to the station you picked.</p>
+
+      <div class="step-box">
+        <p><span class="step-number">5</span> Log a practice contact during the practice event's dates. Check that <strong>Sent</strong> goes up in the relay, then find the contact in the Field Day Commander logbook and check its station.</p>
+      </div>
+
+      <p><strong>Waiting</strong> counts queued contacts. For <strong>Rejected</strong> contacts, look under <strong>Contacts to check</strong> for the reason. Contacts outside the event's dates are refused.</p>
+
+      <p>Keep the relay running while you log. If you close it, fldigi's UDP packets are lost. fldigi sends each contact once when you log it.</p>
 
       <p>With the mapping and fields verified, each contact should show up in Field Day Commander as "Digital &middot; RTTY" or "Digital &middot; PSK31," credited to whoever is in fldigi's <strong>Operator Callsign</strong> box. fldigi has no idea when operators swap, so that box stays on the last person until somebody changes it. Make it part of the routine when someone new sits down (it's on the <strong>Operator-Station</strong> page). Otherwise the new operator's contacts all go to the person who just left for the food tent.</p>
 
@@ -284,7 +320,11 @@
 
       <h3 id="contacts-aren-t-showing-up-in-fd-commander">Contacts aren't showing up in Field Day Commander</h3>
 
-      <p>Make sure <strong>Enable</strong> is still checked on the Logging/Cloud-UDP page, then go through the <a href="external-loggers.html#troubleshooting">External Loggers troubleshooting</a> steps. If the External Loggers page shows <strong>outside event window</strong>, the contact got there fine. Compare the QSO timestamp with the event window; it may be before the start or after the end. Use a practice event covering the test time to confirm a contact can actually be accepted.</p>
+      <p>Make sure <strong>Enable</strong> is still checked on the Logging/Cloud-UDP page, then check the path you're using.</p>
+
+      <p>If you're sending through the relay, check that it's running, <strong>Receive ADIF contacts over UDP</strong> is on, and fldigi's <strong>Address</strong> and <strong>Port</strong> point to the relay. See <a href="relay.html#troubleshooting">relay troubleshooting</a>.</p>
+
+      <p>For a direct connection, go through the <a href="external-loggers.html#troubleshooting">External Loggers troubleshooting</a> steps. If the External Loggers page shows <strong>outside event window</strong>, the contact got there fine. Compare the QSO timestamp with the event window; it may be before the start or after the end. Use a practice event covering the test time to confirm a contact can actually be accepted.</p>
 
       <h2>Quick Reference</h2>
 
@@ -294,6 +334,7 @@
         <p><strong>Event callsign:</strong> _______________</p>
         <p><strong>My Class / My Section:</strong> _______ / _______</p>
         <p><strong>Field Day Commander server IP:</strong> _______________ <strong>Port:</strong> 2238</p>
+        <p><strong>Relay address:</strong> <code>127.0.0.1:2238</code> on the relay PC, or the relay PC's IP on port <code>2238</code> from another computer.</p>
         <p><strong>Operator change:</strong> Configure &gt; Config Dialog &gt; Operator-Station &gt; Operator Callsign</p>
         <p><strong>Radio mode:</strong> USB / USB data; speech compression off.</p>
         <p><strong>fldigi modem:</strong> RTTY 45 (45.45 baud / 170 Hz) or BPSK31.</p>
