@@ -261,6 +261,7 @@ class AggregateEntryService
         }
 
         $old = $configuration->only(self::MEMBER_FIELDS);
+        $oldStationName = $this->stationName($configuration);
         $this->applyMemberValues($configuration, $entry, $values);
 
         if (! $configuration->isDirty()) {
@@ -273,6 +274,8 @@ class AggregateEntryService
         $station?->update([
             'max_power_watts' => $configuration->max_power_watts,
             'power_source' => $this->classPowerSource($configuration->operatingClass, $this->powerSource($values)) ?? $station->power_source,
+            // Follow a new callsign or class, unless the member renamed the station themselves.
+            'name' => $station->name === $oldStationName ? $this->stationName($configuration) : $station->name,
         ]);
 
         AuditLog::log('event.home_entry_updated', oldValues: $old, newValues: $configuration->only(self::MEMBER_FIELDS), auditable: $entry);
@@ -433,14 +436,21 @@ class AggregateEntryService
         return $value instanceof PowerSource ? $value : PowerSource::tryFrom((string) $value);
     }
 
-    private function stationName(EventConfiguration $configuration): string
+    /**
+     * The name a home entry's station starts with, led by the member's
+     * callsign so it can't be mistaken for a club site station: "K3CPK's
+     * Home Station".
+     */
+    public function stationName(EventConfiguration $configuration): string
     {
-        return match ($configuration->operatingClass?->code) {
-            'C' => 'Mobile station',
-            'B' => 'Portable station',
-            'D', 'E' => 'Home station',
-            default => 'Station 1',
+        $kind = match ($configuration->operatingClass?->code) {
+            'C' => 'Mobile Station',
+            'B' => 'Portable Station',
+            'D', 'E' => 'Home Station',
+            default => 'Station',
         };
+
+        return filled($configuration->callsign) ? strtoupper($configuration->callsign)."'s {$kind}" : $kind;
     }
 
     private function newToken(): string

@@ -15,7 +15,10 @@
         </div>
 
         <!-- Page Title -->
-        <h1 class="text-3xl font-bold mb-6">Logbook Browser</h1>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-3 mb-6">
+            <h1 class="text-3xl font-bold">Logbook Browser{{ $activeEvent?->headerCallsign() ? ' · '.$activeEvent->headerCallsign() : '' }}</h1>
+            <x-station-picker :event="$activeEvent" route="logbook.index" />
+        </div>
 
         <!-- LogbookBrowser Livewire Component -->
         @livewire('logbook.logbook-browser')

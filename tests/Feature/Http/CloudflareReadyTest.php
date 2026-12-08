@@ -39,7 +39,10 @@ test('pages opt out of cloudflare rewrites, including the livewire script', func
 
     $content = $response->getContent();
 
-    expect($response->headers->get('Cache-Control'))->toContain('no-transform')
+    expect($response->headers->get('Cache-Control'))->not->toContain('no-transform')
+        ->and($content)->toMatch('~^<!DOCTYPE html>\s*<html\b[^>]*><!--email_off-->~i')
+        ->and($content)->toMatch('~<!--/email_off--></html>\s*$~i')
+        ->and(substr_count($content, '<!--email_off-->'))->toBe(1)
         ->and($content)->toContain('data-update-uri')
         ->and(preg_match_all('~<script\b~i', $content))->toBeGreaterThan(0)
         ->and(preg_match_all('~<script\b~i', $content))->toBe(substr_count($content, '<script data-cfasync="false"'));
@@ -48,5 +51,5 @@ test('pages opt out of cloudflare rewrites, including the livewire script', func
 test('json responses are left as they are', function () {
     $response = $this->getJson('/__cloudflare-ip-probe');
 
-    expect($response->headers->get('Cache-Control'))->not->toContain('no-transform');
+    expect($response->getContent())->not->toContain('email_off');
 });

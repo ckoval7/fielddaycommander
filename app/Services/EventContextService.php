@@ -119,6 +119,22 @@ class EventContextService extends ActiveEventService
     }
 
     /**
+     * The signed-in member's home entry when the browser is working a club
+     * site call instead: the member operates from home but has switched to
+     * the site, so screens can say so and offer the way back.
+     */
+    public function homeEntryAwayFrom(): ?Event
+    {
+        $context = $this->getContextEvent();
+
+        if ($context === null || $context->isHomeEntry()) {
+            return null;
+        }
+
+        return $this->homeEntryUnder($context);
+    }
+
+    /**
      * Whether the signed-in user may work in the event (see HomeEntryPolicy).
      */
     protected function mayUse(Event $event): bool
@@ -202,7 +218,12 @@ class EventContextService extends ActiveEventService
             return;
         }
 
-        if ($event->status === 'active' && $event->isSiblingOf($context)) {
+        // A member's home entry and the calls at its club site run together.
+        $anchor = $context->isHomeEntry() ? ($context->clubEvent ?? $context) : $context;
+        $related = $event->isSiblingOf($anchor)
+            || ($event->isHomeEntry() && $event->id === $this->homeEntryUnder($anchor)?->id);
+
+        if ($event->status === 'active' && $related) {
             $this->setViewingEvent($event->id);
         }
     }

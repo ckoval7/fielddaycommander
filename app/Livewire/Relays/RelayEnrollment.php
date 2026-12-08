@@ -116,7 +116,8 @@ class RelayEnrollment extends Component
 
         return view('livewire.relays.relay-enrollment', [
             'isSecure' => app(RelayConnection::class)->isAllowed(request()),
-            'eventName' => $config?->event?->name,
+            'event' => $config?->event,
+            'eventName' => $config === null ? null : trim(($config->callsign ? $config->callsign.' · ' : '').$config->event?->name, ' ·'),
             'canCreateStations' => auth()->user()->can('manage-stations'),
             'relays' => $config === null ? new Collection : $this->visibleRelays($config->id),
         ])->layout('components.layouts.app');

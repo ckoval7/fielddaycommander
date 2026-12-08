@@ -5,7 +5,7 @@
 <div class="space-y-6">
     <x-slot:title>Relays</x-slot:title>
 
-    <x-header use-h1 title="Relays" subtitle="Field Day Commander Relay sends contacts from logging software on another computer to this server." separator progress-indicator />
+    <x-header use-h1 :title="'Relays'.($event?->headerCallsign() ? ' · '.$event->headerCallsign() : '')" subtitle="Field Day Commander Relay sends contacts from logging software on another computer to this server." separator progress-indicator />
 
     <x-demo-relay-download />
 

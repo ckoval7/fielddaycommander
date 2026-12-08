@@ -3,7 +3,7 @@
     SPDX-License-Identifier: GPL-3.0-or-later
 --}}
 <div>
-    <x-header use-h1 title="Select Station" subtitle="Choose a station to begin logging" separator />
+    <x-header use-h1 :title="'Select Station'.($this->workingEvent?->headerCallsign() ? ' · '.$this->workingEvent->headerCallsign() : '')" subtitle="Choose a station to begin logging" separator />
 
     @if($this->operatingPeriodEnded)
         <x-card>
@@ -244,6 +244,39 @@
                     class="btn-primary w-full sm:w-auto"
                     icon="phosphor-play"
                     spinner="startSession"
+                />
+            </div>
+        </x-slot:actions>
+    </x-modal>
+
+    {{-- A member operating from home picked a club site station --}}
+    <x-modal wire:model="showSiteConfirmModal" title="Are you at the club site?" persistent>
+        @if($this->homeEntry)
+            <p>
+                Contacts here go to the club log for {{ $this->activeEvent?->eventConfiguration?->callsign }}.
+                Your home call is {{ $this->homeEntry->eventConfiguration?->callsign }}.
+            </p>
+        @endif
+
+        <x-slot:actions>
+            <div class="flex flex-col sm:flex-row sm:justify-end gap-2 w-full">
+                <x-button
+                    label="Log from home instead"
+                    icon="phosphor-house"
+                    wire:click="switchToHomeEntry"
+                    spinner="switchToHomeEntry"
+                    class="btn-primary w-full sm:w-auto"
+                />
+                <x-button
+                    label="I'm at the site"
+                    wire:click="confirmAtSite"
+                    spinner="confirmAtSite"
+                    class="w-full sm:w-auto"
+                />
+                <x-button
+                    label="Cancel"
+                    wire:click="cancelSiteConfirm"
+                    class="btn-ghost w-full sm:w-auto"
                 />
             </div>
         </x-slot:actions>

@@ -370,6 +370,57 @@ class EventConfiguration extends Model
         return $this->hasMany(Image::class);
     }
 
+    /**
+     * The album this entry's photos go in: the club site's main event, shared
+     * by every call at the site and every member operating from home.
+     */
+    public function galleryConfiguration(): EventConfiguration
+    {
+        $event = $this->relationLoaded('event') ? $this->event : $this->event()->first();
+
+        if ($event === null) {
+            return $this;
+        }
+
+        $site = ($event->isHomeEntry() ? ($event->clubEvent ?? $event) : $event)->siteEvent();
+
+        return $site->eventConfiguration ?? $this;
+    }
+
+    /**
+     * Every configuration whose photos show in this album: the site's calls
+     * and its members' home entries, including photos uploaded to them
+     * before the album was shared.
+     *
+     * @return list<int>
+     */
+    public function galleryConfigurationIds(): array
+    {
+        $event = $this->relationLoaded('event') ? $this->event : $this->event()->first();
+
+        if ($event === null) {
+            return [$this->id];
+        }
+
+        return $event->clubFamily()
+            ->map(fn (Event $member): ?int => $member->eventConfiguration?->id)
+            ->push($this->id)
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * The photos in this entry's shared album (see galleryConfigurationIds).
+     *
+     * @return Builder<Image>
+     */
+    public function galleryImages(): Builder
+    {
+        return Image::query()->whereIn('event_configuration_id', $this->galleryConfigurationIds());
+    }
+
     public function guestbookEntries(): HasMany
     {
         return $this->hasMany(GuestbookEntry::class);

@@ -11,7 +11,7 @@
             <div>
                 <h1 class="text-2xl md:text-3xl font-bold">Site Safety Checklist</h1>
                 @if($eventConfig)
-                    <p class="text-base-content/60">{{ $eventConfig->event->name ?? '' }}</p>
+                    <p class="text-base-content/60">{{ collect([$eventConfig->event?->headerCallsign(), $eventConfig->event?->name])->filter()->join(' · ') }}</p>
                 @endif
             </div>
 
