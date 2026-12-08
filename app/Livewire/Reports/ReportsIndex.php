@@ -12,6 +12,7 @@ use App\Models\Section;
 use App\Models\Setting;
 use App\Models\ShiftAssignment;
 use App\Services\EventContextService;
+use App\Services\GotaCertificateService;
 use App\Support\EventSections;
 use App\Support\VolunteerHours;
 use Illuminate\View\View;
@@ -149,6 +150,21 @@ class ReportsIndex extends Component
             ->sortByDesc('valid_qsos')
             ->values()
             ->all();
+    }
+
+    /**
+     * People who operated the GOTA station, for printing their certificates.
+     *
+     * @return list<array{key: string, name: string, callsign: ?string, contact_count: int}>
+     */
+    #[Computed]
+    public function gotaOperators(): array
+    {
+        if (! $this->config()) {
+            return [];
+        }
+
+        return app(GotaCertificateService::class)->operators($this->config());
     }
 
     /**

@@ -71,6 +71,25 @@
     </x-card>
 
     <x-card>
+        <x-slot:title>GOTA Certificate</x-slot:title>
+
+        <fieldset>
+            <legend class="text-sm text-base-content/70 mb-3">Choose the artwork for your Field Day GOTA certificates. Your logo appears in the top-left corner.</legend>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                @foreach ($certificateDesigns as $design)
+                    <label class="block cursor-pointer rounded-lg border-2 p-2 transition-colors has-[:checked]:border-primary has-[:checked]:bg-primary/5 border-base-300 active:bg-base-200">
+                        <img src="{{ $design->previewUrl() }}" alt="" class="w-full rounded border border-base-300" loading="lazy" width="480" height="371">
+                        <span class="mt-2 flex items-center gap-2 min-h-11">
+                            <input type="radio" class="radio radio-primary" wire:model="certificate_design" value="{{ $design->value }}">
+                            <span class="font-medium">{{ $design->label() }}</span>
+                        </span>
+                    </label>
+                @endforeach
+            </div>
+        </fieldset>
+    </x-card>
+
+    <x-card>
         <x-slot:title>Footer</x-slot:title>
 
         <x-textarea

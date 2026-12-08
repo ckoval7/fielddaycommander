@@ -93,6 +93,47 @@ test('ARRL submission sheet', function () {
     ($this->save)('submission-sheet', $this->actingAs($this->user)->get(route('reports.submission-sheet')));
 });
 
+test('GOTA certificates', function () {
+    $config = ($this->makeEvent)('FD', (string) now()->year, [
+        'has_gota_station' => true, 'gota_callsign' => 'W1AW/G',
+        'latitude' => 41.71, 'longitude' => -72.73, 'city' => 'Newington', 'state' => 'CT',
+    ]);
+
+    $band = Band::firstOrCreate(['name' => '20m'], ['meters' => 20, 'frequency_mhz' => 14.0, 'allowed_fd' => true]);
+    $mode = Mode::firstOrCreate(['name' => 'Phone'], ['category' => 'Phone', 'points_fd' => 1, 'points_wfd' => 1]);
+    $sections = collect(['OH' => 'Ohio', 'WWA' => 'Western Washington', 'GH' => 'Golden Horseshoe', 'ENY' => 'Eastern New York', 'NLI' => 'New York City-Long Island'])
+        ->map(fn ($name, $code) => Section::factory()->create(['code' => $code, 'name' => $name]));
+    $gota = fn (array $op, ?Section $section, string $call, int $minutesAgo) => Contact::factory()->create([
+        'event_configuration_id' => $config->id, 'band_id' => $band->id, 'mode_id' => $mode->id,
+        'is_duplicate' => false, 'is_gota_contact' => true, 'callsign' => $call,
+        'section_id' => $section?->id, 'qso_time' => now()->subMinutes($minutesAgo), ...$op,
+    ]);
+
+    // Rich: several places including one far away.
+    $maya = ['gota_operator_first_name' => 'Maya', 'gota_operator_last_name' => 'Chen', 'gota_operator_callsign' => 'KD2ABC'];
+    foreach ([['ENY', 'W2ENY', 300], ['OH', 'K8OH', 250], ['WWA', 'N7SEA', 200], ['GH', 'VE3GH', 150]] as [$code, $call, $ago]) {
+        $gota($maya, $sections[$code], $call, $ago);
+    }
+    // Minimal: one contact, no section, no callsign.
+    $gota(['gota_operator_first_name' => 'Sam', 'gota_operator_last_name' => 'Ortiz', 'gota_operator_callsign' => null], null, 'W1XYZ', 100);
+    // Long name.
+    $gota(['gota_operator_first_name' => 'Alexandria', 'gota_operator_last_name' => 'Montgomery-Fitzgerald', 'gota_operator_callsign' => null], $sections['NLI'], 'W2ØBØ', 50);
+
+    // A wide placeholder logo, as Site Branding would store it.
+    $logo = imagecreatetruecolor(480, 240);
+    imagefill($logo, 0, 0, imagecolorallocate($logo, 255, 255, 255));
+    imagefilledellipse($logo, 120, 120, 200, 200, imagecolorallocate($logo, 30, 62, 168));
+    imagestring($logo, 5, 250, 110, 'ANYTOWN ARC', imagecolorallocate($logo, 0, 0, 0));
+    ob_start();
+    imagepng($logo);
+    \Illuminate\Support\Facades\Storage::fake('public')->put('branding/logo.png', ob_get_clean());
+    \App\Models\Setting::set('site_logo_path', 'branding/logo.png');
+
+    foreach (\App\Enums\GotaCertificateDesign::cases() as $design) {
+        ($this->save)('gota-'.$design->value, $this->actingAs($this->user)->get(route('reports.gota-certificates', ['design' => $design->value])));
+    }
+});
+
 test('WFD event summary', function () {
     $config = ($this->makeEvent)('WFD', '2027', ['callsign' => 'K4SCO/P']);
     ($this->bulletin)($config);

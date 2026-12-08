@@ -5,10 +5,12 @@
 
 namespace App\Livewire\Settings;
 
+use App\Enums\GotaCertificateDesign;
 use App\Models\AuditLog;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -28,6 +30,8 @@ class SiteBranding extends Component
 
     public ?string $welcome_message = null;
 
+    public string $certificate_design = '';
+
     /**
      * Runs on every request, so actions stay gated even though the settings
      * page also opens for users who can only manage roles.
@@ -44,6 +48,7 @@ class SiteBranding extends Component
         $this->logo_path = Setting::get('site_logo_path');
         $this->footer_text = Setting::get('site_footer_text');
         $this->welcome_message = Setting::get('site_welcome_message');
+        $this->certificate_design = GotaCertificateDesign::current()->value;
     }
 
     public function updatedNewLogo(): void
@@ -78,6 +83,7 @@ class SiteBranding extends Component
             'new_logo' => ['nullable', 'image', 'max:2048', 'mimes:png,jpg,jpeg'],
             'footer_text' => ['nullable', 'string', 'max:500'],
             'welcome_message' => ['nullable', 'string', 'max:2000'],
+            'certificate_design' => ['required', Rule::enum(GotaCertificateDesign::class)],
         ]);
 
         Setting::set('site_name', $this->site_name);
@@ -100,6 +106,7 @@ class SiteBranding extends Component
 
         Setting::set('site_footer_text', $this->footer_text ?? '');
         Setting::set('site_welcome_message', $this->welcome_message ?? '');
+        Setting::set(GotaCertificateDesign::SETTING_KEY, $this->certificate_design);
 
         Setting::clearCache();
 
@@ -107,6 +114,7 @@ class SiteBranding extends Component
             'site_name' => $this->site_name,
             'site_tagline' => $this->site_tagline,
             'has_logo' => ! empty($this->logo_path),
+            'certificate_design' => $this->certificate_design,
         ]);
 
         $this->dispatch('notify', title: 'Success', description: 'Site branding saved.');
@@ -114,7 +122,9 @@ class SiteBranding extends Component
 
     public function render()
     {
-        return view('livewire.settings.site-branding');
+        return view('livewire.settings.site-branding', [
+            'certificateDesigns' => GotaCertificateDesign::cases(),
+        ]);
     }
 
     /**

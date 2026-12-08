@@ -3,6 +3,7 @@
 // SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use App\Enums\GotaCertificateDesign;
 use App\Livewire\Settings\SiteBranding;
 use App\Models\AuditLog;
 use App\Models\Setting;
@@ -198,4 +199,25 @@ test('rejects svg logos', function () {
 
     expect(Setting::get('site_logo_path'))->toBeNull();
     expect(Storage::disk('public')->allFiles('branding'))->toBeEmpty();
+});
+
+test('saves the GOTA certificate design', function () {
+    expect(GotaCertificateDesign::current())->toBe(GotaCertificateDesign::RadioShack);
+
+    Livewire::test(SiteBranding::class)
+        ->assertSeeHtml(GotaCertificateDesign::Woodland->previewUrl())
+        ->set('certificate_design', 'woodland')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    Setting::clearCache();
+
+    expect(GotaCertificateDesign::current())->toBe(GotaCertificateDesign::Woodland);
+});
+
+test('rejects an unknown GOTA certificate design', function () {
+    Livewire::test(SiteBranding::class)
+        ->set('certificate_design', 'neon')
+        ->call('save')
+        ->assertHasErrors(['certificate_design']);
 });
