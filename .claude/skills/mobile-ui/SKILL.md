@@ -161,7 +161,7 @@ For Livewire components, use `Livewire::test(...)->assertSeeHtml(...)`.
 
 ### Browser layout tests (`tests/Browser`)
 
-Feature tests only see the HTML; layout regressions need a real browser. `tests/Browser/LayoutTest.php` (Pest browser plugin, Playwright Chromium) opens every screen at phone 360, tablet 810, tablet 1024 (sidebar open) and desktop 1280, with a seeded event that fills each screen (`Support/FieldDayScene.php`: contacts, shifts with unresolved assignments, guestbook entries, equipment, messages, and a Winter Field Day variant). It also covers states that only appear after an action: logbook rows selected, a modal submitted empty so the validation summary opens, and station mode on an enrolled browser. `Support/layout-audit.js` fails a page for:
+Feature tests only see the HTML; layout regressions need a real browser. The `tests/Browser/Layout*Test.php` files (Pest browser plugin, Playwright Chromium) open every screen at phone 360, tablet 810, tablet 1024 (sidebar open) and desktop 1280, with a seeded event that fills each screen (`Support/FieldDayScene.php`: contacts, shifts with unresolved assignments, guestbook entries, equipment, messages, and a Winter Field Day variant). It also covers states that only appear after an action: logbook rows selected, a modal submitted empty so the validation summary opens, and station mode on an enrolled browser. The screens are split across several files so `--parallel` can spread them over workers, since it splits by file, not by test; keep each file to a few dozen browser visits. Helpers and datasets that more than one file uses go in `Support/Browser.php` (`Browser::visitAt`) and `Datasets.php` (`viewports`), never in a test file, because a parallel worker only loads the test files it runs. `Support/layout-audit.js` fails a page for:
 
 - sideways page scroll, or a control off screen outside a scroll container
 - controls overlapping each other, or covered by another element at first paint
@@ -173,7 +173,7 @@ Feature tests only see the HTML; layout regressions need a real browser. `tests/
 Run it after any view, CSS or layout change, and before merging such a branch into `dev`. It doesn't run with `php artisan test`; it needs the `fdc-browser-tests` image (built automatically from `tests/Browser/Dockerfile`). `run.sh` runs `npm run build` first, so the tests always see the current JavaScript and CSS, and it refuses to run while `public/hot` points at a Vite dev server:
 
 ```bash
-tests/Browser/run.sh                              # everything, about 7 minutes
+tests/Browser/run.sh --parallel                   # everything, about 2½ minutes
 tests/Browser/run.sh --filter='manage schedule'   # one screen, all widths
 tests/Browser/run.sh --filter='rows_selected'     # one interaction test
 ```
