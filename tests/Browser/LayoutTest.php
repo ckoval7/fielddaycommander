@@ -22,7 +22,7 @@ use Tests\Browser\Support\LayoutAudit;
  * appear after an action: no sideways scroll; no controls off screen,
  * overlapping or covered; nothing spilling out of its card, tile or button;
  * touch-sized targets and 16px field text on touch screens; and no stacked
- * side padding on phones.
+ * side padding on phones. Each check also fails on any JavaScript error.
  */
 
 dataset('screens', [
