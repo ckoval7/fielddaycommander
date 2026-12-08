@@ -5,8 +5,10 @@
 
 namespace App\Livewire\Components;
 
+use App\Models\Event;
 use App\Models\Setting;
 use App\Services\EventContextService;
+use App\Support\StationMode;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
 
@@ -18,6 +20,67 @@ class EventContextBanner extends Component
         $service->clearViewingEvent();
 
         $this->redirect(request()->header('Referer', '/'), navigate: true);
+    }
+
+    /**
+     * Work the member's own home entry.
+     */
+    public function switchToHome(): void
+    {
+        $modes = $this->homeAndSite();
+
+        if ($modes !== null) {
+            app(EventContextService::class)->setViewingEvent($modes['home']->id);
+        }
+
+        $this->redirect(request()->header('Referer', '/'), navigate: true);
+    }
+
+    /**
+     * Work the club site's main call instead of the member's home entry.
+     */
+    public function switchToSite(): void
+    {
+        $modes = $this->homeAndSite();
+
+        if ($modes !== null) {
+            app(EventContextService::class)->setViewingEvent($modes['site']->id);
+        }
+
+        $this->redirect(request()->header('Referer', '/'), navigate: true);
+    }
+
+    /**
+     * For a member with a home entry under the running club event: their
+     * home entry, the club site's main event, and which one this browser
+     * is working. Null for everyone else.
+     *
+     * @return array{home: Event, site: Event, mode: 'home'|'site'}|null
+     */
+    private function homeAndSite(): ?array
+    {
+        if (StationMode::isActive()) {
+            return null;
+        }
+
+        $service = app(EventContextService::class);
+        $context = $service->getContextEvent();
+
+        if ($context === null || $service->isViewingPastEvent()) {
+            return null;
+        }
+
+        if ($context->isHomeEntry()) {
+            $site = $context->clubEvent?->siteEvent();
+
+            return $site !== null && $context->eventConfiguration?->isOwnedBy(auth()->user())
+                ? ['home' => $context, 'site' => $site, 'mode' => 'home']
+                : null;
+        }
+
+        $home = $service->homeEntryAwayFrom();
+
+        return $home !== null ? ['home' => $home, 'site' => $context->siteEvent(), 'mode' => 'site'] : null;
     }
 
     public function render(): View
@@ -42,6 +105,7 @@ class EventContextBanner extends Component
             'isViewingPast' => $isViewingPast,
             'gracePeriodStatus' => $gracePeriodStatus,
             'graceDaysRemaining' => $graceDaysRemaining,
+            'homeAndSite' => $this->homeAndSite(),
         ]);
     }
 }

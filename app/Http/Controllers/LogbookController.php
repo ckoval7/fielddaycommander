@@ -6,7 +6,6 @@
 namespace App\Http\Controllers;
 
 use App\Services\ContactExporter;
-use App\Services\EventContextService;
 use App\Services\LogbookFilters;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -16,16 +15,16 @@ class LogbookController extends Controller
 {
     public function __construct(
         protected ContactExporter $exporter,
-        protected EventContextService $eventContext
     ) {}
 
     /**
      * Display the logbook browser.
      */
-    public function index(): View
+    public function index(Request $request): View
     {
-        // Get active event for context
-        $activeEvent = $this->eventContext->getContextEvent();
+        // The event the browser below shows, for the header's station picker.
+        $eventId = filter_var($request->query('event'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $activeEvent = LogbookFilters::resolveEvent($eventId === false ? null : $eventId);
 
         return view('logbook.index', [
             'activeEvent' => $activeEvent,

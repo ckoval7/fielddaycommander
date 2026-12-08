@@ -64,7 +64,7 @@ test('a guestbook notification for an event without linked events keeps its word
     Notification::assertSentTo($this->user, InAppNotification::class, fn (InAppNotification $notification) => $notification->message === 'Jane Doe signed the guestbook');
 });
 
-test('a photo notification names the callsign whose gallery got the photo', function () {
+test('a photo notification leaves the callsign out because the site shares one album', function () {
     Notification::fake();
 
     Image::factory()->create([
@@ -74,7 +74,7 @@ test('a photo notification names the callsign whose gallery got the photo', func
     ]);
 
     Notification::assertSentTo($this->user, InAppNotification::class, fn (InAppNotification $notification) => $notification->category === NotificationCategory::Photos
-        && $notification->message === "{$this->user->call_sign} uploaded a photo to W1AW's gallery: Tower raising"
+        && $notification->message === "{$this->user->call_sign} uploaded a photo: Tower raising"
         && $notification->groupKey === "photo_uploads_{$this->primaryConfig->id}");
 });
 

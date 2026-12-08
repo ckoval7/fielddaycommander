@@ -15,6 +15,7 @@ use App\Support\BroadcastChannels;
 use App\Support\EventSections;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Carbon;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
 class SectionMap extends Component
@@ -39,10 +40,26 @@ class SectionMap extends Component
      */
     public bool $splitsYukon = false;
 
+    /**
+     * Whose map to show, when the station picker names one; otherwise the
+     * event this browser is working.
+     */
+    #[Url(as: 'event')]
+    public ?int $eventId = null;
+
     public function mount(): void
     {
-        $service = app(EventContextService::class);
-        $this->event = $service->getContextEvent();
+        $this->event = self::resolveEvent($this->eventId);
+    }
+
+    /**
+     * The event named by id when it exists, otherwise the context event.
+     */
+    public static function resolveEvent(?int $eventId): ?Event
+    {
+        $event = $eventId !== null ? Event::query()->with('eventConfiguration')->find($eventId) : null;
+
+        return $event ?? app(EventContextService::class)->getContextEvent();
     }
 
     /**

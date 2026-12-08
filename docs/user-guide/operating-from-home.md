@@ -21,9 +21,19 @@ Open your club's join link. If you need an account, enter your call sign, name, 
 3. Pick your **ARRL section**, the most power you'll run (**5 W or less**, **Up to 100 W**, or **More than 100 W** where your class allows), and your **Main power source**. Class D skips the power source field. Under **More options**, set **Transmitters** and **People taking part** if needed. Classes A and F can also enter a GOTA call sign.
 4. Tap **Join the club score**.
 
-When you sign in, the app defaults to your own event, called your home entry. Use the callsign switcher to move between the club's site calls and your home call, marked with a house icon. Browsers in station mode stay on their assigned site call.
+When you sign in, the app defaults to your own event, called your home entry. During the running event, look at the strip at the top of the page to see which call you're logging under. From **Home mode**, use **Switch to club site** to work the site's main call. From **Site mode**, use **Switch to K3CPK (home)** (with your own call) to go back. The callsign switcher also lists the other site calls. The strip is hidden in station mode and when you're browsing a past event. Browsers in station mode stay on their assigned site call.
 
 Open **My Field Day** in the sidebar. Use **Start logging** for the browser logger, **Connect Relay** for your logging program, or **Upload an ADIF log** to bring in contacts you've already logged. Use **See full score** for the scoring breakdown. Claim the bonuses your class allows on **My Field Day**. Your entry has its own log and dupe checking. Contacts between members operating their own entries don't trigger a participant warning or count as dupes just because both entries name the club. If you or someone operating with you also operated or has a shift at the club site, logging a site call brings up a rule 6.1 warning. You can log, download files, and connect Relay while waiting for club approval. Approval only decides whether your score counts in the app's club total.
+
+On **Select Station**, look for your call in the station name. For K3CPK, it's "K3CPK's Home Station" in class D or E, "K3CPK's Portable Station" in B, "K3CPK's Mobile Station" in C, and "K3CPK's Station" in other classes. The default name follows changes to your call or class before your first contact. If you rename the station, it keeps the name you chose.
+
+If you switch to a club call and pick a site station, you'll see **Are you at the club site?** Choose **Log from home instead** to return to your home entry, or **I'm at the site** to open the station. You only need to confirm once per visit to **Select Station**. **Cancel** closes the prompt. Starting a site session without confirming shows an error.
+
+To see another member's log or the club site's map, open **Logbook Browser** or **Section Map** and pick a callsign under **Station**. The list groups calls under **Club site** and **Operating from home**. The page title ends with the call you're viewing, such as "Logbook Browser · K3CPK (home)". On **Relays**, check the call on **Enroll a relay** to see where contacts will go.
+
+On **Site Safety**, you can check off your home entry's **Site Responsibilities** and **General Safety** items without signing up for a shift. When your home log reaches a QSO milestone or adds a new section, the notification names your call and goes to you and anyone who has operated a station in your entry.
+
+Open **Gallery** to see and share photos in the club site's album. Your home entry and all the site calls use the same album.
 
 When you're ready to submit, open **Sending your entry to ARRL**. Check your call, class, section, participant count, and transmitter count. Use **Copy** and paste the exact club name into the club name field on the ARRL entry form. Submit under your own call. Use the **Submission sheet** to fill in the form and upload the **Cabrillo file** as your dupe sheet. A one-person home entry exports with `CATEGORY-OPERATOR: SINGLE-OP`. The submission sheet counts the people you entered, or the number who logged if that's higher. Use **ADIF file** to download a copy of your log in ADIF format.
 

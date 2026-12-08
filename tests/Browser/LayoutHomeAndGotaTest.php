@@ -9,6 +9,7 @@ use App\Models\Event;
 use App\Models\Mode;
 use App\Models\OperatingSession;
 use App\Models\Station;
+use App\Models\User;
 use Tests\Browser\Support\Browser;
 use Tests\Browser\Support\FieldDayScene;
 use Tests\Browser\Support\LayoutAudit;
@@ -38,6 +39,38 @@ it('lays out the screens for members operating from home', function (string $scr
     $page->assertSee($screen === 'home members' ? 'N1PND' : ($screen === 'join page' ? 'Podunk Hollow Amateur Radio Club' : 'K1HOM'));
     LayoutAudit::assertClean($page);
 })->with(['my field day', 'home members', 'join page'])->with('viewports');
+
+it('lays out the shared screens for a member in home mode', function (string $path, int $width, int $height, bool $touch) {
+    $scene = FieldDayScene::create();
+    $this->actingAs($scene->addHomeMembers());
+
+    $page = Browser::visitAt($path, $width, $height, $touch);
+    $page->assertSee('Home mode')->assertSee('K1HOM');
+    LayoutAudit::assertClean($page);
+})->with([
+    'logbook with station picker' => '/logbook',
+    'section map with station picker' => '/section-map',
+    'site safety' => '/site-safety',
+    'gallery' => '/gallery',
+])->with('viewports');
+
+it('lays out site mode and the club site station question', function (int $width, int $height, bool $touch) {
+    $scene = FieldDayScene::create();
+    $scene->addHomeMembers();
+    $this->actingAs(User::where('call_sign', 'N1PND')->firstOrFail());
+
+    $page = Browser::visitAt('/logging', $width, $height, $touch);
+    $page->click('Switch to club site');
+    $page->wait(1);
+    $page->navigate('/logging');
+    $page->assertSee('Site mode');
+    LayoutAudit::assertClean($page);
+
+    $page->script('() => [...document.querySelectorAll("button")].find((b) => (b.getAttribute("wire:click") || "").startsWith("selectStation")).click()');
+    $page->wait(1);
+    $page->assertSee('Are you at the club site?')->screenshot(false, "home-site-question-{$width}");
+    LayoutAudit::assertClean($page);
+})->with('viewports');
 
 it('lays out the dashboard invite to join from home', function (int $width, int $height, bool $touch) {
     $scene = FieldDayScene::create();
