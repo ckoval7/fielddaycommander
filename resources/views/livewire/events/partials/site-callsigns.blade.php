@@ -17,14 +17,9 @@
         @endphp
         <div wire:key="site-callsign-{{ $row['key'] }}" class="border-y border-base-300 py-3 sm:rounded-box sm:border sm:p-4 space-y-3" data-testid="site-callsign-row">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">
-                <x-input
+                <x-callsign-input
                     label="Callsign"
                     wire:model="siteCallsigns.{{ $index }}.callsign"
-                    class="callsign-caps"
-                    autocomplete="off"
-                    autocapitalize="characters"
-                    autocorrect="off"
-                    spellcheck="false"
                     required
                     icon="phosphor-radio"
                     placeholder="K1ABC"
@@ -56,14 +51,9 @@
                 />
 
                 @if($rowAllowsGota)
-                    <x-input
+                    <x-callsign-input
                         label="GOTA Callsign"
                         wire:model="siteCallsigns.{{ $index }}.gota_callsign"
-                        class="callsign-caps"
-                        autocomplete="off"
-                        autocapitalize="characters"
-                        autocorrect="off"
-                        spellcheck="false"
                         icon="phosphor-student"
                         placeholder="Optional"
                         hint="Leave empty for no GOTA station"

@@ -101,14 +101,9 @@
             hint="Count yourself and anyone operating or logging with you."
         />
         @if($this->selectedClass?->allows_gota)
-            <x-input
+            <x-callsign-input
                 label="GOTA call sign"
                 wire:model="gotaCallsign"
-                class="callsign-caps"
-                autocapitalize="characters"
-                autocorrect="off"
-                spellcheck="false"
-                autocomplete="off"
                 hint="Enter a call if you run a Get On The Air station"
             />
         @endif

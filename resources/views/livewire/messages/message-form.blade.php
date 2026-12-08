@@ -142,13 +142,9 @@
                         />
                     @endif
 
-                    <x-input
+                    <x-callsign-input
                         label="Station of Origin"
                         wire:model="stationOfOrigin"
-                        autocomplete="off"
-                        autocapitalize="characters"
-                        autocorrect="off"
-                        spellcheck="false"
                         icon="phosphor-cell-signal-high"
                         placeholder="e.g., W1TEST"
                         maxlength="20"
@@ -412,26 +408,18 @@
                 <x-slot:title>Routing</x-slot:title>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <x-input
+                    <x-callsign-input
                         label="Sent To"
                         wire:model="sentTo"
-                        autocomplete="off"
-                        autocapitalize="characters"
-                        autocorrect="off"
-                        spellcheck="false"
                         icon="phosphor-paper-plane-tilt"
                         placeholder="Callsign (optional)"
                         maxlength="20"
                         hint="Station this message was sent to"
                     />
 
-                    <x-input
+                    <x-callsign-input
                         label="Received From"
                         wire:model="receivedFrom"
-                        autocomplete="off"
-                        autocapitalize="characters"
-                        autocorrect="off"
-                        spellcheck="false"
                         icon="phosphor-tray"
                         placeholder="Callsign (optional)"
                         maxlength="20"

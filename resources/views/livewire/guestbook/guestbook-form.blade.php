@@ -149,15 +149,10 @@
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4" x-data="callsignPrefill({ enabled: @js(\App\Services\CallsignLookupService::isEnabled()) })">
                         {{-- Callsign first, so a lookup can fill in the name --}}
-                        <x-input
+                        <x-callsign-input
                             label="Radio call sign (optional)"
                             wire:model="callsign"
-                            class="callsign-caps"
                             x-on:blur="lookup($event.target.value)"
-                            autocomplete="off"
-                            autocapitalize="characters"
-                            autocorrect="off"
-                            spellcheck="false"
                             icon="phosphor-cell-signal-high"
                             placeholder="For example, W1AW"
                             hint="Leave blank if you do not have a radio call sign."

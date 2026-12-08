@@ -11,15 +11,10 @@
             x-init="$watch('$wire.showModal', (open) => open && reset())"
         >
             {{-- Call Sign --}}
-            <x-input
+            <x-callsign-input
                 label="Callsign"
                 wire:model="call_sign"
-                class="callsign-caps"
                 x-on:blur="lookup($event.target.value)"
-                autocomplete="off"
-                autocapitalize="characters"
-                autocorrect="off"
-                spellcheck="false"
                 icon="phosphor-megaphone"
                 required
             />
