@@ -6,6 +6,7 @@
 namespace App\Services;
 
 use App\Models\Contact;
+use App\Models\Event;
 use App\Models\EventConfiguration;
 use App\Models\Mode;
 use App\Models\OperatingSession;
@@ -84,13 +85,25 @@ class LoggingWarningService
             return null;
         }
 
-        $isSharedSite = Cache::remember(
+        $situation = Cache::remember(
             "logging-shared-site.{$eventConfigurationId}",
             self::PARTICIPANT_CACHE_SECONDS,
-            fn (): bool => count(EventConfiguration::query()->with('event')->find($eventConfigurationId)?->event?->siblingEventIds() ?? []) > 1
+            function () use ($eventConfigurationId): string {
+                $event = EventConfiguration::query()->with('event')->find($eventConfigurationId)?->event;
+
+                return match (true) {
+                    $event?->isHomeEntry() === true => 'home',
+                    count($event?->siblingEventIds() ?? []) > 1 => 'site',
+                    default => 'single',
+                };
+            }
         );
 
-        return $isSharedSite
+        if ($situation === 'home' && ! in_array($base, $this->ownCallsigns($eventConfigurationId), true)) {
+            return strtoupper(trim($callsign)).' is a club site call. Under rule 6.1, contacts with a station you take part in don\'t count for QSO credit.';
+        }
+
+        return $situation === 'site'
             ? strtoupper(trim($callsign)).' is taking part at your site. Under the rules, contacts with anyone at your site, including the other callsigns there, don\'t count for QSO credit.'
             : strtoupper(trim($callsign)).' is a participant in this event. Under the rules, contacts with your own participants don\'t count for QSO credit.';
     }
@@ -132,6 +145,69 @@ class LoggingWarningService
     }
 
     /**
+     * The home entry's own and GOTA callsigns, which keep the usual
+     * "your own participants" wording.
+     *
+     * @return list<string>
+     */
+    private function ownCallsigns(int $eventConfigurationId): array
+    {
+        $config = EventConfiguration::query()->find($eventConfigurationId);
+
+        return array_values(array_map(
+            fn (string $call): string => self::baseCallsign($call),
+            array_filter([$config?->callsign, $config?->gota_callsign]),
+        ));
+    }
+
+    /**
+     * For a member's home entry, the callsigns on the air at the club's site,
+     * but only when someone operating this home entry also operates or
+     * volunteers at the site (rule 6.1). Two members at home can always work
+     * each other.
+     *
+     * @param  list<int>  $homeConfigIds
+     * @return list<string>
+     */
+    private function clubSiteCallsignsFor(?Event $event, array $homeConfigIds): array
+    {
+        $club = $event?->isHomeEntry() ? $event->clubEvent : null;
+
+        if ($club === null) {
+            return [];
+        }
+
+        $homeOperatorIds = OperatingSession::query()
+            ->whereHas('station', fn ($query) => $query->whereIn('event_configuration_id', $homeConfigIds))
+            ->pluck('operator_user_id')
+            ->push($event->eventConfiguration?->owner_user_id)
+            ->filter()
+            ->unique();
+
+        $siteConfigs = EventConfiguration::query()->whereIn('event_id', $club->siblingEventIds())->get();
+
+        $atSite = OperatingSession::query()
+            ->whereIn('operator_user_id', $homeOperatorIds)
+            ->whereHas('station', fn ($query) => $query->whereIn('event_configuration_id', $siteConfigs->pluck('id')))
+            ->exists()
+            || ShiftAssignment::query()
+                ->whereIn('user_id', $homeOperatorIds)
+                ->where('status', '!=', ShiftAssignment::STATUS_NO_SHOW)
+                ->whereIn('shift_id', Shift::query()->where('event_configuration_id', $club->scheduleConfiguration()?->id)->select('id'))
+                ->exists();
+
+        if (! $atSite) {
+            return [];
+        }
+
+        return $siteConfigs
+            ->flatMap(fn (EventConfiguration $siteConfig): array => [$siteConfig->callsign, $siteConfig->gota_callsign])
+            ->filter()
+            ->values()
+            ->all();
+    }
+
+    /**
      * Every event at the site counts: a contact with the other call of a
      * linked event, or anyone operating or volunteering there, earns no credit
      * under either rule set. Shifts are read from the site's primary event,
@@ -150,9 +226,12 @@ class LoggingWarningService
         $siteConfigIds = $siteConfigs->pluck('id')->push($eventConfigurationId)->unique()->values()->all();
         $scheduleConfigId = $event?->scheduleConfiguration()?->id ?? $eventConfigurationId;
 
-        $callsigns = $siteConfigs
-            ->flatMap(fn (EventConfiguration $siteConfig): array => [$siteConfig->callsign, $siteConfig->gota_callsign])
-            ->all();
+        $callsigns = [
+            ...$this->clubSiteCallsignsFor($event, $siteConfigIds),
+            ...$siteConfigs
+                ->flatMap(fn (EventConfiguration $siteConfig): array => [$siteConfig->callsign, $siteConfig->gota_callsign])
+                ->all(),
+        ];
 
         $sessionOperatorIds = OperatingSession::query()
             ->whereHas('station', fn ($query) => $query->whereIn('event_configuration_id', $siteConfigIds))

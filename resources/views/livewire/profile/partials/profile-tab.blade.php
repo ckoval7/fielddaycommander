@@ -303,6 +303,20 @@
                             <x-toggle wire:model="notifyShiftConfirmation" aria-label="Shift Confirmations" />
                         </div>
                     @endcan
+
+                    {{-- Members joining from home (event managers only) --}}
+                    @can('manage-home-entries')
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <x-icon name="phosphor-house-line" class="w-5 h-5 text-primary shrink-0" />
+                                <div class="min-w-0">
+                                    <div class="font-medium">Members Operating From Home</div>
+                                    <div class="text-sm text-base-content/60">When a member joins the club score from home</div>
+                                </div>
+                            </div>
+                            <x-toggle wire:model="notifyHomeMembers" aria-label="Members Operating From Home" />
+                        </div>
+                    @endcan
                 </div>
 
                 {{-- Shift Reminder Settings --}}

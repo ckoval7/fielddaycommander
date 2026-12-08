@@ -40,6 +40,18 @@
                 />
             @endcan
 
+            @if($event->eventType?->code === 'FD' && ! $event->isHomeEntry() && $event->linked_event_id === null)
+                @can('manage-home-entries')
+                    <x-button
+                        label="Members at home"
+                        icon="phosphor-house-line"
+                        class="btn-outline"
+                        :link="route('events.home-members', $event)"
+                        :badge="$event->aggregate_enabled ? (string) $event->homeEntries()->count() : null"
+                    />
+                @endcan
+            @endif
+
             @can('create-events')
                 <x-button
                     label="Clone"

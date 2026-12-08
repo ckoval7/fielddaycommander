@@ -117,10 +117,14 @@ class AdifImport extends Component
         if (! $event?->eventConfiguration) {
             abort(404, 'No active event configuration found.');
         }
+
+        $this->authorize('import-into-context');
     }
 
     public function uploadFile(): void
     {
+        $this->authorize('import-into-context');
+
         $this->validate([
             'adifFile' => ['required', 'file', 'max:10240'],
         ]);

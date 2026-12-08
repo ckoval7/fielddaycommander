@@ -32,6 +32,8 @@ Props from controller:
         }
     }">
 
+        <x-home-entry-invite dismissible class="mb-4" />
+
         {{-- Dashboard Header (hidden in edit mode — title/desc editing moves to toolbar) --}}
         <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between mb-4 sm:mb-6" x-show="!editMode" x-transition>
             <div class="min-w-0">

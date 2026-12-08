@@ -55,6 +55,7 @@ class ActivateEventByDate extends Command
 
         // Find events that are currently in progress
         $event = Event::query()
+            ->excludingHomeEntries()
             ->where('start_time', '<=', appNow())
             ->where('end_time', '>=', appNow())
             ->orderBy('created_at', 'asc')

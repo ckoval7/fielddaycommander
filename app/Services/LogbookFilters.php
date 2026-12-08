@@ -147,6 +147,7 @@ final readonly class LogbookFilters
 
         $event ??= Event::query()
             ->with('eventConfiguration')
+            ->excludingHomeEntries()
             ->where('end_time', '<=', appNow())
             ->orderByDesc('end_time')
             ->first();

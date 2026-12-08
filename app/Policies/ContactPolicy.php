@@ -10,18 +10,26 @@ use App\Models\User;
 
 class ContactPolicy
 {
+    /**
+     * A member can fix and remove contacts in their own home entry.
+     */
+    private function ownsEntry(User $user, Contact $contact): bool
+    {
+        return $contact->eventConfiguration?->isOwnedBy($user) ?? false;
+    }
+
     public function update(User $user, Contact $contact): bool
     {
-        return $user->can('edit-contacts');
+        return $user->can('edit-contacts') || $this->ownsEntry($user, $contact);
     }
 
     public function delete(User $user, Contact $contact): bool
     {
-        return $user->can('edit-contacts');
+        return $user->can('edit-contacts') || $this->ownsEntry($user, $contact);
     }
 
     public function restore(User $user, Contact $contact): bool
     {
-        return $user->can('edit-contacts');
+        return $user->can('edit-contacts') || $this->ownsEntry($user, $contact);
     }
 }

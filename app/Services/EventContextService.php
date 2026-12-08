@@ -8,6 +8,7 @@ namespace App\Services;
 use App\Models\Event;
 use App\Models\EventConfiguration;
 use App\Models\Setting;
+use App\Policies\HomeEntryPolicy;
 use App\Support\StationMode;
 use Carbon\Carbon;
 
@@ -40,6 +41,13 @@ class EventContextService extends ActiveEventService
     protected array $stationModeEventIds = [];
 
     /**
+     * The signed-in user's home entry per club event id, looked up once per request.
+     *
+     * @var array<int, Event|null>
+     */
+    protected array $homeEntries = [];
+
+    /**
      * Get the context event — session override, or active event fallback.
      *
      * If a session override is set, this returns that event (even if it is
@@ -50,20 +58,78 @@ class EventContextService extends ActiveEventService
         if (! $this->contextLoaded) {
             $overrideId = $this->stationModeEventId() ?? session($this::SESSION_KEY);
 
+            $override = $overrideId !== null
+                ? Event::where('id', $overrideId)->with('eventConfiguration')->first()
+                : null;
+
+            // A member's home entry is only ever the context for its owner
+            // (and event managers); anyone else falls back to the default.
+            if ($override !== null && ! $this->mayUse($override)) {
+                $override = null;
+                $overrideId = null;
+            }
+
             if ($overrideId !== null) {
-                $this->contextEvent = Event::where('id', $overrideId)
-                    ->with('eventConfiguration')
-                    ->first();
+                $this->contextEvent = $override;
             } else {
-                $this->contextEvent = $this->getActiveEvent()
-                    ?? $this->getGracePeriodEvent()
-                    ?? $this->getNearestUpcomingEvent();
+                $this->contextEvent = $this->defaultEventForUser();
             }
 
             $this->contextLoaded = true;
         }
 
         return $this->contextEvent;
+    }
+
+    /**
+     * The event this browser works when nothing else was picked: the running
+     * (or just ended, or next) event, or the signed-in member's home entry
+     * under it, so a member operating from home lands on their own log.
+     */
+    protected function defaultEventForUser(): ?Event
+    {
+        $default = $this->getActiveEvent()
+            ?? $this->getGracePeriodEvent()
+            ?? $this->getNearestUpcomingEvent();
+
+        return $this->homeEntryUnder($default) ?? $default;
+    }
+
+    /**
+     * The signed-in user's home entry under the given club event, if any.
+     * Never in station mode: a shared station computer works the site.
+     */
+    public function homeEntryUnder(?Event $club): ?Event
+    {
+        $userId = auth()->id();
+
+        if ($club === null || $userId === null || $club->isHomeEntry() || StationMode::isActive()) {
+            return null;
+        }
+
+        if (! array_key_exists($club->id, $this->homeEntries)) {
+            $this->homeEntries[$club->id] = Event::query()
+                ->where('club_event_id', $club->siteEvent()->id)
+                ->whereHas('eventConfiguration', fn ($query) => $query->where('owner_user_id', $userId))
+                ->with('eventConfiguration')
+                ->first();
+        }
+
+        return $this->homeEntries[$club->id];
+    }
+
+    /**
+     * Whether the signed-in user may work in the event (see HomeEntryPolicy).
+     */
+    protected function mayUse(Event $event): bool
+    {
+        if (! $event->isHomeEntry()) {
+            return true;
+        }
+
+        $user = auth()->user();
+
+        return $user !== null && app(HomeEntryPolicy::class)->use($user, $event);
     }
 
     /**
@@ -213,6 +279,12 @@ class EventContextService extends ActiveEventService
         $default = $active ?? $this->getGracePeriodEvent() ?? $this->getNearestUpcomingEvent();
         $context = $default !== null ? $this->getContextEvent() : null;
 
+        // A member's home entry and its club event run together.
+        if ($context !== null && $default !== null
+            && ($context->club_event_id === $default->siteEvent()->id || $context->id === $this->homeEntryUnder($default)?->id)) {
+            return false;
+        }
+
         if ($default === null || ! $context?->isSiblingOf($default)) {
             return true;
         }
@@ -303,5 +375,6 @@ class EventContextService extends ActiveEventService
     {
         $this->contextEvent = null;
         $this->contextLoaded = false;
+        $this->homeEntries = [];
     }
 }

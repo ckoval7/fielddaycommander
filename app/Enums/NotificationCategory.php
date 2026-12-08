@@ -18,6 +18,7 @@ enum NotificationCategory: string
     case ShiftCheckoutReminder = 'shift_checkout_reminder';
     case WeatherAlert = 'weather_alert';
     case ShiftConfirmation = 'shift_confirmation';
+    case HomeMembers = 'home_members';
 
     /**
      * Get the human-readable label for the category.
@@ -36,6 +37,7 @@ enum NotificationCategory: string
             self::ShiftCheckoutReminder => 'Shift Check-out Reminders',
             self::WeatherAlert => 'Weather Alerts',
             self::ShiftConfirmation => 'Shift Confirmations',
+            self::HomeMembers => 'Members Operating From Home',
         };
     }
 
@@ -56,6 +58,7 @@ enum NotificationCategory: string
             self::ShiftCheckoutReminder => 'phosphor-sign-out',
             self::WeatherAlert => 'phosphor-cloud-lightning-duotone',
             self::ShiftConfirmation => 'phosphor-seal-check',
+            self::HomeMembers => 'phosphor-house-line',
         };
     }
 
@@ -76,6 +79,7 @@ enum NotificationCategory: string
             self::ShiftCheckoutReminder => 0,
             self::WeatherAlert => 0,
             self::ShiftConfirmation => 300,
+            self::HomeMembers => 300,
         };
     }
 
@@ -87,6 +91,7 @@ enum NotificationCategory: string
         return match ($this) {
             self::NewSection => "{$count} New Sections Worked!",
             self::ShiftConfirmation => "{$count} Shift Check-ins to Confirm",
+            self::HomeMembers => "{$count} Members Joined From Home",
             default => null,
         };
     }
@@ -108,6 +113,7 @@ enum NotificationCategory: string
             self::ShiftCheckoutReminder => 'Reminders when you forget to check out of a shift',
             self::WeatherAlert => 'NWS and manual weather alerts',
             self::ShiftConfirmation => 'Volunteer check-ins waiting for manager confirmation',
+            self::HomeMembers => 'Members joining the club score from home',
         };
     }
 }

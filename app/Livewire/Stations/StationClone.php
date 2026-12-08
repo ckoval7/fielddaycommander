@@ -69,6 +69,7 @@ class StationClone extends Component
     public function sourceEvents()
     {
         return Event::query()
+            ->excludingHomeEntries()
             ->withoutTrashed()
             ->has('eventConfiguration.stations')
             ->with('eventConfiguration')
@@ -88,6 +89,7 @@ class StationClone extends Component
     public function targetEvents()
     {
         return Event::query()
+            ->excludingHomeEntries()
             ->withoutTrashed()
             ->whereHas('eventConfiguration')
             ->when($this->sourceEventId, fn ($q) => $q->where('id', '!=', $this->sourceEventId))

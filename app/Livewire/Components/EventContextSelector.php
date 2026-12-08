@@ -6,6 +6,7 @@
 namespace App\Livewire\Components;
 
 use App\Models\Event;
+use App\Policies\HomeEntryPolicy;
 use App\Services\EventContextService;
 use App\Support\StationMode;
 use Illuminate\Contracts\View\View;
@@ -19,7 +20,11 @@ class EventContextSelector extends Component
      */
     public function switchEvent(int $eventId): void
     {
-        if (! Event::where('id', $eventId)->exists()) {
+        $event = Event::find($eventId);
+
+        $user = auth()->user();
+
+        if ($event === null || ($event->isHomeEntry() && ($user === null || ! app(HomeEntryPolicy::class)->use($user, $event)))) {
             return;
         }
 
@@ -52,7 +57,18 @@ class EventContextSelector extends Component
             return new Collection;
         }
 
-        $siblings = $contextEvent->siblingEvents()
+        // A member's home entry switches with the calls at its club's site.
+        $service = app(EventContextService::class);
+        $site = $contextEvent->isHomeEntry() ? $contextEvent->clubEvent : $contextEvent;
+
+        if ($site === null) {
+            return new Collection;
+        }
+
+        $homeEntry = $contextEvent->isHomeEntry() ? $contextEvent : $service->homeEntryUnder($site);
+
+        $siblings = $site->siblingEvents()
+            ->when($homeEntry !== null, fn (Collection $events) => $events->push($homeEntry))
             ->filter(fn (Event $event): bool => $event->eventConfiguration !== null
                 && ($event->id === $contextEvent->id || $event->status !== 'completed'))
             ->values();
@@ -70,6 +86,7 @@ class EventContextSelector extends Component
 
         // Get all events with configurations, ordered by start_time desc
         $events = Event::with('eventConfiguration')
+            ->excludingHomeEntries()
             ->orderByDesc('start_time')
             ->get();
 

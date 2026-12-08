@@ -25,6 +25,8 @@
                 @endif
             </div>
 
+            <x-home-entry-invite dismissible class="mb-8 text-left" />
+
             {{-- Countdown --}}
             <div class="text-center mb-8"
                  x-data="{

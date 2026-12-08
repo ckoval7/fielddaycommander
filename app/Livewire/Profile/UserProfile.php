@@ -81,6 +81,8 @@ class UserProfile extends Component
 
     public bool $notifyShiftConfirmation = true;
 
+    public bool $notifyHomeMembers = true;
+
     // Shift reminder settings
     public bool $shift_reminder_email = false;
 
@@ -181,6 +183,7 @@ class UserProfile extends Component
         $this->notify_shift_checkin_reminder = $categories['shift_checkin_reminder'] ?? true;
         $this->notifyWeatherAlert = $categories['weather_alert'] ?? true;
         $this->notifyShiftConfirmation = $categories['shift_confirmation'] ?? true;
+        $this->notifyHomeMembers = $categories['home_members'] ?? true;
         $this->shift_reminder_email = $preferences['shift_reminder_email'] ?? false;
         $this->weatherAlertEmail = $preferences['weather_alert_email'] ?? false;
         $this->shiftReminderMinutes = self::normalizeMinutes($user->getShiftReminderMinutes());
@@ -257,6 +260,7 @@ class UserProfile extends Component
                         'shift_checkin_reminder' => $this->notify_shift_checkin_reminder,
                         'weather_alert' => $this->notifyWeatherAlert,
                         'shift_confirmation' => $this->notifyShiftConfirmation,
+                        'home_members' => $this->notifyHomeMembers,
                     ],
                 ],
             ]
@@ -280,6 +284,7 @@ class UserProfile extends Component
         $this->notify_shift_checkin_reminder = $enabled;
         $this->notifyWeatherAlert = $enabled;
         $this->notifyShiftConfirmation = $enabled;
+        $this->notifyHomeMembers = $enabled;
     }
 
     #[Computed]
@@ -294,7 +299,8 @@ class UserProfile extends Component
             && $this->notify_bulletin_reminder
             && $this->notify_shift_checkin_reminder
             && $this->notifyWeatherAlert
-            && $this->notifyShiftConfirmation;
+            && $this->notifyShiftConfirmation
+            && $this->notifyHomeMembers;
     }
 
     /**
