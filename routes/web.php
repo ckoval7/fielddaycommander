@@ -11,6 +11,7 @@ use App\Http\Controllers\ContactSyncController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Equipment\EquipmentReportController;
 use App\Http\Controllers\GalleryController;
+use App\Http\Controllers\GotaCertificateController;
 use App\Http\Controllers\LogbookController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SetupController;
@@ -126,6 +127,7 @@ Route::middleware(['auth', 'verified', 'can:log-contacts'])->group(function () {
     Route::get('/logging/session/{operatingSession}', LoggingInterface::class)
         ->name('logging.session')
         ->missing(fn () => redirect()->route('logging.station-select'));
+    Route::get('/logging/session/{operatingSession}/gota-certificate', [GotaCertificateController::class, 'session'])->name('logging.gota-certificate');
     Route::get('/logging/transcribe', TranscribeSelect::class)->name('logging.transcribe.select');
     Route::get('/logging/transcribe/{station}', TranscribeInterface::class)->name('logging.transcribe.session');
 });
@@ -313,6 +315,7 @@ Route::middleware(['auth', 'verified', 'can:view-reports'])->group(function () {
     Route::get('/logbook/export', [LogbookController::class, 'export'])->name('logbook.export');
     Route::get('/reports/wfd-event-summary', [ReportController::class, 'wfdEventSummary'])->name('reports.wfd-event-summary');
     Route::get('/reports/submission-sheet', [ReportController::class, 'submissionSheet'])->name('reports.submission-sheet');
+    Route::get('/reports/gota-certificates', [GotaCertificateController::class, 'index'])->name('reports.gota-certificates');
 });
 
 // Administration

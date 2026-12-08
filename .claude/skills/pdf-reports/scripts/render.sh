@@ -6,7 +6,7 @@
 #   .claude/skills/pdf-reports/scripts/render.sh [--short] [--filter <name>] [--dpi <n>]
 #
 #   --short       a few rows per report instead of several pages' worth
-#   --filter      only the matching test: "submission", "WFD" or "equipment"
+#   --filter      only the matching test: "submission", "WFD", "GOTA" or "equipment"
 #   --dpi         raster resolution for the page PNGs (default 50; 70+ to read text)
 #
 # Output goes to storage/app/pdf-render/ (git-ignored):

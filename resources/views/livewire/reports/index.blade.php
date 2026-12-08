@@ -418,6 +418,53 @@
     </div>
 
     {{-- ============================================================
+         GOTA CERTIFICATES — only when someone operated GOTA
+         ============================================================ --}}
+    @if (count($this->gotaOperators) > 0)
+    <div class="px-3 sm:px-6 py-8" style="border-bottom: 1px solid var(--reports-divider);">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <div class="text-xs font-bold uppercase tracking-widest"
+                 style="color: var(--reports-text-muted); display: flex; align-items: center; gap: 0.5rem;">
+                <span style="display: inline-block; width: 3px; height: 1em; background-color: var(--reports-section-bar); border-radius: 2px;"></span>
+                GOTA Certificates
+            </div>
+            <a href="{{ route('reports.gota-certificates') }}" target="_blank" rel="noopener"
+               class="btn btn-sm btn-primary max-sm:w-full">
+                <x-mary-icon name="phosphor-certificate" class="w-4 h-4" />
+                Print all ({{ count($this->gotaOperators) }})
+            </a>
+        </div>
+
+        <ul class="rounded-lg overflow-hidden"
+            style="border: 1px solid var(--reports-border); background-color: var(--reports-surface);">
+            @foreach ($this->gotaOperators as $operator)
+                <li class="flex items-center gap-3 px-2 sm:px-4 py-2"
+                    @if (! $loop->last) style="border-bottom: 1px solid var(--reports-divider);" @endif>
+                    <div class="flex-1 min-w-0">
+                        <div class="font-semibold truncate" style="color: var(--reports-text);">
+                            {{ $operator['name'] ?: '—' }}
+                            @if ($operator['callsign'])
+                                <span class="font-mono text-sm font-normal" style="color: var(--reports-text-muted);">{{ $operator['callsign'] }}</span>
+                            @endif
+                        </div>
+                        <div class="text-sm" style="color: var(--reports-text-muted);">
+                            {{ trans_choice(':count contact|:count contacts', $operator['contact_count']) }}
+                        </div>
+                    </div>
+                    <a href="{{ route('reports.gota-certificates', ['operator' => $operator['key']]) }}"
+                       target="_blank" rel="noopener"
+                       class="btn btn-sm btn-ghost shrink-0"
+                       aria-label="Open certificate for {{ $operator['name'] }}">
+                        <x-mary-icon name="phosphor-certificate" class="w-4 h-4" />
+                        Certificate
+                    </a>
+                </li>
+            @endforeach
+        </ul>
+    </div>
+    @endif
+
+    {{-- ============================================================
          SECTION 4: SECTIONS WORKED
          ============================================================ --}}
     <div class="px-3 sm:px-6 py-8" style="border-bottom: 1px solid var(--reports-divider);">

@@ -180,12 +180,24 @@
 
         {{-- GOTA Operator Fields --}}
         @if($this->isGotaStation)
-            <div class="max-sm:mx-4 bg-info/10 border border-info/30 rounded-lg p-4 space-y-3">
-                <div class="flex items-center gap-2">
+            <div class="max-sm:mx-3 bg-info/10 border border-info/30 rounded-lg p-3 sm:p-4 space-y-3">
+                <div class="flex flex-wrap items-center gap-2">
                     <x-badge value="GOTA" class="badge-info badge-sm" />
                     <span class="text-sm font-semibold">GOTA Operator</span>
                     @if($this->gotaCallsign)
                         <span class="text-xs text-base-content/70 ml-auto">Callsign on air: <span class="font-mono font-bold">{{ $this->gotaCallsign }}</span></span>
+                    @endif
+                    @if($this->gotaOperatorContactCount > 0)
+                        <button
+                            type="button"
+                            class="btn btn-sm btn-outline btn-info max-sm:w-full {{ $this->gotaCallsign ? '' : 'ml-auto' }}"
+                            wire:loading.attr="disabled"
+                            wire:target="gotaCertificateShare"
+                            x-on:click="$dispatch('gota-certificate-open', await $wire.gotaCertificateShare())"
+                        >
+                            <x-icon name="phosphor-certificate" class="w-4 h-4" />
+                            Certificate
+                        </button>
                     @endif
                 </div>
 
@@ -249,6 +261,92 @@
                         />
                     </div>
                 @endif
+            </div>
+
+            {{-- Share dialog for the GOTA operator's certificate. Ignored by
+                 Livewire so a re-render can't close it while it's open. --}}
+            <div wire:ignore x-data="gotaCertificate" x-on:gota-certificate-open.window="$event.detail && open($event.detail)">
+                <dialog x-ref="dialog" class="modal modal-bottom sm:modal-middle" aria-labelledby="gota-certificate-title">
+                    <div class="modal-box max-h-[90dvh] overflow-y-auto overscroll-contain pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+                        <form method="dialog">
+                            <button class="btn btn-sm btn-circle btn-ghost absolute end-2 top-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11" aria-label="Close">
+                                <x-icon name="phosphor-x" class="w-5 h-5" />
+                            </button>
+                        </form>
+
+                        <h3 id="gota-certificate-title" class="text-lg font-bold pe-10">
+                            Certificate for <span x-text="certificate?.name"></span>
+                        </h3>
+
+                        <div class="mt-4 flex flex-col gap-2">
+                            <button
+                                type="button"
+                                x-show="canShare"
+                                class="btn btn-primary w-full"
+                                x-bind:disabled="preparing || !file"
+                                x-on:click="share()"
+                            >
+                                <x-icon name="phosphor-share-network" class="w-5 h-5" />
+                                <span x-text="preparing ? 'Preparing PDF…' : 'Share'"></span>
+                            </button>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <a x-bind:href="certificate?.url" target="_blank" rel="noopener" class="btn w-full">
+                                    <x-icon name="phosphor-printer" class="w-5 h-5" />
+                                    Open to print
+                                </a>
+                                <a x-bind:href="certificate?.url" x-bind:download="certificate?.filename" class="btn w-full">
+                                    <x-icon name="phosphor-download-simple" class="w-5 h-5" />
+                                    Download
+                                </a>
+                            </div>
+                        </div>
+
+                        <div class="mt-5 border-t border-base-300 pt-4">
+                            <label for="gota-certificate-email" class="label text-sm font-semibold">Operator’s email (optional)</label>
+                            <input
+                                id="gota-certificate-email"
+                                type="email"
+                                autocomplete="off"
+                                inputmode="email"
+                                autocapitalize="off"
+                                spellcheck="false"
+                                class="input w-full mt-1"
+                                placeholder="name@example.com"
+                                x-model="email"
+                                enterkeyhint="send"
+                                x-on:keydown.enter.prevent="certificate?.can_email && send()"
+                            />
+                            <div class="grid grid-cols-1 gap-2 mt-2" x-bind:class="certificate?.can_email && 'sm:grid-cols-2'">
+                                <button
+                                    type="button"
+                                    x-show="certificate?.can_email"
+                                    class="btn btn-primary w-full"
+                                    x-bind:disabled="sending || email.trim() === ''"
+                                    x-on:click="send()"
+                                >
+                                    <x-icon name="phosphor-paper-plane-tilt" class="w-5 h-5" />
+                                    <span x-text="sending ? 'Sending…' : 'Send'"></span>
+                                </button>
+                                <a x-bind:href="mailtoUrl" class="btn btn-outline w-full">
+                                    <x-icon name="phosphor-envelope-simple" class="w-5 h-5" />
+                                    Write an email
+                                </a>
+                            </div>
+                            <p class="text-sm text-base-content/70 mt-2" x-show="certificate?.can_email">
+                                Send emails the PDF from this server. Write an email opens a draft in your mail app. Download and attach the PDF to the draft.
+                            </p>
+                            <p class="text-sm text-base-content/70 mt-2" x-show="!certificate?.can_email">
+                                Write an email opens a draft in your mail app. Download and attach the PDF to the draft.
+                            </p>
+                            <p x-show="notice" x-text="notice" class="text-sm text-success mt-2 flex items-center gap-1" role="status"></p>
+                        </div>
+
+                        <p x-show="message" x-text="message" class="text-sm text-error mt-3" role="alert"></p>
+                    </div>
+                    <form method="dialog" class="modal-backdrop">
+                        <button>close</button>
+                    </form>
+                </dialog>
             </div>
         @endif
 

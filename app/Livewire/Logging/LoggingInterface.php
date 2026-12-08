@@ -17,13 +17,16 @@ use App\Models\Contact;
 use App\Models\Event;
 use App\Models\Mode;
 use App\Models\OperatingSession;
+use App\Models\Setting;
 use App\Models\User;
+use App\Notifications\GotaCertificateMail;
 use App\Services\BandModeSwitchService;
 use App\Services\BandResolverService;
 use App\Services\DuplicateCheckService;
 use App\Services\EmptySessionPruner;
 use App\Services\EventContextService;
 use App\Services\ExchangeParserService;
+use App\Services\GotaCertificateService;
 use App\Services\LoggingWarningService;
 use App\Support\AdvancedContactFields;
 use App\Support\BroadcastChannels;
@@ -33,10 +36,13 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Component;
+use Throwable;
 
 class LoggingInterface extends Component
 {
@@ -650,6 +656,111 @@ class LoggingInterface extends Component
         $this->gotaOperatorLastName = '';
         $this->gotaOperatorCallsign = '';
         $this->gotaUserSearch = '';
+    }
+
+    /**
+     * How many GOTA contacts the operator at the radio has made this event,
+     * so the panel offers their certificate once there's something on it.
+     */
+    #[Computed]
+    public function gotaOperatorContactCount(): int
+    {
+        $config = $this->operatingSession->station->eventConfiguration;
+
+        if (! $this->isGotaStation || $config === null) {
+            return 0;
+        }
+
+        return app(GotaCertificateService::class)->contactCount(
+            $config,
+            $this->gotaOperatorUserId,
+            $this->gotaOperatorFirstName,
+            $this->gotaOperatorLastName,
+        );
+    }
+
+    /**
+     * What the share dialog needs for the current GOTA operator's certificate.
+     *
+     * @return array{url: string, filename: string, name: string, subject: string, body: string, can_email: bool}|null
+     */
+    public function gotaCertificateShare(): ?array
+    {
+        $config = $this->operatingSession->station->eventConfiguration;
+        $count = $this->gotaOperatorContactCount;
+
+        if ($config === null || $count === 0) {
+            return null;
+        }
+
+        $service = app(GotaCertificateService::class);
+        $name = trim($this->gotaOperatorFirstName.' '.$this->gotaOperatorLastName);
+        $key = GotaCertificateService::operatorKey($this->gotaOperatorUserId, $this->gotaOperatorFirstName, $this->gotaOperatorLastName);
+
+        return [
+            'url' => route('logging.gota-certificate', ['operatingSession' => $this->operatingSession, 'operator' => $key]),
+            'filename' => $service->filename($config, $name !== '' ? $name : $this->gotaOperatorCallsign),
+            'name' => $name,
+            ...$service->shareMessage($config, $this->gotaOperatorFirstName, $count),
+            'can_email' => $service->canEmail(),
+        ];
+    }
+
+    /**
+     * Emails the current GOTA operator's certificate, PDF attached, from the
+     * app's mail server.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public function emailGotaCertificate(string $email): array
+    {
+        $this->operatingSession->refresh();
+
+        if ($this->operatingSession->operator_user_id !== auth()->id()
+            || ! StationMode::allowsStation($this->operatingSession->station_id)) {
+            abort(403);
+        }
+
+        $config = $this->operatingSession->station->eventConfiguration;
+        $service = app(GotaCertificateService::class);
+        $email = trim($email);
+
+        if (! $this->isGotaStation || $config === null || ! $service->canEmail()) {
+            return ['ok' => false, 'message' => 'This server can’t send email. Use Write an email instead.'];
+        }
+
+        if (Validator::make(['email' => $email], ['email' => ['required', 'email:rfc', 'max:255']])->fails()) {
+            return ['ok' => false, 'message' => 'Enter a valid email address.'];
+        }
+
+        // Keeps a shared station from becoming a way to send bulk mail.
+        if (! RateLimiter::attempt('gota-certificate-mail:'.auth()->id(), 10, fn () => true, 600)) {
+            return ['ok' => false, 'message' => 'Too many emails sent. Wait a few minutes, then try again.'];
+        }
+
+        $key = GotaCertificateService::operatorKey($this->gotaOperatorUserId, $this->gotaOperatorFirstName, $this->gotaOperatorLastName);
+        $rendered = $service->pdf($config, $key);
+
+        if ($rendered === null) {
+            return ['ok' => false, 'message' => 'This operator doesn’t have any contacts on a certificate yet.'];
+        }
+
+        $message = $service->message($config, $this->gotaOperatorFirstName, $this->gotaOperatorContactCount);
+
+        try {
+            Notification::route('mail', $email)->notifyNow(new GotaCertificateMail(
+                $message,
+                $rendered['pdf']->output(),
+                $rendered['filename'],
+                Setting::get('contact_email') ?: null,
+            ));
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return ['ok' => false, 'message' => 'Couldn’t send the email. Check the mail settings, or use Write an email instead.'];
+        }
+
+        return ['ok' => true, 'message' => "Certificate sent to {$email}."];
     }
 
     #[Computed]
