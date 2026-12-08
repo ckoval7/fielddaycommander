@@ -42,3 +42,19 @@ it('leaves scripts that already opt in or out alone and ignores lookalike tags',
 
     expect(CloudflareNetwork::excludeScriptsFromRocketLoader($html))->toBe($html);
 });
+
+it('wraps a page in email_off comments inside the doctype and html tag', function () {
+    $html = "<!DOCTYPE html>\n<html lang=\"en\"><head></head><body>a@example.com</body></html>\n";
+
+    expect(CloudflareNetwork::excludeEmailsFromObfuscation($html))->toBe(
+        "<!DOCTYPE html>\n<html lang=\"en\"><!--email_off--><head></head><body>a@example.com</body><!--/email_off--></html>\n"
+    );
+});
+
+it('leaves fragments and pages already wrapped alone', function () {
+    $once = CloudflareNetwork::excludeEmailsFromObfuscation('<html><body>a@example.com</body></html>');
+
+    expect($once)->toBe('<html><!--email_off--><body>a@example.com</body><!--/email_off--></html>')
+        ->and(CloudflareNetwork::excludeEmailsFromObfuscation($once))->toBe($once)
+        ->and(CloudflareNetwork::excludeEmailsFromObfuscation('<div><p>a@example.com</p></div>'))->toBe('<div><p>a@example.com</p></div>');
+});

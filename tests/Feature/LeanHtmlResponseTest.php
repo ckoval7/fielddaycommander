@@ -28,7 +28,7 @@ it('serves pages without template indentation or comments', function () {
     expect($markup)
         ->not->toMatch('~\n[ \t]+<~')
         ->toContain('<!--[if BLOCK]><![endif]-->')
-        ->not->toMatch('~<!--(?!\[| Livewire (Styles|Scripts) -->)~');
+        ->not->toMatch('~<!--(?!\[| Livewire (Styles|Scripts) -->|/?email_off-->)~');
 });
 
 it('serves every icon on a page from a sprite', function () {

@@ -18,6 +18,7 @@
 
 ### Fixed
 
+- Behind Cloudflare, pages came uncompressed, so they loaded slowly on slower connections. Pages now arrive compressed again, and Cloudflare's Email Address Obfuscation and Rocket Loader still leave them alone.
 - Committing 20 radios at once used to send 20 separate emails to the owner and 20 more to each equipment manager. Field Day Commander now waits 2 minutes after the first routine equipment update, then sends each person one email listing their commitments, deliveries, status changes such as returns, cancelled commitments, and moves between stations from that window. If there's only one update, you'll get the usual email. Reports of lost or damaged equipment still go out immediately. If you host your own server, you can change the wait with `MAIL_DIGEST_MINUTES` in your Docker, `deploy.sh`, or Windows `.env` file, or with `mail.digestMinutes` in Helm. Set it to `0` to send each email straight away.
 - If you committed equipment to the same event again after it was returned or its commitment was cancelled, nobody got the “Equipment Committed” email. The owner and equipment managers now get that update.
 - In Cabrillo exports, satellite contacts logged without a dial frequency could show `0` on their `QSO` lines. Those lines now show `144` for the 2 m uplink band, and a logged dial frequency below 1 GHz is still used when available.

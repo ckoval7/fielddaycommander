@@ -11,7 +11,8 @@ namespace App\Support;
  * Any whitespace run that contains a line break becomes a single line break,
  * which renders the same under normal white-space rules, and keeps line
  * comments in inline Alpine expressions working. HTML comments are dropped,
- * except Livewire's `<!--[if …]>` morph markers. Text that renders its
+ * except Livewire's `<!--[if …]>` morph markers and Cloudflare's
+ * `<!--email_off-->` and `<!--/email_off-->`. Text that renders its
  * whitespace is left alone: <pre>, <textarea>, <script>, <style>, and
  * elements with a whitespace-pre* class or a `white-space: pre*` style.
  *
@@ -37,7 +38,7 @@ class HtmlMinifier
     public static function minify(string $html): string
     {
         $withoutComments = self::rewrite($html, fn (string $text): string => $text, function (string $token): string {
-            return str_starts_with($token, '<!--') && ! str_starts_with($token, '<!--[') ? '' : $token;
+            return str_starts_with($token, '<!--') && ! self::keepsComment($token) ? '' : $token;
         });
 
         $squeezed = self::rewrite($withoutComments, fn (string $text): string => preg_replace('~[ \t\r]*\n\s*~', "\n", $text) ?? $text, fn (string $token): string => $token);
@@ -49,6 +50,16 @@ class HtmlMinifier
             fn (array $match): string => preg_replace('~-->[ \t]+~', '-->', $match[0]) ?? $match[0],
             $squeezed,
         ) ?? $squeezed;
+    }
+
+    /**
+     * Livewire's morph markers and Cloudflare's email obfuscation switches
+     * carry meaning; every other comment is only for template authors.
+     */
+    private static function keepsComment(string $comment): bool
+    {
+        return str_starts_with($comment, '<!--[')
+            || in_array($comment, [CloudflareNetwork::EMAIL_OFF, CloudflareNetwork::EMAIL_ON], true);
     }
 
     /**

@@ -18,13 +18,19 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
  * from https://www.cloudflare.com/ips-v4 and /ips-v6.
  *
  * HTML pages are also kept out of Cloudflare's page rewrites, which break
- * Livewire and Alpine: `Cache-Control: no-transform` stops Email Address
- * Obfuscation and other body rewrites, and `data-cfasync="false"` keeps
- * Rocket Loader from deferring the app's scripts.
+ * Livewire and Alpine: `<!--email_off-->` comments around the whole document
+ * keep Email Address Obfuscation off every address on the page, and
+ * `data-cfasync="false"` keeps Rocket Loader from deferring the app's
+ * scripts. Both live in the body, not in a `Cache-Control: no-transform`
+ * header, because that header also stops Cloudflare compressing the page.
  */
 final class CloudflareNetwork
 {
     public const string KEYWORD = 'cloudflare';
+
+    public const string EMAIL_OFF = '<!--email_off-->';
+
+    public const string EMAIL_ON = '<!--/email_off-->';
 
     /**
      * Cloudflare edge ranges, as published at https://www.cloudflare.com/ips.
@@ -86,26 +92,45 @@ final class CloudflareNetwork
      */
     public static function protectHtml(SymfonyResponse $response): void
     {
-        if (! str_contains((string) $response->headers->get('Content-Type'), 'text/html')) {
-            return;
-        }
-
-        $response->headers->addCacheControlDirective('no-transform');
-
-        if (! $response instanceof Response) {
+        if (! $response instanceof Response || ! str_contains((string) $response->headers->get('Content-Type'), 'text/html')) {
             return;
         }
 
         $content = $response->getContent();
 
-        if (! is_string($content) || ! str_contains($content, '<script')) {
+        if (! is_string($content) || trim($content) === '') {
             return;
         }
 
         // setContent() replaces the original view, which tests and listeners inspect.
         $original = $response->original;
-        $response->setContent(self::excludeScriptsFromRocketLoader($content));
+        $response->setContent(self::excludeEmailsFromObfuscation(self::excludeScriptsFromRocketLoader($content)));
         $response->original = $original;
+    }
+
+    /**
+     * Wrap a page in Cloudflare's `<!--email_off-->` comments, just inside
+     * its `<html>` tag so the doctype stays first and the page stays in
+     * standards mode. Fragments (Livewire renders, partials) are left alone,
+     * since a comment ahead of a component's root breaks it. Cloudflare
+     * doesn't nest the comments, so views shouldn't add their own.
+     */
+    public static function excludeEmailsFromObfuscation(string $html): string
+    {
+        if (str_contains($html, self::EMAIL_OFF) || preg_match('~<html\b[^>]*>~i', $html, $opening, PREG_OFFSET_CAPTURE) !== 1) {
+            return $html;
+        }
+
+        $start = $opening[0][1] + strlen($opening[0][0]);
+        $end = strripos($html, '</html');
+
+        if ($end === false || $end < $start) {
+            $end = strlen($html);
+        }
+
+        return substr($html, 0, $start).self::EMAIL_OFF
+            .substr($html, $start, $end - $start)
+            .self::EMAIL_ON.substr($html, $end);
     }
 
     /**
