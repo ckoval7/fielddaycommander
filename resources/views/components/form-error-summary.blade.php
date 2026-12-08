@@ -16,10 +16,12 @@
             <div class="font-bold">Please fix the following errors:</div>
             <ul class="text-sm mt-1 max-h-48 overflow-y-auto space-y-0.5">
                 <template x-for="error in $store.formErrors.messages" :key="error.id">
-                    {{-- Bullet is drawn manually: a <button> is always laid out inline-block, which pushes a native list marker down to its last line. --}}
+                    {{-- Bullet is drawn manually: a <button> is always laid out inline-block, which pushes a native list marker down to its last line.
+                         On touch screens the button is padded to a 44px target rather than given a min-height, which would centre its text below the bullet;
+                         the bullet gets the same top padding so it stays on the first line. --}}
                     <li class="flex items-start gap-2">
-                        <span aria-hidden="true">&bull;</span>
-                        <button type="button" class="text-left cursor-pointer hover:underline pointer-coarse:min-h-11" x-on:click="$store.formErrors.focusField(error.field)" x-text="error.message"></button>
+                        <span aria-hidden="true" class="pointer-coarse:py-3">&bull;</span>
+                        <button type="button" class="text-left cursor-pointer hover:underline pointer-coarse:py-3" x-on:click="$store.formErrors.focusField(error.field)" x-text="error.message"></button>
                     </li>
                 </template>
             </ul>
