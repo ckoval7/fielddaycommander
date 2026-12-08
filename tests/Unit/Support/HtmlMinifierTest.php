@@ -20,6 +20,12 @@ it('drops comments but keeps Livewire morph markers', function () {
     expect(HtmlMinifier::minify($html))->toBe('<div><!--[if BLOCK]><![endif]--><p>x</p><!--[if ENDBLOCK]><![endif]--></div>');
 });
 
+it('keeps cloudflare email_off comments', function () {
+    $html = "<html><!--email_off-->\n    <p>a@example.com</p><!-- note -->\n<!--/email_off--></html>";
+
+    expect(HtmlMinifier::minify($html))->toBe("<html><!--email_off-->\n<p>a@example.com</p>\n<!--/email_off--></html>");
+});
+
 it('keeps whitespace that renders', function (string $html) {
     expect(HtmlMinifier::minify("<div>\n    $html\n</div>"))->toBe("<div>\n$html\n</div>");
 })->with([
