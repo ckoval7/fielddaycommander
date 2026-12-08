@@ -24,7 +24,7 @@
         @endif
 
         <div class="space-y-4">
-            <x-input label="Call Sign" type="text" name="call_sign" class="callsign-caps" :value="old('call_sign', $prefill['call_sign'] ?? '')" required autofocus autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" icon="phosphor-megaphone" errorField="call_sign" x-on:blur="lookup($event.target.value)" />
+            <x-callsign-input label="Call Sign" type="text" name="call_sign" :value="old('call_sign', $prefill['call_sign'] ?? '')" required autofocus icon="phosphor-megaphone" errorField="call_sign" x-on:blur="lookup($event.target.value)" />
             <x-input label="First Name" type="text" name="first_name" :value="old('first_name', $prefill['first_name'] ?? '')" required autocomplete="given-name" icon="phosphor-user" errorField="first_name" autocapitalize="words" />
             <x-input label="Last Name" type="text" name="last_name" :value="old('last_name', $prefill['last_name'] ?? '')" required autocomplete="family-name" icon="phosphor-user" errorField="last_name" autocapitalize="words" />
             <x-callsign-prefill-hint field="first_name" class="-mt-3">From your license. Use the name you go by.</x-callsign-prefill-hint>

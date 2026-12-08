@@ -21,6 +21,7 @@ use App\Scoring\Dto\PowerContext;
 use App\Scoring\PowerMultiplierTiers;
 use App\Scoring\RuleSetFactory;
 use App\Services\AggregateEntryService;
+use App\Services\ClubAggregateService;
 use App\Services\SiteEntryService;
 use App\Support\EventSections;
 use Carbon\Carbon;
@@ -295,6 +296,18 @@ class EventForm extends Component
 
     public ?string $guestbook_local_subnets = null;
 
+    // Members operating from home (ARRL Field Day aggregate club scoring)
+    public bool $aggregate_enabled = false;
+
+    public bool $aggregate_requires_approval = false;
+
+    /**
+     * Whether the event being edited is a member's home entry, which never
+     * takes home entries of its own.
+     */
+    #[Locked]
+    public bool $isHomeEntry = false;
+
     // State tracking
     #[Locked]
     public bool $isLocked = false;
@@ -501,6 +514,9 @@ class EventForm extends Component
         $this->rules_version = $this->event->rules_version;
         $this->setup_started_early = (bool) $this->event->setup_started_early;
         $this->linked_event_id = $this->event->linked_event_id;
+        $this->isHomeEntry = $this->event->isHomeEntry();
+        $this->aggregate_enabled = (bool) $this->event->aggregate_enabled;
+        $this->aggregate_requires_approval = (bool) $this->event->aggregate_requires_approval;
         $this->loadSiteCallsigns();
         $this->rulesVersionLocked = $this->event->start_time !== null
             && $this->event->start_time <= appNow();
@@ -1055,6 +1071,19 @@ class EventForm extends Component
         if (in_array($property, ['city', 'saveNewLocation', 'changedLocationChoice'], true) && ! $this->locationNameEdited) {
             $this->newLocationName = filled($this->city) ? trim($this->city) : null;
         }
+    }
+
+    /**
+     * Whether the form shows the members-at-home settings: only on a club's
+     * own ARRL Field Day event, and only to people who manage home entries.
+     */
+    #[Computed]
+    public function offersHomeEntries(): bool
+    {
+        return $this->isFieldDay
+            && $this->linked_event_id === null
+            && ! $this->isHomeEntry
+            && (auth()->user()?->can('manage-home-entries') ?? false);
     }
 
     /**
@@ -1725,6 +1754,7 @@ class EventForm extends Component
 
         $this->applySavedLocationChoice($configuration);
         $this->saveSiteCallsigns($event);
+        $this->saveHomeEntrySettings($event);
 
         AuditLog::log('event.created', newValues: [
             'name' => $event->name,
@@ -1840,12 +1870,34 @@ class EventForm extends Component
 
         if ($this->event->linked_event_id === null) {
             $this->saveSiteCallsigns($this->event);
+            $this->saveHomeEntrySettings($this->event);
         }
 
         AuditLog::log('event.updated', oldValues: $oldValues, newValues: [
             'name' => $validated['name'],
             'callsign' => $validated['callsign'],
         ], auditable: $this->event);
+    }
+
+    /**
+     * Save the members-at-home settings, the same ones Members at home sets.
+     * An event that is no longer ARRL Field Day stops taking home entries.
+     * People who can't manage home entries leave the settings as they were.
+     */
+    private function saveHomeEntrySettings(Event $event): void
+    {
+        if ($event->isHomeEntry() || ! (auth()->user()?->can('manage-home-entries') ?? false)) {
+            return;
+        }
+
+        $isFieldDay = $event->fresh('eventType')?->eventType?->code === 'FD';
+
+        app(AggregateEntryService::class)->configure(
+            $event,
+            $isFieldDay && $this->aggregate_enabled,
+            $this->aggregate_requires_approval,
+        );
+        ClubAggregateService::forget($event->id);
     }
 
     /**
@@ -1899,7 +1951,9 @@ class EventForm extends Component
             'end_time' => ['required', 'date', 'after:start_time'],
             'setup_started_early' => ['boolean'],
             'callsign' => ['required', 'string', 'max:20', self::CALLSIGN_RULE, $this->siteCallsignRule()],
-            'club_name' => ['nullable', 'string', 'max:255'],
+            'club_name' => [Rule::requiredIf(fn (): bool => $this->aggregate_enabled && $this->offersHomeEntries), 'nullable', 'string', 'max:255'],
+            'aggregate_enabled' => ['boolean'],
+            'aggregate_requires_approval' => ['boolean'],
             'section_id' => ['required', Rule::exists('sections', 'id')->whereNotIn('code', $this->foldedSectionCodes())],
             'operating_class_id' => ['required', 'exists:operating_classes,id'],
             'transmitter_count' => ['required', 'integer', 'min:1', 'max:99'],
@@ -2203,6 +2257,7 @@ class EventForm extends Component
             'end_time.required' => 'Please enter an end time.',
             'end_time.after' => 'The end time must be after the start time.',
             'callsign.required' => 'Please enter a callsign.',
+            'club_name.required' => 'Enter a club name. Members operating from home use this exact name on their ARRL entries.',
             'callsign.regex' => 'The callsign format is invalid. Use only letters, numbers, and forward slashes.',
             'section_id.required' => 'Please select an ARRL/RAC section.',
             'operating_class_id.required' => 'Please select an operating class.',

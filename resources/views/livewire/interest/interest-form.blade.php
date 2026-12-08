@@ -90,15 +90,10 @@
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4" x-data="callsignPrefill({ enabled: @js(\App\Services\CallsignLookupService::isEnabled()) })">
                     {{-- Call sign first, so a lookup can fill in the rest --}}
-                    <x-input
+                    <x-callsign-input
                         label="Call Sign"
                         wire:model="callsign"
-                        class="callsign-caps"
                         x-on:blur="lookup($event.target.value)"
-                        autocomplete="off"
-                        autocapitalize="characters"
-                        autocorrect="off"
-                        spellcheck="false"
                         icon="phosphor-megaphone"
                         placeholder="e.g., W1AW"
                     />

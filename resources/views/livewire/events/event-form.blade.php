@@ -294,14 +294,9 @@
             <x-slot:title>Station Configuration</x-slot:title>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <x-input
+                <x-callsign-input
                     label="Station Callsign"
                     wire:model="callsign"
-                    class="callsign-caps"
-                    autocomplete="off"
-                    autocapitalize="characters"
-                    autocorrect="off"
-                    spellcheck="false"
                     required
                     icon="phosphor-radio"
                     placeholder="W1AW"
@@ -396,6 +391,40 @@
                 @include('livewire.events.partials.site-callsigns')
             @endunless
         </x-card>
+
+        @if($this->offersHomeEntries)
+        <!-- Members operating from home (ARRL Field Day aggregate club scoring) -->
+        <x-card class="mb-6" data-testid="home-entries-section">
+            <x-slot:title>Members Operating From Home</x-slot:title>
+
+            <div class="space-y-4">
+                <x-toggle
+                    label="Let members score for the club from home"
+                    wire:model.live="aggregate_enabled"
+                    hint="Members log under their own calls from home, a park, or a vehicle, and their scores add to the club aggregate. Uses the Club Name above."
+                />
+
+                @if($aggregate_enabled)
+                    <x-toggle
+                        label="Approve each member before their score counts"
+                        wire:model="aggregate_requires_approval"
+                        hint="Members can log, export files, and connect Relay while waiting. Approval controls the club total in Field Day Commander."
+                    />
+
+                    @if($mode === 'edit' && $eventId)
+                        <p class="text-sm">
+                            After saving, share the join link and approve members on
+                            <a href="{{ route('events.home-members', $eventId) }}" wire:navigate class="link">Members at home</a>.
+                        </p>
+                    @else
+                        <p class="text-sm">
+                            After saving, open the event and tap <strong>Members at home</strong> to share the join link.
+                        </p>
+                    @endif
+                @endif
+            </div>
+        </x-card>
+        @endif
 
         <!-- Section 4: Power Configuration -->
         <x-card class="mb-6">
@@ -551,13 +580,9 @@
                     </div>
 
                     @if($has_gota_station)
-                        <x-input
+                        <x-callsign-input
                             label="GOTA Callsign"
                             wire:model="gota_callsign"
-                            autocomplete="off"
-                            autocapitalize="characters"
-                            autocorrect="off"
-                            spellcheck="false"
                             required
                             icon="phosphor-graduation-cap"
                             placeholder="W1GOTA"

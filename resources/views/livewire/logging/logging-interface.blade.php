@@ -249,15 +249,11 @@
                             placeholder="Last name"
                             class="input-sm"
                         />
-                        <x-input
+                        <x-callsign-input
                             label="Callsign (optional)"
                             wire:model="gotaOperatorCallsign"
-                            autocomplete="off"
-                            autocapitalize="characters"
-                            autocorrect="off"
-                            spellcheck="false"
                             placeholder="e.g. W1AW"
-                            class="input-sm callsign-caps"
+                            class="input-sm"
                         />
                     </div>
                 @endif

@@ -48,15 +48,10 @@
                 <x-slot:title>Your details</x-slot:title>
 
                 <div class="space-y-4" x-data="callsignPrefill({ enabled: @js(! auth()->check() && \App\Services\CallsignLookupService::isEnabled()) })">
-                    <x-input
+                    <x-callsign-input
                         label="Your call sign"
                         wire:model="entryCallsign"
-                        class="callsign-caps"
                         x-on:blur="lookup($event.target.value)"
-                        autocomplete="off"
-                        autocapitalize="characters"
-                        autocorrect="off"
-                        spellcheck="false"
                         icon="phosphor-megaphone"
                         placeholder="e.g., K1ABC"
                         hint="Use your own call. The club call and variants such as W1AW/2 are reserved for the site."
