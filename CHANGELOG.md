@@ -12,6 +12,10 @@
 - On the GOTA logging screen, the **GOTA Operator** panel shows a **Certificate** button once the operator at the radio has made a non-duplicate contact. On a secure connection, **Share** opens your device's share sheet with the PDF and a message if the browser supports file sharing. The dialog also offers **Open to print** and **Download**. **Write an email** opens a draft in your mail app and fills in the recipient if you enter an address. Download the PDF and attach it to the draft. If the server has outgoing mail set up, **Send** emails the PDF directly to the address you enter. If you set a club contact email in **System Preferences**, replies to certificates sent from the server go to that address. If you run your own server, configure outgoing mail with the `MAIL_*` settings. The `log` and `array` mailers leave **Send** hidden. The logging button is available to the operator running that GOTA session.
 - If you can add equipment, use **Add a Radio** in the **Primary Radio** card on **Create Station** or the **Configuration** tab when editing a station. Enter the make and model to add it to equipment and select it as the primary radio. If **Max Power Output (Watts)** is blank, the form fills it in from the radio's power when provided. Use **Create Station** or **Update Station** to save the station. You can finish the equipment record later.
 
+### Changed
+
+- In **System Settings > Site Branding**, each text field now shows a character count like "42 / 500" as you type. The limits are 100 for **Site Name**, 200 for **Site Tagline**, 500 for **Footer Text**, and 2,000 for **Welcome Message**. The count turns red if you go over, and you still can't save until the text is within the limit.
+
 ### Fixed
 
 - Committing 20 radios at once used to send 20 separate emails to the owner and 20 more to each equipment manager. Field Day Commander now waits 2 minutes after the first routine equipment update, then sends each person one email listing their commitments, deliveries, status changes such as returns, cancelled commitments, and moves between stations from that window. If there's only one update, you'll get the usual email. Reports of lost or damaged equipment still go out immediately. If you host your own server, you can change the wait with `MAIL_DIGEST_MINUTES` in your Docker, `deploy.sh`, or Windows `.env` file, or with `mail.digestMinutes` in Helm. Set it to `0` to send each email straight away.
@@ -24,6 +28,7 @@
 - On phones and tablets, when the red "Please fix the following errors:" box appeared at the bottom of the screen, each message sat lower than its bullet. The messages now line up with their bullets on every form that shows the box.
 - When you typed a call sign like "w1got", you could still see lowercase letters in **GOTA Callsign** on the event form, **Organization Callsign** in **System Preferences** and during first-time setup, **Station of Origin**, **Sent To**, and **Received From** on the message form, and the **Callsign** filter in the logbook. Every call sign field now shows capitals as you type.
 - Before Field Day starts, your home entry's countdown page no longer shows your club's **Setup Checklist** or the **Invite participants** card for sharing the registration link with operators.
+- A long URL or other text without spaces in **Footer Text** under **System Settings > Site Branding** could make pages scroll sideways, especially on phones. The footer text now wraps to fit the screen.
 
 ## 26.12.1 - 2026-12-05
 

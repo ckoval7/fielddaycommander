@@ -201,6 +201,21 @@ test('rejects svg logos', function () {
     expect(Storage::disk('public')->allFiles('branding'))->toBeEmpty();
 });
 
+test('text fields show character counters with the saved length and limit', function () {
+    Setting::set('site_name', 'W1AW Club');
+    Setting::set('site_tagline', 'Héllo');
+    Setting::set('site_footer_text', '');
+    Setting::set('site_welcome_message', 'Welcome!');
+
+    Livewire::test(SiteBranding::class)
+        ->assertSeeHtml('id="site-name-count"')
+        ->assertSeeHtml('<span x-text="count">9</span> / 100')
+        ->assertSeeHtml('<span x-text="count">5</span> / 200')
+        ->assertSeeHtml('<span x-text="count">0</span> / 500')
+        ->assertSeeHtml('<span x-text="count">8</span> / 2,000')
+        ->assertSeeHtml('aria-describedby="footer-text-hint footer-text-count"');
+});
+
 test('saves the GOTA certificate design', function () {
     expect(GotaCertificateDesign::current())->toBe(GotaCertificateDesign::RadioShack);
 

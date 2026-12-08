@@ -450,7 +450,7 @@
     <footer class="border-t border-base-300 bg-base-100 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] px-6 text-sm text-base-content/60">
         @php $footerText = \App\Models\Setting::get('site_footer_text'); @endphp
         @if($footerText)
-            <p class="text-center mb-2">{{ $footerText }}</p>
+            <p class="text-center mb-2 wrap-anywhere">{{ $footerText }}</p>
         @endif
         <div class="flex flex-col sm:flex-row items-center justify-center gap-x-3 gap-y-1">
             {{-- Screen readers read "26.10.13" as a date --}}

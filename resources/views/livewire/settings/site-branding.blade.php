@@ -7,22 +7,26 @@
         <x-slot:title>Site Identity</x-slot:title>
 
         <div class="space-y-4">
-            <x-input
-                label="Site Name"
-                wire:model="site_name"
-                autocapitalize="words"
-                required
-                icon="phosphor-buildings"
-                hint="Your club or organization name"
-            />
+            <x-char-counter id="site-name" :max="100" :value="$site_name" hint="Your club or organization name">
+                <x-input
+                    label="Site Name"
+                    wire:model="site_name"
+                    autocapitalize="words"
+                    required
+                    icon="phosphor-buildings"
+                    aria-describedby="site-name-hint site-name-count"
+                />
+            </x-char-counter>
 
-            <x-input
-                label="Site Tagline"
-                wire:model="site_tagline"
-                autocapitalize="sentences"
-                icon="phosphor-chat-centered-dots"
-                hint="Optional subtitle or motto"
-            />
+            <x-char-counter id="site-tagline" :max="200" :value="$site_tagline" hint="Optional subtitle or motto">
+                <x-input
+                    label="Site Tagline"
+                    wire:model="site_tagline"
+                    autocapitalize="sentences"
+                    icon="phosphor-chat-centered-dots"
+                    aria-describedby="site-tagline-hint site-tagline-count"
+                />
+            </x-char-counter>
         </div>
     </x-card>
 
@@ -92,24 +96,28 @@
     <x-card>
         <x-slot:title>Footer</x-slot:title>
 
-        <x-textarea
-            label="Footer Text"
-            wire:model="footer_text"
-            rows="3"
-            hint="Copyright notice or club information, up to 500 characters"
-        />
+        <x-char-counter id="footer-text" :max="500" :value="$footer_text" hint="Copyright notice or club information">
+            <x-textarea
+                label="Footer Text"
+                wire:model="footer_text"
+                rows="3"
+                aria-describedby="footer-text-hint footer-text-count"
+            />
+        </x-char-counter>
     </x-card>
 
     <x-card>
         <x-slot:title>Public Landing Page</x-slot:title>
 
         <div class="space-y-4">
-            <x-textarea
-                label="Welcome Message"
-                wire:model="welcome_message"
-                rows="4"
-                hint="Shown on the public landing page. Describe your club or operation in up to 2,000 characters."
-            />
+            <x-char-counter id="welcome-message" :max="2000" :value="$welcome_message" hint="Shown on the public landing page. Describe your club or operation.">
+                <x-textarea
+                    label="Welcome Message"
+                    wire:model="welcome_message"
+                    rows="4"
+                    aria-describedby="welcome-message-hint welcome-message-count"
+                />
+            </x-char-counter>
 
             <a href="{{ route('public.landing') }}" target="_blank" class="btn btn-sm btn-ghost gap-2">
                 <x-icon name="phosphor-arrow-square-out" class="w-4 h-4" />
