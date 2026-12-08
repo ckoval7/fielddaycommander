@@ -31,6 +31,7 @@ use App\Observers\ShiftAssignmentObserver;
 use App\Observers\StationObserver;
 use App\Observers\W1awBulletinObserver;
 use App\Policies\GuestbookEntryPolicy;
+use App\Policies\HomeEntryPolicy;
 use App\Policies\ImagePolicy;
 use App\Policies\MessagePolicy;
 use App\Policies\UserPolicy;
@@ -196,6 +197,9 @@ class AppServiceProvider extends ServiceProvider
 
         // The settings page hosts system settings and the role manager, so
         // either permission opens it. Each tab checks its own permission.
+        Gate::define('use-event', [HomeEntryPolicy::class, 'use']);
+        Gate::define('manage-home-entries', [HomeEntryPolicy::class, 'manage']);
+        Gate::define('import-into-context', [HomeEntryPolicy::class, 'importIntoContext']);
         Gate::define('access-settings', fn (User $user): bool => $user->can('manage-settings') || $user->can('manage-roles'));
 
         // Register policies

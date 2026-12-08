@@ -79,7 +79,15 @@ class Relay extends Model
      */
     public function canCreateStations(): bool
     {
-        return $this->createdBy?->can('manage-stations') === true;
+        $creator = $this->createdBy;
+
+        if ($creator === null) {
+            return false;
+        }
+
+        // A member's relay may add stations to their own home entry.
+        return $creator->can('manage-stations')
+            || ($this->eventConfiguration?->isOwnedBy($creator) ?? false);
     }
 
     /**

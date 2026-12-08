@@ -393,6 +393,11 @@ class StationSelect extends Component
             return ['selectedStationId', 'This browser can only log for its assigned station.'];
         }
 
+        // Only the stations listed here: the event this browser is working.
+        if ($station === null || ! $this->stations->contains('id', $station->id)) {
+            return ['selectedStationId', 'Pick one of the stations listed here.'];
+        }
+
         if ($station?->isUnavailable()) {
             return ['selectedStationId', "{$station->name} has been marked unavailable by a station captain."];
         }
@@ -414,7 +419,8 @@ class StationSelect extends Component
             return;
         }
 
-        if (Station::find($this->takeoverStationId)?->isUnavailable()) {
+        if (! $this->stations->contains('id', $this->takeoverStationId)
+            || Station::find($this->takeoverStationId)?->isUnavailable()) {
             $this->cancelTakeover();
 
             return;

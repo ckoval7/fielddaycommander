@@ -32,6 +32,18 @@ class ManualBonusClaims extends Component
 
     public int $additionalYouth = 0;
 
+    /**
+     * Whether the signed-in user may claim and change bonuses here: anyone
+     * who verifies bonuses, or a member on their own home entry.
+     */
+    public function canClaim(): bool
+    {
+        $user = auth()->user();
+
+        return $user !== null && ($user->can('verify-bonuses')
+            || ($this->event->isHomeEntry() && ($this->event->eventConfiguration?->isOwnedBy($user) ?? false)));
+    }
+
     public function mount(): void
     {
         $this->additionalYouth = $this->youthStatus['additional'] ?? 0;
@@ -152,7 +164,7 @@ class ManualBonusClaims extends Component
 
     public function claim(int $bonusTypeId, ?string $notes = null): void
     {
-        if (! auth()->user()?->can('verify-bonuses')) {
+        if (! $this->canClaim()) {
             return;
         }
 
@@ -217,7 +229,7 @@ class ManualBonusClaims extends Component
 
     public function unclaim(int $bonusTypeId): void
     {
-        if (! auth()->user()?->can('verify-bonuses')) {
+        if (! $this->canClaim()) {
             return;
         }
 
@@ -347,7 +359,7 @@ class ManualBonusClaims extends Component
      */
     public function toggleOperatorYouth(int $userId): void
     {
-        if (! auth()->user()?->can('verify-bonuses')) {
+        if (! $this->canClaim()) {
             return;
         }
 
@@ -386,7 +398,7 @@ class ManualBonusClaims extends Component
 
     public function saveAdditionalYouth(): void
     {
-        if (! auth()->user()?->can('verify-bonuses')) {
+        if (! $this->canClaim()) {
             return;
         }
 

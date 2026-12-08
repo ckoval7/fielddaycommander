@@ -5,6 +5,7 @@
 
 namespace App\Models;
 
+use App\Enums\ClubMemberStatus;
 use App\Enums\PowerSource;
 use App\Scoring\ClassPowerLimits;
 use App\Scoring\Contracts\DeterminesContactCredit;
@@ -35,6 +36,9 @@ class EventConfiguration extends Model
     protected $fillable = [
         'event_id',
         'created_by_user_id',
+        'owner_user_id',
+        'club_status',
+        'participant_count_override',
         'callsign',
         'club_name',
         'logo_path',
@@ -94,12 +98,46 @@ class EventConfiguration extends Model
             'longitude' => 'decimal:7',
             'guestbook_detection_radius' => 'integer',
             'guestbook_local_subnets' => 'array',
+            'club_status' => ClubMemberStatus::class,
+            'participant_count_override' => 'integer',
         ];
     }
 
     public function event(): BelongsTo
     {
         return $this->belongsTo(Event::class);
+    }
+
+    /**
+     * The member who owns this home entry. Null for the club's own entries.
+     */
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'owner_user_id');
+    }
+
+    /**
+     * Whether this is a member's home entry under a club event.
+     */
+    public function isHomeEntry(): bool
+    {
+        return $this->owner_user_id !== null || $this->club_status !== null;
+    }
+
+    /**
+     * Whether the given user owns this home entry.
+     */
+    public function isOwnedBy(?User $user): bool
+    {
+        return $user !== null && $this->owner_user_id !== null && $this->owner_user_id === $user->id;
+    }
+
+    /**
+     * Whether this home entry counts toward its club's aggregate score.
+     */
+    public function countsForClub(): bool
+    {
+        return $this->club_status === ClubMemberStatus::Approved;
     }
 
     /**
@@ -946,6 +984,8 @@ class EventConfiguration extends Model
 
         $event = $this->event;
 
-        return $event !== null && $event->linked_event_id === null && $event->start_time <= appNow();
+        // Linked callsigns and members' home entries stay editable until their first contact.
+        return $event !== null && $event->linked_event_id === null && $event->club_event_id === null
+            && $event->start_time <= appNow();
     }
 }

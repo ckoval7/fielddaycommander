@@ -20,6 +20,7 @@ use App\Scoring\Contracts\RuleSet;
 use App\Scoring\Dto\PowerContext;
 use App\Scoring\PowerMultiplierTiers;
 use App\Scoring\RuleSetFactory;
+use App\Services\AggregateEntryService;
 use App\Services\SiteEntryService;
 use App\Support\EventSections;
 use Carbon\Carbon;
@@ -1336,6 +1337,7 @@ class EventForm extends Component
         }
 
         $service->syncShared($event);
+        app(AggregateEntryService::class)->syncFromClub($event);
 
         $this->removedSiteEntryIds = [];
     }

@@ -81,7 +81,7 @@ class CabrilloExporter
             'CONTEST: '.$config->cabrilloContestName(),
             'CALLSIGN: '.$config->callsign,
             'LOCATION: '.$config->section->code,
-            'CATEGORY-OPERATOR: MULTI-OP',
+            'CATEGORY-OPERATOR: '.$this->operatorCategory($config),
             'CATEGORY-BAND: ALL',
             'CATEGORY-MODE: MIXED',
             'CATEGORY-POWER: '.$this->powerCategory($config->effectiveMaxPowerWatts()),
@@ -246,6 +246,20 @@ class CabrilloExporter
      *
      * @return list<string>
      */
+    /**
+     * SINGLE-OP for a member's home entry run by one person (one operator in
+     * the log and one participant), MULTI-OP otherwise. A club's own entry
+     * is always a group effort.
+     */
+    private function operatorCategory(EventConfiguration $config): string
+    {
+        $single = $config->isHomeEntry()
+            && ($config->participant_count_override ?? 1) <= 1
+            && count($this->operatorCallsigns($config)) <= 1;
+
+        return $single ? 'SINGLE-OP' : 'MULTI-OP';
+    }
+
     private function operatorCallsigns(EventConfiguration $config): array
     {
         return $config->contacts()

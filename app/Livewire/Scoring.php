@@ -19,6 +19,7 @@ use App\Scoring\Dto\Nomenclature;
 use App\Scoring\Dto\ScoreBreakdown;
 use App\Scoring\Dto\ScoreTerm;
 use App\Scoring\RuleSetFactory;
+use App\Services\ClubAggregateService;
 use App\Services\EventContextService;
 use App\Support\BroadcastChannels;
 use Illuminate\Database\Eloquent\Builder;
@@ -86,6 +87,18 @@ class Scoring extends Component
      * headline equation — Winter Field Day excludes satellite QSOs from QSO
      * credit, so a raw sum over contacts would disagree with the score shown.
      */
+    /**
+     * The club aggregate (site plus members at home), shown apart from this
+     * entry's own score. Null when the event takes no home entries.
+     *
+     * @return array<string, mixed>|null
+     */
+    #[Computed]
+    public function clubAggregate(): ?array
+    {
+        return $this->event === null ? null : app(ClubAggregateService::class)->forClub($this->event);
+    }
+
     #[Computed]
     public function qsoBasePoints(): int
     {

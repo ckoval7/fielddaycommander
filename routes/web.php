@@ -20,6 +20,9 @@ use App\Livewire\Admin\AdifImport;
 use App\Livewire\Admin\AuditLogViewer;
 use App\Livewire\Admin\DeveloperTools;
 use App\Livewire\Admin\ExternalLoggerManagement;
+use App\Livewire\Aggregate\HomeEntryPage;
+use App\Livewire\Aggregate\HomeMembers;
+use App\Livewire\Aggregate\JoinClub;
 use App\Livewire\Equipment\AllEquipmentList;
 use App\Livewire\Equipment\ClubEquipmentList;
 use App\Livewire\Equipment\EquipmentForm;
@@ -95,6 +98,23 @@ Route::post('/station-mode/end', [StationModeController::class, 'end'])->name('s
 Route::get('/logout', function () {
     return auth()->check() ? view('auth.logout') : redirect()->route('login');
 })->name('logout.get');
+
+// Members operating from home (ARRL Field Day aggregate club scoring). The
+// join page is public: the club event's own settings decide who may join.
+Route::get('/join/{token}', JoinClub::class)
+    ->middleware('throttle:60,1')
+    ->name('home-entry.join');
+
+Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('/my-field-day/{event?}', HomeEntryPage::class)->name('home-entry.show');
+    Route::get('/my-field-day/{event}/cabrillo', [ReportController::class, 'homeEntryCabrillo'])->name('home-entry.cabrillo');
+    Route::get('/my-field-day/{event}/adif', [ReportController::class, 'homeEntryAdif'])->name('home-entry.adif');
+    Route::get('/my-field-day/{event}/submission-sheet', [ReportController::class, 'homeEntrySubmissionSheet'])->name('home-entry.submission-sheet');
+});
+
+Route::middleware(['auth', 'verified', 'can:manage-home-entries'])->group(function () {
+    Route::get('/events/{event}/home-members', HomeMembers::class)->name('events.home-members');
+});
 
 // Registration Pending (approval required mode)
 Route::view('/registration-pending', 'auth.registration-pending')
@@ -323,8 +343,11 @@ Route::middleware(['auth', 'verified', 'can:view-security-logs'])->prefix('admin
     Route::get('/audit-logs', AuditLogViewer::class)->name('admin.audit-logs');
 });
 
-Route::middleware(['auth', 'verified', 'can:import-contacts'])->prefix('admin')->group(function () {
+Route::middleware(['auth', 'verified', 'can:import-into-context'])->prefix('admin')->group(function () {
     Route::get('/import/adif', AdifImport::class)->name('admin.import-adif');
+});
+
+Route::middleware(['auth', 'verified', 'can:import-contacts'])->prefix('admin')->group(function () {
     Route::get('/external-loggers', ExternalLoggerManagement::class)->name('admin.external-loggers');
 });
 

@@ -277,6 +277,9 @@
                     @auth
                         @php $isStationMode = \App\Support\StationMode::isActive(); @endphp
                         <x-menu-item title="Dashboard" icon="phosphor-house" link="/" />
+                        @if(\App\Support\HomeEntryMenu::showsFor(auth()->user()))
+                            <x-menu-item title="My Field Day" icon="phosphor-house-line" link="{{ route('home-entry.show') }}" exact :active="request()->routeIs('home-entry.*')" />
+                        @endif
                         <x-menu-item title="Public Page" icon="phosphor-globe" link="{{ route('public.landing') }}" />
                         <x-menu-item title="Section Map" icon="phosphor-map-trifold" link="{{ route('section-map') }}" />
                         <x-menu-item title="Guestbook" icon="phosphor-book-open-text" link="/guestbook" exact :active="request()->routeIs('guestbook.index')" />

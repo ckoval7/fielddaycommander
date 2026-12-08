@@ -5,7 +5,9 @@
 
 namespace Tests\Browser\Support;
 
+use App\Enums\ClubMemberStatus;
 use App\Enums\InterestAvailability;
+use App\Enums\PowerSource;
 use App\Enums\VisitorCategory;
 use App\Models\Band;
 use App\Models\Contact;
@@ -27,6 +29,7 @@ use App\Models\ShiftAssignment;
 use App\Models\ShiftRole;
 use App\Models\Station;
 use App\Models\User;
+use App\Services\AggregateEntryService;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\PermissionRegistrar;
@@ -211,6 +214,55 @@ final class FieldDayScene
         self::contacts($config, $session, $this->admin);
 
         return new self($this->admin, $event, $config, $station, $session);
+    }
+
+    /**
+     * Turns on home entries for this event and adds three members operating
+     * from home: one approved with a log, one waiting for approval, and the
+     * returned member, approved with a log of their own.
+     */
+    public function addHomeMembers(): User
+    {
+        $this->config->update(['club_name' => 'Podunk Hollow Amateur Radio Club']);
+        $service = app(AggregateEntryService::class);
+        $service->configure($this->event, true, true);
+        $club = $this->event->fresh(['eventConfiguration', 'eventType']);
+
+        $type = $this->event->event_type_id;
+        $classId = fn (string $code): int => OperatingClass::where('event_type_id', $type)->where('code', $code)->value('id');
+
+        $members = collect(['K1HOM' => 'D', 'N1PND' => 'E', 'KC1MOB' => 'C'])->map(function (string $class, string $call) use ($service, $club, $classId): Event {
+            $owner = User::factory()->create(['call_sign' => $call, 'password_changed_at' => now()]);
+            $owner->syncRoles(['Operator']);
+
+            return $service->createEntry($club, $owner, [
+                'callsign' => $call,
+                'operating_class_id' => $classId($class),
+                'transmitter_count' => 1,
+                'section_id' => $this->config->section_id,
+                'max_power_watts' => 100,
+                'power_source' => $class === 'D' ? PowerSource::CommercialMains->value : PowerSource::Battery->value,
+            ]);
+        });
+
+        foreach (['K1HOM', 'KC1MOB'] as $call) {
+            $entry = $members[$call];
+            $service->setStatus($entry, ClubMemberStatus::Approved);
+            $config = $entry->eventConfiguration;
+            $session = OperatingSession::factory()->active()->create([
+                'station_id' => $config->stations()->first()->id,
+                'operator_user_id' => $config->owner_user_id,
+                'band_id' => Band::where('name', '20m')->value('id'),
+                'mode_id' => Mode::where('name', 'Phone')->value('id'),
+                'power_watts' => 100,
+                'qso_count' => 0,
+            ]);
+            self::contacts($config, $session, $config->owner);
+        }
+
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        return $members['K1HOM']->eventConfiguration->owner;
     }
 
     /**

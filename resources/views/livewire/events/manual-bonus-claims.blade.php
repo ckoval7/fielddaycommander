@@ -3,7 +3,7 @@
     SPDX-License-Identifier: GPL-3.0-or-later
 --}}
 <div>
-@can('verify-bonuses')
+@if($this->canClaim())
     @if($this->event->eventConfiguration && $this->classEligibleBonusTypes->isNotEmpty())
         <x-card :title="$this->terms->claimsTitle" shadow>
             <div class="divide-y divide-base-200">
@@ -206,5 +206,5 @@
             </x-card>
         @endif
     @endif
-@endcan
+@endif
 </div>

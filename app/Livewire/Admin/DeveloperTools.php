@@ -152,6 +152,7 @@ class DeveloperTools extends Component
 
             // Find event that would be active at the selected time
             $event = Event::query()
+                ->excludingHomeEntries()
                 ->where('start_time', '<=', $selectedTime)
                 ->where('end_time', '>=', $selectedTime)
                 ->orderBy('created_at', 'asc')
@@ -841,6 +842,7 @@ class DeveloperTools extends Component
 
             // Find the next upcoming event (start_time > now)
             $nextEvent = Event::query()
+                ->excludingHomeEntries()
                 ->where('start_time', '>', $now)
                 ->orderBy('start_time', 'asc')
                 ->first();

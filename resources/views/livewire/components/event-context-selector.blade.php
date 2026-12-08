@@ -59,6 +59,10 @@
                     @if($contextEvent->id === $siteEvent->id) aria-current="true" @endif
                     title="{{ $siteEvent->name }}"
                 >
+                    @if($siteEvent->isHomeEntry())
+                        <x-icon name="phosphor-house-line" class="w-3 h-3 shrink-0" />
+                        <span class="sr-only">Your home station:</span>
+                    @endif
                     <span class="truncate">{{ $siteEvent->eventConfiguration->callsign }}</span>
                 </button>
             @endforeach

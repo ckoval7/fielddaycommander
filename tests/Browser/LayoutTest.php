@@ -150,6 +150,47 @@ it('lays out public screens cleanly', function (string $path, int $width, int $h
     'station mode' => '/station-mode',
 ])->with('viewports');
 
+it('lays out the screens for members operating from home', function (string $screen, int $width, int $height, bool $touch) {
+    $scene = FieldDayScene::create();
+    $member = $scene->addHomeMembers();
+    $event = $scene->event->fresh();
+
+    $path = match ($screen) {
+        'my field day' => '/my-field-day',
+        'home members' => $scene->path('/events/{event}/home-members'),
+        'join page' => route('home-entry.join', $event->aggregate_join_token, false),
+    };
+
+    match ($screen) {
+        'my field day' => $this->actingAs($member),
+        'home members' => $this->actingAs($scene->admin),
+        'join page' => null,
+    };
+
+    $page = visitAt($path, $width, $height, $touch);
+    $page->assertSee($screen === 'home members' ? 'N1PND' : ($screen === 'join page' ? 'Podunk Hollow Amateur Radio Club' : 'K1HOM'));
+    LayoutAudit::assertClean($page);
+})->with(['my field day', 'home members', 'join page'])->with('viewports');
+
+it('lays out the dashboard invite to join from home', function (int $width, int $height, bool $touch) {
+    $scene = FieldDayScene::create();
+    $scene->addHomeMembers();
+    $this->actingAs($scene->admin);
+
+    $page = visitAt('/', $width, $height, $touch);
+    $page->assertPresent('[data-home-entry-invite]');
+    LayoutAudit::assertClean($page);
+})->with('viewports');
+
+it('lays out my field day while editing the entry', function (int $width, int $height, bool $touch) {
+    $scene = FieldDayScene::create();
+    $this->actingAs($scene->addHomeMembers());
+
+    $page = visitAt('/my-field-day', $width, $height, $touch);
+    $page->press('Change details')->assertSee('Save');
+    LayoutAudit::assertClean($page);
+})->with('viewports');
+
 it('lays out Winter Field Day screens cleanly', function (string $path, int $width, int $height, bool $touch) {
     $scene = FieldDayScene::create('WFD');
     $this->actingAs($scene->admin);

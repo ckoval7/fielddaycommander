@@ -484,6 +484,12 @@
 
     @endif
 
+    @if ($this->clubAggregate)
+        <div class="px-3 sm:px-6 mt-8">
+            <x-club-aggregate :aggregate="$this->clubAggregate" :highlight="$event->id" />
+        </div>
+    @endif
+
     @if ($event?->resolved_rules_version)
         <div class="mt-8 text-center text-xs text-base-content/70 border-t border-base-200 pt-3">
             Scored per {{ $event->eventType->name ?? 'Field Day' }}

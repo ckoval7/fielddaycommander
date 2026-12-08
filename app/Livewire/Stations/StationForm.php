@@ -106,6 +106,7 @@ class StationForm extends Component
     public function events()
     {
         return Event::with('eventConfiguration')
+            ->excludingHomeEntries()
             ->whereHas('eventConfiguration')
             ->where('is_active', true)
             ->orderBy('start_time', 'desc')

@@ -132,6 +132,7 @@ class StationsList extends Component
     public function events()
     {
         return Event::query()
+            ->excludingHomeEntries()
             ->withoutTrashed()
             ->with('eventType')
             ->orderByDesc('start_time')

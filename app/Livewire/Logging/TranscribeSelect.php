@@ -33,6 +33,7 @@ class TranscribeSelect extends Component
         if (! $contextEvent) {
             $contextEvent = Event::query()
                 ->with('eventConfiguration')
+                ->excludingHomeEntries()
                 ->where('end_time', '<=', appNow())
                 ->orderByDesc('end_time')
                 ->first();

@@ -73,6 +73,7 @@ $gatedPages = [
     'events.clone' => ['events.clone', 'create-events', fn () => ['eventId' => $this->event->id]],
     'events.show' => ['events.show', 'view-events', fn () => ['event' => $this->event]],
     'events.guestbook' => ['events.guestbook', 'manage-guestbook', fn () => ['event' => $this->event]],
+    'events.home-members' => ['events.home-members', 'edit-events', fn () => ['event' => $this->event]],
     'events.messages.index' => ['events.messages.index', 'log-contacts', fn () => ['event' => $this->event]],
     'events.messages.create' => ['events.messages.create', 'log-contacts', fn () => ['event' => $this->event]],
     'events.messages.edit' => ['events.messages.edit', 'log-contacts', fn () => ['event' => $this->event, 'message' => $this->message]],
@@ -223,6 +224,8 @@ test('dataset permissions match the can: middleware on each route', function () 
      */
     $compositeAbilities = [
         'access-settings' => ['manage-settings', 'manage-roles'],
+        'manage-home-entries' => ['edit-events'],
+        'import-into-context' => ['import-contacts'],
     ];
 
     foreach ($expectedPermissions as $routeName => $permission) {

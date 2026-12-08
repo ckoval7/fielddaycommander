@@ -46,6 +46,7 @@ class Event extends Model
         'name',
         'event_type_id',
         'linked_event_id',
+        'club_event_id',
         'year',
         'rules_version',
         'start_time',
@@ -55,6 +56,9 @@ class Event extends Model
         'setup_started_early',
         'is_active',
         'is_current',
+        'aggregate_enabled',
+        'aggregate_requires_approval',
+        'aggregate_join_token',
     ];
 
     protected function casts(): array
@@ -66,6 +70,8 @@ class Event extends Model
             'setup_started_early' => 'boolean',
             'is_active' => 'boolean',
             'is_current' => 'boolean',
+            'aggregate_enabled' => 'boolean',
+            'aggregate_requires_approval' => 'boolean',
         ];
     }
 
@@ -94,6 +100,51 @@ class Event extends Model
     public function linkedEvents(): HasMany
     {
         return $this->hasMany(Event::class, 'linked_event_id');
+    }
+
+    /**
+     * The club event a member's home entry scores for (ARRL aggregate club
+     * scoring). Unlike linkedTo, this is not the same site: nothing about
+     * the site is shared, only the club name and the event's dates and rules.
+     */
+    public function clubEvent(): BelongsTo
+    {
+        return $this->belongsTo(Event::class, 'club_event_id');
+    }
+
+    /**
+     * Members' home entries scoring for this club event.
+     */
+    public function homeEntries(): HasMany
+    {
+        return $this->hasMany(Event::class, 'club_event_id');
+    }
+
+    /**
+     * Whether this event is a member's home entry under a club event.
+     */
+    public function isHomeEntry(): bool
+    {
+        return $this->club_event_id !== null;
+    }
+
+    /**
+     * Whether members can join this event from home right now: an ARRL Field
+     * Day site event with home entries turned on, a club name to score for,
+     * and an end still ahead. Winter Field Day has no aggregate scoring.
+     */
+    public function acceptsHomeEntries(): bool
+    {
+        if (! $this->aggregate_enabled || $this->isHomeEntry() || $this->linked_event_id !== null) {
+            return false;
+        }
+
+        if ($this->end_time === null || $this->end_time->lt(appNow())) {
+            return false;
+        }
+
+        return $this->loadMissing('eventType')->eventType?->code === 'FD'
+            && filled($this->loadMissing('eventConfiguration')->eventConfiguration?->club_name);
     }
 
     /**
@@ -230,15 +281,22 @@ class Event extends Model
     }
 
     // Scopes
+    //
+    // The lifecycle scopes below (active, upcoming, notEnded, completed,
+    // inSetupWindow) leave out members' home entries. Those run on the club
+    // event's dates, and are reached through their owner, never as "the
+    // event that is on now", a list of events or an equipment target.
+
     public function scopeActive($query)
     {
-        return $query->where('start_time', '<=', appNow())
+        return $query->whereNull('club_event_id')
+            ->where('start_time', '<=', appNow())
             ->where('end_time', '>=', appNow());
     }
 
     public function scopeUpcoming($query)
     {
-        return $query->where('start_time', '>', appNow());
+        return $query->whereNull('club_event_id')->where('start_time', '>', appNow());
     }
 
     /**
@@ -247,12 +305,20 @@ class Event extends Model
      */
     public function scopeNotEnded($query)
     {
-        return $query->where('end_time', '>=', appNow());
+        return $query->whereNull('club_event_id')->where('end_time', '>=', appNow());
     }
 
     public function scopeCompleted($query)
     {
-        return $query->where('end_time', '<', appNow());
+        return $query->whereNull('club_event_id')->where('end_time', '<', appNow());
+    }
+
+    /**
+     * Events run by the club itself: everything but members' home entries.
+     */
+    public function scopeExcludingHomeEntries($query)
+    {
+        return $query->whereNull('club_event_id');
     }
 
     public function scopeInProgress($query)
@@ -262,7 +328,8 @@ class Event extends Model
 
     public function scopeInSetupWindow($query)
     {
-        return $query->whereNotNull('setup_allowed_from')
+        return $query->whereNull('club_event_id')
+            ->whereNotNull('setup_allowed_from')
             ->where('setup_allowed_from', '<=', appNow())
             ->where('start_time', '>', appNow());
     }

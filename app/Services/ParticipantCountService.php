@@ -97,9 +97,19 @@ class ParticipantCountService
 
         $freeTextByConfig = $gotaFreeText->countBy('event_configuration_id');
 
+        // A member's home entry says how many took part, since a family
+        // station's helpers may never log in. The log can only raise it.
+        $overrides = EventConfiguration::query()
+            ->whereIn('id', $configIds)
+            ->whereNotNull('participant_count_override')
+            ->pluck('participant_count_override', 'id');
+
         return $configIds
             ->mapWithKeys(fn (int $id): array => [
-                $id => (int) ($userIdsByConfig[$id] ?? 0) + (int) ($freeTextByConfig[$id] ?? 0),
+                $id => max(
+                    (int) ($userIdsByConfig[$id] ?? 0) + (int) ($freeTextByConfig[$id] ?? 0),
+                    (int) ($overrides[$id] ?? 0),
+                ),
             ])
             ->all();
     }

@@ -5,6 +5,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Event;
+use App\Models\EventConfiguration;
+use App\Policies\HomeEntryPolicy;
 use App\Services\AdifExporter;
 use App\Services\CabrilloExporter;
 use App\Services\EventContextService;
@@ -35,8 +38,19 @@ class ReportController extends Controller
      */
     public function cabrillo(): StreamedResponse
     {
-        $config = $this->eventContextService->getEventConfiguration();
+        return $this->cabrilloFor($this->eventContextService->getEventConfiguration());
+    }
 
+    /**
+     * Download the Cabrillo log of a member's home entry.
+     */
+    public function homeEntryCabrillo(Event $event): StreamedResponse
+    {
+        return $this->cabrilloFor($this->homeEntryConfiguration($event));
+    }
+
+    private function cabrilloFor(?EventConfiguration $config): StreamedResponse
+    {
         if ($config === null) {
             abort(404);
         }
@@ -58,8 +72,19 @@ class ReportController extends Controller
      */
     public function adif(): StreamedResponse
     {
-        $config = $this->eventContextService->getEventConfiguration();
+        return $this->adifFor($this->eventContextService->getEventConfiguration());
+    }
 
+    /**
+     * Download the ADIF log of a member's home entry.
+     */
+    public function homeEntryAdif(Event $event): StreamedResponse
+    {
+        return $this->adifFor($this->homeEntryConfiguration($event));
+    }
+
+    private function adifFor(?EventConfiguration $config): StreamedResponse
+    {
         if ($config === null) {
             abort(404);
         }
@@ -105,8 +130,19 @@ class ReportController extends Controller
      */
     public function submissionSheet(): Response
     {
-        $config = $this->eventContextService->getEventConfiguration();
+        return $this->submissionSheetFor($this->eventContextService->getEventConfiguration());
+    }
 
+    /**
+     * Open the ARRL submission sheet of a member's home entry.
+     */
+    public function homeEntrySubmissionSheet(Event $event): Response
+    {
+        return $this->submissionSheetFor($this->homeEntryConfiguration($event));
+    }
+
+    private function submissionSheetFor(?EventConfiguration $config): Response
+    {
         if ($config === null) {
             abort(404);
         }
@@ -139,5 +175,17 @@ class ReportController extends Controller
         }
 
         return $pdf->stream($filename);
+    }
+
+    /**
+     * The configuration of a home entry the signed-in user may work in (its
+     * owner, or an event manager). Any other event is not found here.
+     */
+    private function homeEntryConfiguration(Event $event): EventConfiguration
+    {
+        abort_unless($event->isHomeEntry() && $event->eventConfiguration !== null, 404);
+        abort_unless(app(HomeEntryPolicy::class)->use(request()->user(), $event), 403);
+
+        return $event->eventConfiguration;
     }
 }

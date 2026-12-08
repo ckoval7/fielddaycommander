@@ -45,6 +45,7 @@ class EventsList extends Component
     public function getEventsProperty()
     {
         return Event::query()
+            ->excludingHomeEntries()
             ->when(! $this->showArchived, fn (Builder $query) => $query->withoutTrashed())
             ->when($this->showArchived, fn (Builder $query) => $query->withTrashed())
             // Other callsigns at a site show on their main event's row; archived ones keep their own row.
