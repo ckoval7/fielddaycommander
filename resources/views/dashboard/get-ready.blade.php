@@ -79,61 +79,65 @@
             </div>
 
             {{-- Setup Checklist --}}
-            <div class="card bg-base-100 shadow-lg">
-                <div class="card-body">
-                    <h2 class="text-lg font-bold mb-4">Setup Checklist</h2>
-                    <div class="space-y-3">
-                        @foreach($checklist as $item)
-                            <div class="flex items-center gap-3 p-3 rounded-lg {{ $item['done'] ? 'bg-success/5' : 'bg-base-200/50' }}">
-                                <div class="flex-shrink-0">
-                                    @if($item['done'])
-                                        <x-icon name="phosphor-check-circle" class="w-6 h-6 text-success" />
-                                    @else
-                                        <x-icon name="phosphor-warning-circle" class="w-6 h-6 text-base-content/30" />
+            @if($checklist)
+                <div class="card bg-base-100 shadow-lg">
+                    <div class="card-body">
+                        <h2 class="text-lg font-bold mb-4">Setup Checklist</h2>
+                        <div class="space-y-3">
+                            @foreach($checklist as $item)
+                                <div class="flex items-center gap-3 p-3 rounded-lg {{ $item['done'] ? 'bg-success/5' : 'bg-base-200/50' }}">
+                                    <div class="flex-shrink-0">
+                                        @if($item['done'])
+                                            <x-icon name="phosphor-check-circle" class="w-6 h-6 text-success" />
+                                        @else
+                                            <x-icon name="phosphor-warning-circle" class="w-6 h-6 text-base-content/30" />
+                                        @endif
+                                    </div>
+                                    <div class="flex-1">
+                                        <span class="{{ $item['done'] ? 'text-base-content/70' : 'font-medium' }}">
+                                            {{ $item['label'] }}
+                                        </span>
+                                    </div>
+                                    @if($item['route'])
+                                        <a href="{{ $item['route'] }}" class="btn btn-ghost btn-sm">
+                                            {{ $item['done'] ? 'Review' : 'Set Up' }}
+                                        </a>
                                     @endif
                                 </div>
-                                <div class="flex-1">
-                                    <span class="{{ $item['done'] ? 'text-base-content/70' : 'font-medium' }}">
-                                        {{ $item['label'] }}
-                                    </span>
-                                </div>
-                                @if($item['route'])
-                                    <a href="{{ $item['route'] }}" class="btn btn-ghost btn-sm">
-                                        {{ $item['done'] ? 'Review' : 'Set Up' }}
-                                    </a>
-                                @endif
-                            </div>
-                        @endforeach
+                            @endforeach
+                        </div>
                     </div>
                 </div>
-            </div>
+            @endif
             {{-- Invite Participants CTA --}}
-            <div class="card bg-primary/5 border border-primary/20 mt-6" x-data="{ copied: false, failed: false }">
-                <div class="card-body text-center py-6">
-                    <h2 class="text-lg font-bold mb-1">Invite participants</h2>
-                    <p class="text-sm text-base-content/60 mb-3">Share this link so operators can create accounts, claim shifts, and log contacts.</p>
-                    {{-- min-w-0 and break-all let a long link wrap; centered overflow would be cut off on the left --}}
-                    <div class="flex items-center gap-2 justify-center mb-4 max-w-full">
-                        <code class="min-w-0 break-all text-left text-sm bg-base-200 px-3 py-1.5 rounded-lg select-all" data-invite-link>{{ route('register') }}</code>
-                        <button
-                            class="btn btn-ghost btn-sm btn-square shrink-0"
-                            @click="if (await $copy(@js(route('register')))) { copied = true; failed = false; setTimeout(() => copied = false, 2000) } else { failed = true; setTimeout(() => failed = false, 4000) }"
-                            aria-label="Copy registration link"
-                            :title="copied ? 'Copied!' : (failed ? 'Could not copy' : 'Copy link')"
-                        >
-                            <x-icon x-show="!copied" name="phosphor-clipboard" class="w-4 h-4" />
-                            <x-icon x-show="copied" x-cloak name="phosphor-check" class="w-4 h-4 text-success" />
-                        </button>
+            @unless($event->isHomeEntry())
+                <div class="card bg-primary/5 border border-primary/20 mt-6" x-data="{ copied: false, failed: false }">
+                    <div class="card-body text-center py-6">
+                        <h2 class="text-lg font-bold mb-1">Invite participants</h2>
+                        <p class="text-sm text-base-content/60 mb-3">Share this link so operators can create accounts, claim shifts, and log contacts.</p>
+                        {{-- min-w-0 and break-all let a long link wrap; centered overflow would be cut off on the left --}}
+                        <div class="flex items-center gap-2 justify-center mb-4 max-w-full">
+                            <code class="min-w-0 break-all text-left text-sm bg-base-200 px-3 py-1.5 rounded-lg select-all" data-invite-link>{{ route('register') }}</code>
+                            <button
+                                class="btn btn-ghost btn-sm btn-square shrink-0"
+                                @click="if (await $copy(@js(route('register')))) { copied = true; failed = false; setTimeout(() => copied = false, 2000) } else { failed = true; setTimeout(() => failed = false, 4000) }"
+                                aria-label="Copy registration link"
+                                :title="copied ? 'Copied!' : (failed ? 'Could not copy' : 'Copy link')"
+                            >
+                                <x-icon x-show="!copied" name="phosphor-clipboard" class="w-4 h-4" />
+                                <x-icon x-show="copied" x-cloak name="phosphor-check" class="w-4 h-4 text-success" />
+                            </button>
+                        </div>
+                        <output x-show="failed" x-cloak class="block text-sm text-error -mt-2 mb-4">Could not copy automatically. Select the link above and copy it.</output>
+                        @can('manage-users')
+                            <a href="{{ route('users.index') }}" class="btn btn-ghost btn-sm text-base-content/60">
+                                <x-icon name="phosphor-users" class="w-4 h-4" />
+                                Manage Users
+                            </a>
+                        @endcan
                     </div>
-                    <output x-show="failed" x-cloak class="block text-sm text-error -mt-2 mb-4">Could not copy automatically. Select the link above and copy it.</output>
-                    @can('manage-users')
-                        <a href="{{ route('users.index') }}" class="btn btn-ghost btn-sm text-base-content/60">
-                            <x-icon name="phosphor-users" class="w-4 h-4" />
-                            Manage Users
-                        </a>
-                    @endcan
                 </div>
-            </div>
+            @endunless
         </div>
     </div>
 </x-layouts.app>

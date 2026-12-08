@@ -75,11 +75,16 @@ class DashboardController extends Controller
     }
 
     /**
-     * Build and return the get-ready view for an upcoming event.
+     * Build and return the get-ready view for an upcoming event. A member's
+     * home entry gets no setup checklist: the club sets up its own event.
      */
     protected function getReadyView(Event $event): View
     {
         $event->load('eventConfiguration');
+
+        if ($event->isHomeEntry()) {
+            return view('dashboard.get-ready', ['event' => $event, 'checklist' => []]);
+        }
 
         $eventConfig = $event->eventConfiguration;
         $scheduleConfig = $event->scheduleConfiguration();
