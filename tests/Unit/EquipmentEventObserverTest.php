@@ -257,3 +257,46 @@ test('observer does not send notifications when non-status fields change', funct
 
     Notification::assertNothingSent();
 });
+
+test('observer sends committed notifications when a cancelled or returned commitment is taken up again', function (string $inactiveStatus) {
+    $owner = User::factory()->create();
+    $manager = User::factory()->create();
+    $manager->givePermissionTo('manage-event-equipment');
+
+    $equipment = Equipment::factory()->create(['owner_user_id' => $owner->id]);
+    $event = Event::factory()->create();
+
+    $equipmentEvent = EquipmentEvent::factory()->create([
+        'equipment_id' => $equipment->id,
+        'event_id' => $event->id,
+        'status' => $inactiveStatus,
+    ]);
+
+    Notification::fake();
+
+    $equipmentEvent->status = 'committed';
+    $equipmentEvent->save();
+
+    Notification::assertSentTo($owner, EquipmentCommitted::class, fn ($n) => $n->recipient === 'operator');
+    Notification::assertSentTo($manager, EquipmentCommitted::class, fn ($n) => $n->recipient === 'manager');
+})->with(['cancelled', 'returned']);
+
+test('observer does not send committed notifications when a delivered item goes back to committed', function () {
+    $owner = User::factory()->create();
+
+    $equipment = Equipment::factory()->create(['owner_user_id' => $owner->id]);
+    $event = Event::factory()->create();
+
+    $equipmentEvent = EquipmentEvent::factory()->create([
+        'equipment_id' => $equipment->id,
+        'event_id' => $event->id,
+        'status' => 'delivered',
+    ]);
+
+    Notification::fake();
+
+    $equipmentEvent->status = 'committed';
+    $equipmentEvent->save();
+
+    Notification::assertNotSentTo($owner, EquipmentCommitted::class);
+});

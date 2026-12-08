@@ -101,6 +101,7 @@ data:
   {{- end }}
   MAIL_FROM_ADDRESS: {{ .Values.mail.fromAddress | quote }}
   MAIL_FROM_NAME: {{ default .Values.app.name .Values.mail.fromName | quote }}
+  MAIL_DIGEST_MINUTES: {{ .Values.mail.digestMinutes | quote }}
   {{- with .Values.mail.footerText }}
   MAIL_FOOTER_TEXT: {{ . | quote }}
   {{- end }}

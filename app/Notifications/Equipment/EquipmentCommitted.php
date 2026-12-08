@@ -6,6 +6,11 @@
 namespace App\Notifications\Equipment;
 
 use App\Models\EquipmentEvent;
+use App\Notifications\Digest\DigestEntry;
+use App\Notifications\Digest\DigestGroup;
+use App\Notifications\Digest\Digestible;
+use App\Notifications\Digest\SendsThroughDigest;
+use App\Notifications\Equipment\Concerns\DescribesEquipment;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -17,9 +22,11 @@ use Illuminate\Notifications\Notification;
  * Sent when an operator commits equipment to an event.
  * Two variants: toOperator (confirmation) and toManager (alert).
  */
-class EquipmentCommitted extends Notification implements ShouldQueue
+class EquipmentCommitted extends Notification implements Digestible, ShouldQueue
 {
+    use DescribesEquipment;
     use Queueable;
+    use SendsThroughDigest;
 
     private const DATE_FORMAT = 'M j, Y g:i A';
 
@@ -41,7 +48,25 @@ class EquipmentCommitted extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        return $this->deliveryChannels($notifiable);
+    }
+
+    public function digestGroup(): DigestGroup
+    {
+        return DigestGroup::Equipment;
+    }
+
+    public function digestEntry(object $notifiable): DigestEntry
+    {
+        $equipmentEvent = $this->equipmentEvent;
+        $equipment = $equipmentEvent->equipment;
+        $event = $equipmentEvent->event;
+
+        return new DigestEntry(
+            section: "Committed to {$event->name}",
+            line: $this->recipient === 'operator' ? $this->equipmentLabel($equipment) : $this->equipmentWithOwner($equipment),
+            url: $this->recipient === 'operator' ? route('equipment.index') : route('events.equipment.dashboard', ['event' => $event->id]),
+        );
     }
 
     /**
