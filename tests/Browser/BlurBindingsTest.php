@@ -5,6 +5,7 @@
 
 use App\Models\BonusType;
 use App\Models\EventBonus;
+use Tests\Browser\Support\Browser;
 use Tests\Browser\Support\FieldDayScene;
 
 /*
@@ -38,7 +39,7 @@ it('shows the over-limit warning as soon as you leave Max Power Output', functio
     $scene = FieldDayScene::create();
     $this->actingAs($scene->admin);
 
-    $page = visitAt("/stations/{$scene->station->id}/edit", $width, $height, $touch);
+    $page = Browser::visitAt("/stations/{$scene->station->id}/edit", $width, $height, $touch);
     $page->assertDontSee("exceeds the event's")
         ->type('[wire\\:model\\.live\\.blur="max_power_watts"]', '200')
         ->keys('[wire\\:model\\.live\\.blur="max_power_watts"]', 'Tab');
@@ -53,7 +54,7 @@ it('saves a station name typed just before pressing Enter', function () {
     $scene = FieldDayScene::create();
     $this->actingAs($scene->admin);
 
-    $page = visitAt("/stations/{$scene->station->id}/edit", 1280, 800, false);
+    $page = Browser::visitAt("/stations/{$scene->station->id}/edit", 1280, 800, false);
     $page->type('[wire\\:model\\.blur="name"]', 'Phone Tent')
         ->keys('[wire\\:model\\.blur="name"]', 'Enter');
 
@@ -64,7 +65,7 @@ it('saves a grid square typed just before pressing Enter', function () {
     $scene = FieldDayScene::create();
     $this->actingAs($scene->admin);
 
-    $page = visitAt("/events/{$scene->event->id}/edit", 1280, 800, false);
+    $page = Browser::visitAt("/events/{$scene->event->id}/edit", 1280, 800, false);
     $page->type('[wire\\:model\\.blur\\.live="gridSquare"]', 'FN31PR')
         ->keys('[wire\\:model\\.blur\\.live="gridSquare"]', 'Enter');
 
@@ -75,7 +76,7 @@ it('saves the additional youth count when you leave the field', function () {
     $scene = FieldDayScene::create();
     $this->actingAs($scene->admin);
 
-    $page = visitAt("/events/{$scene->event->id}", 1280, 800, false);
+    $page = Browser::visitAt("/events/{$scene->event->id}", 1280, 800, false);
     $page->type('#additional-youth', '2')
         ->keys('#additional-youth', 'Tab');
 
