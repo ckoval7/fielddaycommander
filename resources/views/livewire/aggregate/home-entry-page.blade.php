@@ -168,14 +168,9 @@
                 </div>
             @else
                 <form wire:submit="save" class="space-y-5">
-                    <x-input
+                    <x-callsign-input
                         label="Your call sign"
                         wire:model="entryCallsign"
-                        class="callsign-caps"
-                        autocomplete="off"
-                        autocapitalize="characters"
-                        autocorrect="off"
-                        spellcheck="false"
                         :disabled="$this->classLocked"
                         :hint="$this->classLocked ? 'Your call sign is locked after your first contact' : 'Use your own call sign'"
                     />

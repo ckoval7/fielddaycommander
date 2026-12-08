@@ -8,14 +8,9 @@
         @if($showModal)
             <form wire:submit.prevent>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-                    <x-input
+                    <x-callsign-input
                         label="Callsign"
                         wire:model="callsign"
-                        class="callsign-caps"
-                        autocomplete="off"
-                        autocapitalize="characters"
-                        autocorrect="off"
-                        spellcheck="false"
                         placeholder="e.g. W1AW"
                         icon="phosphor-identification-card"
                         required

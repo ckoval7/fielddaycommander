@@ -16,14 +16,9 @@
                 <h2 class="card-title">Basic Information</h2>
 
                 {{-- Call Sign (Read-only) --}}
-                <x-input
+                <x-callsign-input
                     label="Call Sign"
                     wire:model="call_sign"
-                    class="callsign-caps"
-                    autocomplete="off"
-                    autocapitalize="characters"
-                    autocorrect="off"
-                    spellcheck="false"
                     disabled
                     hint="Contact an administrator to change your call sign"
                 />

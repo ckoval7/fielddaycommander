@@ -294,14 +294,9 @@
             <x-slot:title>Station Configuration</x-slot:title>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <x-input
+                <x-callsign-input
                     label="Station Callsign"
                     wire:model="callsign"
-                    class="callsign-caps"
-                    autocomplete="off"
-                    autocapitalize="characters"
-                    autocorrect="off"
-                    spellcheck="false"
                     required
                     icon="phosphor-radio"
                     placeholder="W1AW"
@@ -551,13 +546,9 @@
                     </div>
 
                     @if($has_gota_station)
-                        <x-input
+                        <x-callsign-input
                             label="GOTA Callsign"
                             wire:model="gota_callsign"
-                            autocomplete="off"
-                            autocapitalize="characters"
-                            autocorrect="off"
-                            spellcheck="false"
                             required
                             icon="phosphor-graduation-cap"
                             placeholder="W1GOTA"

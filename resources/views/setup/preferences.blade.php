@@ -50,14 +50,10 @@
                     errorField="organization_name"
                 />
 
-                <x-input
+                <x-callsign-input
                     label="Organization Callsign"
                     name="organization_callsign"
                     :value="old('organization_callsign')"
-                    autocomplete="off"
-                    autocapitalize="characters"
-                    autocorrect="off"
-                    spellcheck="false"
                     icon="phosphor-cell-signal-high"
                     placeholder="e.g., W1ABC"
                     hint="Optional. Club station callsign, 3–10 letters and numbers"
