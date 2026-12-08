@@ -5,6 +5,7 @@
 
 use App\Models\Band;
 use App\Models\Contact;
+use App\Models\Event;
 use App\Models\Mode;
 use App\Models\OperatingSession;
 use App\Models\Station;
@@ -47,6 +48,25 @@ it('lays out the dashboard invite to join from home', function (int $width, int 
     $page->assertPresent('[data-home-entry-invite]');
     LayoutAudit::assertClean($page);
 })->with('viewports');
+
+it('lays out the countdown on a home entry without the club setup tasks', function (string $who, int $width, int $height, bool $touch) {
+    $scene = FieldDayScene::create();
+    $member = $scene->addHomeMembers();
+    // Move the club event and its home entries to the day after tomorrow.
+    Event::query()->whereKey($scene->event->id)->orWhere('club_event_id', $scene->event->id)
+        ->update(['start_time' => now()->addDays(2), 'end_time' => now()->addDays(3)]);
+    $this->actingAs($who === 'member' ? $member : $scene->admin);
+
+    $page = Browser::visitAt('/', $width, $height, $touch);
+    $page->assertSee('Starts in');
+    if ($who === 'member') {
+        $page->assertDontSee('Setup Checklist')->assertDontSee('Invite participants');
+    } else {
+        $page->assertSee('Setup Checklist')->assertSee('Invite participants');
+    }
+    LayoutAudit::assertClean($page);
+    $page->screenshot(false, "home-entry-countdown-{$who}-{$width}");
+})->with(['member', 'admin'])->with('viewports');
 
 it('lays out my field day while editing the entry', function (int $width, int $height, bool $touch) {
     $scene = FieldDayScene::create();

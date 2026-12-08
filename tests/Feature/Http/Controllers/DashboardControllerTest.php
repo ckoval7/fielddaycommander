@@ -16,6 +16,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Permission;
+use Tests\Support\AggregateClub;
 
 uses(RefreshDatabase::class);
 
@@ -440,4 +441,18 @@ test('get-ready invite link wraps instead of running off a narrow screen', funct
     $this->actingAs($user)->get(route('dashboard'))
         ->assertViewIs('dashboard.get-ready')
         ->assertSee('class="min-w-0 break-all text-left text-sm bg-base-200 px-3 py-1.5 rounded-lg select-all" data-invite-link', escape: false);
+});
+
+test('get-ready leaves the club setup checklist and invite link off a member home entry', function () {
+    $club = AggregateClub::create([
+        'start_time' => appNow()->addDays(7),
+        'end_time' => appNow()->addDays(8),
+    ]);
+    $member = User::factory()->create();
+    AggregateClub::join($club, $member);
+
+    $this->actingAs($member)->get(route('dashboard'))
+        ->assertViewIs('dashboard.get-ready')
+        ->assertDontSee('Setup Checklist')
+        ->assertDontSee('Invite participants');
 });
