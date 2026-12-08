@@ -38,7 +38,7 @@ Self-hosters install with `deploy.sh` (bare Ubuntu/Debian), Docker (`Dockerfile`
 - **Never push or offer to.** The user pushes.
 - **PHP tooling runs in a container** (host PHP is too old), and Sail runs only from the demo worktree.
 
-Activate the `branch-workflow` skill before you start, commit or merge work, touch the container, or run artisan, tests or Pint. It has the exact commands for each checkout.
+Activate the `branch-workflow` skill before you start, commit or merge work, open a PR, touch the container, or run artisan, tests or Pint. It has the exact commands for each checkout.
 
 ## Writing
 
