@@ -687,11 +687,12 @@ test('select all and deselect all work for club equipment', function () {
         'owner_user_id' => null,
     ]);
 
-    Livewire::test(ClubEquipmentList::class)
-        ->call('selectAll')
-        ->assertSet('selectedIds', [$eq1->id, $eq2->id])
-        ->call('deselectAll')
-        ->assertSet('selectedIds', []);
+    // The list sorts by name, so compare the selection without its order.
+    $component = Livewire::test(ClubEquipmentList::class)->call('selectAll');
+
+    expect($component->get('selectedIds'))->toEqualCanonicalizing([$eq1->id, $eq2->id]);
+
+    $component->call('deselectAll')->assertSet('selectedIds', []);
 });
 
 test('ClubEquipmentList ignores sort columns outside the allowlist', function () {

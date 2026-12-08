@@ -119,6 +119,11 @@ test('GOTA certificates', function () {
     // Long name.
     $gota(['gota_operator_first_name' => 'Alexandria', 'gota_operator_last_name' => 'Montgomery-Fitzgerald', 'gota_operator_callsign' => null], $sections['NLI'], 'W2ØBØ', 50);
 
+    // With no club logo, each design falls back to the Field Day Commander logo.
+    foreach (\App\Enums\GotaCertificateDesign::cases() as $design) {
+        ($this->save)('gota-default-logo-'.$design->value, $this->actingAs($this->user)->get(route('reports.gota-certificates', ['design' => $design->value, 'operator' => 'name-sam ortiz'])));
+    }
+
     // A wide placeholder logo, as Site Branding would store it.
     $logo = imagecreatetruecolor(480, 240);
     imagefill($logo, 0, 0, imagecolorallocate($logo, 255, 255, 255));
