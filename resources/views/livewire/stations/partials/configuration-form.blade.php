@@ -111,6 +111,19 @@
         @endscope
     </x-choices>
 
+    @if($this->canQuickAddRadio)
+        <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <x-button
+                label="Add a Radio"
+                icon="phosphor-plus"
+                class="btn-sm btn-outline"
+                wire:click="openQuickRadioModal"
+                spinner="openQuickRadioModal"
+            />
+            <span class="text-sm text-base-content/70">Add a radio without leaving this form.</span>
+        </div>
+    @endif
+
     @unless($this->hasUnassignedRadio)
         <x-alert icon="phosphor-info" class="alert-info mt-3">
             @if($this->hasAnyRadio)
@@ -118,9 +131,20 @@
             @else
                 No radios have been added yet.
             @endif
-            <a href="{{ $this->addRadioUrl }}" class="link" wire:navigate>Add a radio</a> to use here.
+            @if($this->canQuickAddRadio)
+                Choose <strong>Add a Radio</strong> to add a radio to the list.
+            @else
+                <a href="{{ $this->addRadioUrl }}" class="link" wire:navigate>Add a radio</a> to use here.
+            @endif
         </x-alert>
     @endunless
+
+    @if($quickAddedRadioId && $radio_equipment_id === $quickAddedRadioId)
+        <x-alert icon="phosphor-note-pencil" class="alert-info mt-3">
+            <a href="{{ route('equipment.edit', $quickAddedRadioId) }}" class="link" target="_blank" rel="noopener">Finish its equipment record</a>
+            with a photo, value, description, and emergency contact phone number.
+        </x-alert>
+    @endif
 
     @if($this->radioSiblingWarning)
         <x-alert icon="phosphor-warning" class="alert-warning mt-3">

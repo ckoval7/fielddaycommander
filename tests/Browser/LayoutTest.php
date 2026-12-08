@@ -220,6 +220,20 @@ it('keeps a modal\'s buttons clear of the validation summary', function (int $wi
     LayoutAudit::assertClean($page, skip: ['gutter']);
 })->with('viewports');
 
+it('lays out the add a radio modal on the station form, with bands open', function (int $width, int $height, bool $touch) {
+    $scene = FieldDayScene::create();
+    $this->actingAs($scene->admin);
+
+    $page = visitAt('/stations/create', $width, $height, $touch);
+    $page->script('() => [...document.querySelectorAll("button")].find((b) => b.textContent.includes("Add a Radio")).click()');
+    $page->wait(0.8);
+    $page->script('() => document.querySelector(".modal-box details summary").click()');
+    $page->wait(0.3);
+
+    $page->assertSee('70cm');
+    LayoutAudit::assertClean($page, skip: ['gutter']);
+})->with('viewports');
+
 it('lays out station mode on an enrolled browser', function (int $width, int $height, bool $touch) {
     $scene = FieldDayScene::create();
     $token = str_repeat('a', 64);

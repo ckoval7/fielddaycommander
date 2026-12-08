@@ -6,6 +6,7 @@
 namespace App\Livewire\Stations;
 
 use App\Enums\PowerSource;
+use App\Livewire\Stations\Concerns\QuickAddsRadio;
 use App\Models\Equipment;
 use App\Models\Event;
 use App\Models\EventConfiguration;
@@ -23,7 +24,7 @@ use Livewire\Component;
 
 class StationForm extends Component
 {
-    use AuthorizesRequests;
+    use AuthorizesRequests, QuickAddsRadio;
 
     private const STATION_TYPE_ERROR = 'A station can only be one type: GOTA, VHF/UHF Only, or Satellite.';
 

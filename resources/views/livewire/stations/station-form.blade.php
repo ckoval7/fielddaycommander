@@ -148,4 +148,8 @@
             </div>
         </form>
     @endif
+
+    @if($this->canQuickAddRadio)
+        @include('livewire.stations.partials.quick-radio-modal')
+    @endif
 </div>
