@@ -1,6 +1,6 @@
 ---
 name: branch-workflow
-description: Use this skill for any of these tasks in Field Day Commander: choosing which checkout (main or the demo worktree) and which branch work belongs on; starting, committing or merging work; merging feature branches into dev or dev into feature/demo-mode; the GitHub branch protection rulesets; starting or fixing the local Sail container; running artisan, tests, Pint or a local Sonar scan of a branch; or setting up the demo worktree from scratch.
+description: Use this skill for any of these tasks in Field Day Commander: choosing which checkout (main or the demo worktree) and which branch work belongs on; starting, committing or merging work; opening a pull request or naming one; merging feature branches into dev or dev into feature/demo-mode; the GitHub branch protection rulesets; starting or fixing the local Sail container; running artisan, tests, Pint or a local Sonar scan of a branch; or setting up the demo worktree from scratch.
 ---
 
 # Branch & Worktree Workflow
@@ -58,6 +58,12 @@ docker exec -u sail fielddaycommander-laravel.test-1 php artisan migrate --datab
 ```
 
 Use a regular merge, never a squash, or later merges from `dev` will conflict. Locally, `DB_CONNECTION=demo`, so `--database=mysql` is needed to migrate the central DB (it holds `demo_sessions` and other central tables).
+
+## Opening a pull request
+
+Give a PR a real name: a short, plain title for the feature or fix, the way a person would say it ("Participation interest form", "Windows server installer", "N3FJP large log sync"). Never reuse a commit subject, and never put a Conventional Commits prefix (`feat(...)`, `fix:`) in a PR title. Those prefixes belong only in commit messages. Release PRs keep their fixed `Release vYY.MM.N` title from the `release` skill.
+
+Always pass `--title` to `gh pr create` explicitly. Without it, `gh` fills the title from the branch's commit subject. The description goes through the prose-writer agent like other user-facing text.
 
 ## GitHub protection
 

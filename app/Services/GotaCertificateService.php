@@ -107,7 +107,7 @@ class GotaCertificateService
             'event_date' => $date,
             'event_year' => (string) $start->year,
             'location' => $place !== '' ? $place : null,
-            'logo' => $this->logo(),
+            'logo' => $this->logo($config),
             'design' => $design->value,
             'background' => $design->backgroundPath(),
         ];
@@ -352,23 +352,48 @@ class GotaCertificateService
     }
 
     /**
-     * The club logo from Site Branding, inlined and fitted to the logo box.
+     * The logo for the certificate's logo box, inlined and fitted to it: the
+     * club logo from Site Branding, else the event's own logo, else the Field
+     * Day Commander logo, so the box is never empty. Same order as the public
+     * page.
      *
      * dompdf can't read the storage disk (its chroot is the public folder),
      * so the image goes in as a data URI with explicit dimensions.
      *
      * @return array{src: string, width: int, height: int}|null
      */
-    private function logo(): ?array
+    private function logo(EventConfiguration $config): ?array
     {
-        $path = Setting::get('site_logo_path');
+        $sitePath = Setting::get('site_logo_path');
         $disk = Storage::disk('public');
 
-        if (! $path || ! $disk->exists($path)) {
-            return null;
+        $candidates = [
+            $sitePath && $disk->exists($sitePath) ? $disk->path($sitePath) : null,
+            $config->logo_path ? public_path(ltrim($config->logo_path, '/')) : null,
+            public_path(ltrim((string) config('branding.default_logo', '/images/logo.png'), '/')),
+            public_path('images/logo.png'),
+        ];
+
+        foreach (array_filter($candidates) as $file) {
+            $logo = $this->fittedLogo($file);
+
+            if ($logo !== null) {
+                return $logo;
+            }
         }
 
-        $size = @getimagesize($disk->path($path));
+        return null;
+    }
+
+    /**
+     * A PNG or JPEG file as a data URI scaled to fit the logo box, or null
+     * when the file is missing or isn't one of those.
+     *
+     * @return array{src: string, width: int, height: int}|null
+     */
+    private function fittedLogo(string $file): ?array
+    {
+        $size = is_file($file) ? @getimagesize($file) : false;
 
         if ($size === false || ! in_array($size['mime'], ['image/png', 'image/jpeg'], true)) {
             return null;
@@ -378,7 +403,7 @@ class GotaCertificateService
         $scale = min(self::LOGO_MAX_WIDTH / $width, self::LOGO_MAX_HEIGHT / $height, 1);
 
         return [
-            'src' => 'data:'.$size['mime'].';base64,'.base64_encode($disk->get($path)),
+            'src' => 'data:'.$size['mime'].';base64,'.base64_encode((string) file_get_contents($file)),
             'width' => max(1, (int) round($width * $scale)),
             'height' => max(1, (int) round($height * $scale)),
         ];

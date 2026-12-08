@@ -243,18 +243,41 @@ describe('certificate PDF', function () {
         expect($html)->not->toContain('Farthest contact');
     });
 
-    test('leaves the logo out when none is set', function () {
+    test('falls back to the Field Day Commander logo when no club logo is set', function () {
         ($this->gotaContact)([]);
         $service = app(GotaCertificateService::class);
+        $logo = $service->eventDetails($this->config)['logo'];
 
-        expect($service->eventDetails($this->config)['logo'])->toBeNull();
+        // public/images/logo.png is 256x146, fitted to the 140x115 box.
+        expect($logo['src'])->toBe('data:image/png;base64,'.base64_encode(file_get_contents(public_path('images/logo.png'))))
+            ->and($logo['width'])->toBe(140)
+            ->and($logo['height'])->toBe(80);
 
         $html = view('reports.gota-certificate-pdf', [
             'certificates' => $service->certificates($this->config),
             ...$service->eventDetails($this->config),
         ])->render();
 
-        expect($html)->not->toContain('class="logo"');
+        expect($html)->toContain('class="logo"')->toContain('width="140" height="80"');
+    });
+
+    test('falls back to the Field Day Commander logo when the club logo file is gone', function () {
+        Setting::set('site_logo_path', 'branding/missing.png');
+
+        $logo = app(GotaCertificateService::class)->eventDetails($this->config)['logo'];
+
+        expect($logo['src'])->toBe('data:image/png;base64,'.base64_encode(file_get_contents(public_path('images/logo.png'))));
+    });
+
+    test('falls back to the Field Day Commander logo when the club logo is not a PNG or JPEG', function () {
+        Storage::fake('public');
+        Storage::disk('public')->put('branding/logo.gif', 'GIF89a not really');
+        Setting::set('site_logo_path', 'branding/logo.gif');
+
+        $logo = app(GotaCertificateService::class)->eventDetails($this->config)['logo'];
+
+        expect($logo['src'])->toStartWith('data:image/png;base64,')
+            ->and($logo['width'])->toBe(140);
     });
 
     test('prints one page per operator with their name', function () {
