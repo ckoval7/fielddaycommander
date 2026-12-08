@@ -60,8 +60,9 @@ final class PortableBackupFormat
     /**
      * Tables that are never carried: queues, caches and sessions, which the
      * app rebuilds or which make no sense on another server, password reset
-     * links, which are short-lived and point at the old server's address, and
-     * the migrations table, which the restore rebuilds as it migrates.
+     * links, which are short-lived and point at the old server's address,
+     * emails held for a digest, which go out within minutes, and the
+     * migrations table, which the restore rebuilds as it migrates.
      *
      * @var list<string>
      */
@@ -73,6 +74,7 @@ final class PortableBackupFormat
         'jobs',
         'migrations',
         'password_reset_tokens',
+        'pending_digest_mails',
         'sessions',
     ];
 

@@ -23,6 +23,13 @@ use Illuminate\Support\Facades\Log;
 class EquipmentEventObserver
 {
     /**
+     * Statuses that leave equipment free; committing again from one is a new commitment.
+     *
+     * @var array<int, string>
+     */
+    private const INACTIVE_STATUSES = ['cancelled', 'returned'];
+
+    /**
      * Handle the EquipmentEvent "created" event.
      *
      * Sends confirmation to operator and alert to event managers.
@@ -30,16 +37,7 @@ class EquipmentEventObserver
     public function created(EquipmentEvent $equipmentEvent): void
     {
         try {
-            // Send confirmation to operator (equipment owner)
-            $operator = $equipmentEvent->equipment->owner;
-            if ($operator) {
-                $operator->notify(new EquipmentCommitted($equipmentEvent, 'operator'));
-            }
-
-            // Send alert to Event Managers
-            foreach ($this->equipmentManagers($operator) as $manager) {
-                $manager->notify(new EquipmentCommitted($equipmentEvent, 'manager'));
-            }
+            $this->handleCommitted($equipmentEvent, $equipmentEvent->equipment->owner);
         } catch (\Exception $e) {
             Log::error('Failed to send EquipmentCommitted notifications', [
                 'equipment_event_id' => $equipmentEvent->id,
@@ -69,6 +67,9 @@ class EquipmentEventObserver
 
             // Handle different status transitions
             match ($newStatus) {
+                'committed' => in_array($oldStatus, self::INACTIVE_STATUSES, true)
+                    ? $this->handleCommitted($equipmentEvent, $operator)
+                    : null,
                 'delivered' => $this->handleDelivered($equipmentEvent, $operator),
                 'returned' => $this->handleStatusChange($equipmentEvent, $operator, $oldStatus),
                 'lost', 'damaged' => $this->handleIncident($equipmentEvent, $operator, $newStatus),
@@ -107,6 +108,25 @@ class EquipmentEventObserver
     public function forceDeleted(EquipmentEvent $equipmentEvent): void
     {
         // No notifications needed for force deletions
+    }
+
+    /**
+     * Handle a new commitment, or a cancelled or returned one taken up again.
+     *
+     * Sends confirmation to the owner and an alert to equipment managers.
+     *
+     * @param  EquipmentEvent  $equipmentEvent  The equipment event
+     * @param  User|null  $operator  The equipment owner
+     */
+    protected function handleCommitted(EquipmentEvent $equipmentEvent, ?User $operator): void
+    {
+        if ($operator) {
+            $operator->notify(new EquipmentCommitted($equipmentEvent, 'operator'));
+        }
+
+        foreach ($this->equipmentManagers($operator) as $manager) {
+            $manager->notify(new EquipmentCommitted($equipmentEvent, 'manager'));
+        }
     }
 
     /**

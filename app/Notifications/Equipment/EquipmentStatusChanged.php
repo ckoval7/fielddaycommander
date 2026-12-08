@@ -6,6 +6,11 @@
 namespace App\Notifications\Equipment;
 
 use App\Models\EquipmentEvent;
+use App\Notifications\Digest\DigestEntry;
+use App\Notifications\Digest\DigestGroup;
+use App\Notifications\Digest\Digestible;
+use App\Notifications\Digest\SendsThroughDigest;
+use App\Notifications\Equipment\Concerns\DescribesEquipment;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -17,9 +22,11 @@ use Illuminate\Notifications\Notification;
  * Sent when equipment status changes to returned.
  * Includes old/new status comparison and relevant details.
  */
-class EquipmentStatusChanged extends Notification implements ShouldQueue
+class EquipmentStatusChanged extends Notification implements Digestible, ShouldQueue
 {
+    use DescribesEquipment;
     use Queueable;
+    use SendsThroughDigest;
 
     /**
      * Create a new notification instance.
@@ -39,7 +46,26 @@ class EquipmentStatusChanged extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        return $this->deliveryChannels($notifiable);
+    }
+
+    public function digestGroup(): DigestGroup
+    {
+        return DigestGroup::Equipment;
+    }
+
+    public function digestEntry(object $notifiable): DigestEntry
+    {
+        $equipment = $this->equipmentEvent->equipment;
+        $event = $this->equipmentEvent->event;
+        $from = ucfirst(str_replace('_', ' ', $this->previousStatus));
+        $to = ucfirst(str_replace('_', ' ', $this->equipmentEvent->status));
+
+        return new DigestEntry(
+            section: "Status changes for {$event->name}",
+            line: "{$this->equipmentLabel($equipment)} changed from {$from} to {$to}",
+            url: route('equipment.index'),
+        );
     }
 
     /**

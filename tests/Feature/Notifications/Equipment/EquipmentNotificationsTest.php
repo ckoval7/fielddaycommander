@@ -15,6 +15,9 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\Notification;
 
 beforeEach(function () {
+    // These tests cover the email as sent on its own, without the digest.
+    config(['mail.digest_minutes' => 0]);
+
     // Create test data
     $this->operator = User::factory()->create([
         'first_name' => 'John',

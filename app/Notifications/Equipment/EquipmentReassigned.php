@@ -8,6 +8,11 @@ namespace App\Notifications\Equipment;
 use App\Models\Equipment;
 use App\Models\Station;
 use App\Models\User;
+use App\Notifications\Digest\DigestEntry;
+use App\Notifications\Digest\DigestGroup;
+use App\Notifications\Digest\Digestible;
+use App\Notifications\Digest\SendsThroughDigest;
+use App\Notifications\Equipment\Concerns\DescribesEquipment;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -19,9 +24,11 @@ use Illuminate\Notifications\Notification;
  * Sent to the previous station manager when equipment is reassigned
  * from one station to another during the same event.
  */
-class EquipmentReassigned extends Notification implements ShouldQueue
+class EquipmentReassigned extends Notification implements Digestible, ShouldQueue
 {
+    use DescribesEquipment;
     use Queueable;
+    use SendsThroughDigest;
 
     /**
      * Create a new notification instance.
@@ -47,7 +54,23 @@ class EquipmentReassigned extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        return $this->deliveryChannels($notifiable);
+    }
+
+    public function digestGroup(): DigestGroup
+    {
+        return DigestGroup::Equipment;
+    }
+
+    public function digestEntry(object $notifiable): DigestEntry
+    {
+        $by = $this->reassignedBy->call_sign ?: trim("{$this->reassignedBy->first_name} {$this->reassignedBy->last_name}");
+
+        return new DigestEntry(
+            section: 'Moved between stations',
+            line: "{$this->equipmentLabel($this->equipment)} moved from {$this->oldStation->name} to {$this->newStation->name} (by {$by})",
+            url: route('stations.index'),
+        );
     }
 
     /**

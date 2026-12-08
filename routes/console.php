@@ -28,6 +28,9 @@ Schedule::command('external-logger:close-idle')->everyFiveMinutes();
 // Send all scheduled reminders (bulletins, shift check-ins, etc.)
 Schedule::command('reminders:send')->everyMinute();
 
+// Send held emails as one digest per person once MAIL_DIGEST_MINUTES has passed
+Schedule::command('mail:send-digests')->everyMinute()->withoutOverlapping();
+
 // Clean up expired album exports
 Schedule::command('exports:clean')->daily();
 

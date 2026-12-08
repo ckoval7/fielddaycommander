@@ -6,6 +6,11 @@
 namespace App\Notifications\Equipment;
 
 use App\Models\EquipmentEvent;
+use App\Notifications\Digest\DigestEntry;
+use App\Notifications\Digest\DigestGroup;
+use App\Notifications\Digest\Digestible;
+use App\Notifications\Digest\SendsThroughDigest;
+use App\Notifications\Equipment\Concerns\DescribesEquipment;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -16,9 +21,11 @@ use Illuminate\Notifications\Notification;
  *
  * This notification is queued for async delivery.
  */
-class EquipmentCancelled extends Notification implements ShouldQueue
+class EquipmentCancelled extends Notification implements Digestible, ShouldQueue
 {
+    use DescribesEquipment;
     use Queueable;
+    use SendsThroughDigest;
 
     private const DATE_FORMAT = 'M d, Y \a\t g:i A';
 
@@ -38,7 +45,24 @@ class EquipmentCancelled extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        return $this->deliveryChannels($notifiable);
+    }
+
+    public function digestGroup(): DigestGroup
+    {
+        return DigestGroup::Equipment;
+    }
+
+    public function digestEntry(object $notifiable): DigestEntry
+    {
+        $equipment = $this->equipmentEvent->equipment;
+        $event = $this->equipmentEvent->event;
+
+        return new DigestEntry(
+            section: "Cancelled commitments for {$event->name}",
+            line: $this->equipmentWithOwner($equipment),
+            url: route('events.equipment.dashboard', ['event' => $event->id]),
+        );
     }
 
     /**
