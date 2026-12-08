@@ -41,11 +41,39 @@ Slots:
     'error' => null,
 ])
 
-{{-- Arrowing through suggestions reads each one out; focus stays in the exchange box --}}
+{{--
+    The suggestion list opens upward, with the first suggestion next to the box:
+    Up moves away from the box, Down moves back toward it. Arrowing through
+    suggestions reads each one out; focus stays in the exchange box. The rest of
+    the highlighted (or first) suggestion shows greyed out after what was typed,
+    and Tab completes it.
+--}}
 <div
     class="border-t border-base-300 p-3 space-y-2"
-    x-data="{ si: -1 }"
-    x-init="$watch('si', (index) => { const option = document.getElementById('exchange-suggestion-' + index); if (option) { window.fdcAnnounce?.(option.innerText) } })"
+    x-data="{
+        si: -1,
+        typed: '',
+        get pickedSuggestion() {
+            const list = this.$wire.suggestions ?? [];
+
+            return list[this.si >= 0 ? this.si : 0] ?? null;
+        },
+        get ghostText() {
+            const pick = this.pickedSuggestion;
+            const typed = this.typed.toUpperCase();
+            if (! pick || typed === '' || this.isRecalling || ! pick.exchange.startsWith(typed)) {
+                return '';
+            }
+
+            return pick.exchange.slice(typed.length);
+        },
+        acceptSuggestion() {
+            this.$wire.selectSuggestion(this.pickedSuggestion.exchange);
+            this.si = -1;
+        },
+    }"
+    x-init="$watch('si', (index) => { const option = document.getElementById('exchange-suggestion-' + index); if (option) { option.scrollIntoView({ block: 'nearest' }); window.fdcAnnounce?.(option.innerText) } })"
+    x-effect="$wire.suggestions; typed = $refs.exchangeInput?.value ?? ''"
 >
     {{-- Recall Mode Indicator --}}
     <template x-if="isRecalling">
@@ -83,7 +111,7 @@ Slots:
         {{ $participantWarning }}
     </output>
     <div class="sr-only" role="alert" aria-atomic="true">{{ $error ? spokenAbbreviations($error) : '' }}</div>
-    <p id="exchange-help" class="sr-only">Callsign, class, and section, for example {{ spokenAbbreviations($placeholder) }}. Enter logs. Up arrow in an empty exchange recalls earlier contacts.</p>
+    <p id="exchange-help" class="sr-only">Callsign, class, and section, for example {{ spokenAbbreviations($placeholder) }}. Enter logs. Up arrow in an empty exchange recalls earlier contacts. When suggestions appear, use up arrow to browse them and Tab to complete the suggestion.</p>
 
     <div class="flex flex-col sm:flex-row gap-2">
         <div class="relative flex-1">
@@ -93,10 +121,10 @@ Slots:
                 wire:model.live.debounce.300ms="exchangeInput"
                 x-ref="exchangeInput"
                 x-init="$nextTick(() => $el.focus())"
-                @input="si = -1"
+                @input="si = -1; typed = $event.target.value"
                 @keydown.enter.prevent="
                     si >= 0 && $wire.suggestions?.length > 0
-                        ? ($wire.selectSuggestion($wire.suggestions[si].exchange), si = -1)
+                        ? acceptSuggestion()
                         : (isRecalling
                             ? saveRecalled($refs.exchangeInput)
                             : logContact($refs.exchangeInput))
@@ -106,16 +134,16 @@ Slots:
                         ? (si = -1)
                         : (isRecalling
                             ? exitRecall($refs.exchangeInput)
-                            : (($refs.exchangeInput.value = ''), $wire.clearInput()@if($advanced), clearAdvanced()@endif))
+                            : (($refs.exchangeInput.value = ''), typed = '', $wire.clearInput()@if($advanced), clearAdvanced()@endif))
                 "
                 @keydown.arrow-down.prevent="
                     $wire.suggestions?.length > 0
-                        ? (si = Math.min(si + 1, $wire.suggestions.length - 1))
+                        ? (si = Math.max(si - 1, -1))
                         : (isRecalling ? recallDown($refs.exchangeInput) : null)
                 "
                 @keydown.arrow-up.prevent="
                     $wire.suggestions?.length > 0
-                        ? (si = Math.max(si - 1, -1))
+                        ? (si = Math.min(si + 1, $wire.suggestions.length - 1))
                         : ($refs.exchangeInput.value.trim() === '' || isRecalling
                             ? recallUp($refs.exchangeInput)
                             : null)
@@ -124,17 +152,16 @@ Slots:
                     if (isRecalling) { $event.preventDefault(); deleteRecalled($refs.exchangeInput); }
                 "
                 @keydown.tab="
-                    if (si >= 0 && $wire.suggestions?.length > 0) {
+                    if (! $event.shiftKey && (ghostText !== '' || (si >= 0 && $wire.suggestions?.length > 0))) {
                         $event.preventDefault();
-                        $wire.selectSuggestion($wire.suggestions[si].exchange);
-                        si = -1;
+                        acceptSuggestion();
                     }@if($advanced) else if (advancedOpen && ! $event.shiftKey) {
                         $event.preventDefault();
                         document.getElementById('log-frequency')?.focus();
                     }@endif
                 "
-                @contact-logged.window="$refs.exchangeInput.focus(); $refs.exchangeInput.select(); si = -1"
-                @suggestion-selected.window="$nextTick(() => { $refs.exchangeInput.focus(); si = -1 })"
+                @contact-logged.window="$refs.exchangeInput.focus(); $refs.exchangeInput.select(); si = -1; typed = $refs.exchangeInput.value"
+                @suggestion-selected.window="$nextTick(() => { $refs.exchangeInput.focus(); si = -1; typed = $refs.exchangeInput.value })"
                 class="input input-lg w-full text-2xl font-mono uppercase tracking-wider"
                 placeholder="{{ $placeholder }}"
                 aria-label="Exchange"
@@ -147,9 +174,18 @@ Slots:
                 enterkeyhint="send"
             />
 
+            {{-- Completion hint: same box metrics as the input, with the typed part invisible --}}
+            <div
+                x-show="ghostText !== ''"
+                x-cloak
+                aria-hidden="true"
+                data-exchange-ghost
+                class="input input-lg w-full text-2xl font-mono uppercase tracking-wider absolute inset-0 pointer-events-none overflow-hidden whitespace-pre bg-transparent border-transparent shadow-none"
+            ><span><span class="invisible" x-text="typed"></span><span class="text-base-content/40" x-text="ghostText"></span></span></div>
+
             {{-- Autocomplete Suggestions --}}
             <div id="exchange-suggestions" @class([
-                'absolute z-50 w-full bottom-full mb-1 bg-base-100 border border-base-300 rounded-box shadow-lg max-h-48 overflow-y-auto',
+                'absolute z-50 w-full bottom-full mb-1 flex flex-col-reverse bg-base-100 border border-base-300 rounded-box shadow-lg max-h-48 overflow-y-auto',
                 'hidden' => count($suggestions) === 0,
             ])>
                 @if(count($suggestions) > 0)
@@ -160,7 +196,7 @@ Slots:
                             wire:click="selectSuggestion({{ Js::from($suggestion['exchange']) }})"
                             :class="{ 'bg-primary text-primary-content': si === {{ $index }} }"
                             @mouseenter="si = {{ $index }}"
-                            class="w-full px-3 py-2 text-left flex items-center justify-between font-mono"
+                            class="w-full shrink-0 px-3 py-2 text-left flex items-center justify-between font-mono"
                             type="button"
                         >
                             <span class="font-bold">{{ $suggestion['exchange'] }}</span>

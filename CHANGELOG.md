@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- On **Log Contact** and **Transcribe Paper Log**, typing part of a callsign brought up matching earlier contacts above the exchange box, but Down arrow jumped to the top of the list, Up arrow moved back toward the box, and Tab moved to the next field unless you'd picked a suggestion with the arrow keys. The most recent match now appears right above the box, with the rest of its exchange greyed out after what you've typed. Up arrow moves up the list and Down arrow moves back toward the box. Tab completes the suggested exchange and still moves to the next field when there's no suggestion.
+
 ## 26.12.1 - 2026-12-05
 
 ### Added
