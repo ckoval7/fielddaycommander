@@ -46,6 +46,16 @@ class StationSelect extends Component
 
     public ?int $takeoverStationId = null;
 
+    /**
+     * A member operating from home has confirmed they're at the club site,
+     * so its stations open without asking again.
+     */
+    public bool $confirmedAtSite = false;
+
+    public bool $showSiteConfirmModal = false;
+
+    public ?int $pendingSiteStationId = null;
+
     public function mount(): void
     {
         $this->authorize('log-contacts');
@@ -260,10 +270,36 @@ class StationSelect extends Component
             ->values();
     }
 
+    /**
+     * The event this browser works, for the callsign in the header.
+     */
+    #[Computed]
+    public function workingEvent(): ?Event
+    {
+        return app(EventContextService::class)->getContextEvent();
+    }
+
+    /**
+     * The member's home entry while this browser lists the club site's
+     * stations instead, so picking one asks first.
+     */
+    #[Computed]
+    public function homeEntry(): ?Event
+    {
+        return StationMode::isActive() ? null : app(EventContextService::class)->homeEntryAwayFrom();
+    }
+
     public function selectStation(int $stationId): void
     {
         $station = $this->stations->firstWhere('id', $stationId);
         if (! $station) {
+            return;
+        }
+
+        if ($this->homeEntry !== null && ! $this->confirmedAtSite) {
+            $this->pendingSiteStationId = $stationId;
+            $this->showSiteConfirmModal = true;
+
             return;
         }
 
@@ -398,6 +434,10 @@ class StationSelect extends Component
             return ['selectedStationId', 'Pick one of the stations listed here.'];
         }
 
+        if ($this->homeEntry !== null && ! $this->confirmedAtSite) {
+            return ['selectedStationId', 'Confirm you are at the club site before logging here.'];
+        }
+
         if ($station?->isUnavailable()) {
             return ['selectedStationId', "{$station->name} has been marked unavailable by a station captain."];
         }
@@ -420,6 +460,7 @@ class StationSelect extends Component
         }
 
         if (! $this->stations->contains('id', $this->takeoverStationId)
+            || ($this->homeEntry !== null && ! $this->confirmedAtSite)
             || Station::find($this->takeoverStationId)?->isUnavailable()) {
             $this->cancelTakeover();
 
@@ -445,6 +486,42 @@ class StationSelect extends Component
         }
         $this->showTakeoverModal = false;
         $this->showSetupModal = true;
+    }
+
+    /**
+     * The member really is at the club site: open the station they picked.
+     */
+    public function confirmAtSite(): void
+    {
+        $stationId = $this->pendingSiteStationId;
+
+        $this->confirmedAtSite = true;
+        $this->showSiteConfirmModal = false;
+        $this->pendingSiteStationId = null;
+
+        if ($stationId !== null) {
+            $this->selectStation($stationId);
+        }
+    }
+
+    public function cancelSiteConfirm(): void
+    {
+        $this->showSiteConfirmModal = false;
+        $this->pendingSiteStationId = null;
+    }
+
+    /**
+     * Back to the member's own home entry, to log on their home station.
+     */
+    public function switchToHomeEntry(): void
+    {
+        $entry = $this->homeEntry;
+
+        if ($entry !== null) {
+            app(EventContextService::class)->setViewingEvent($entry->id);
+        }
+
+        $this->redirect(route('logging.station-select'), navigate: true);
     }
 
     public function cancelSetup(): void

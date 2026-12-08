@@ -88,7 +88,7 @@ class GenerateAlbumZip implements ShouldBeUnique, ShouldQueue
     public function handle(): void
     {
         $eventConfig = EventConfiguration::with('event')->findOrFail($this->eventConfigurationId);
-        $images = $eventConfig->images()->get();
+        $images = $eventConfig->galleryImages()->get();
 
         if ($images->isEmpty()) {
             $this->notifyRequesters(

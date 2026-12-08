@@ -36,7 +36,29 @@ test('joining creates a home entry with its own call, class, station and the clu
         ->and($config->uses_commercial_power)->toBeFalse()
         ->and($config->power_multiplier)->toBe('5')
         ->and($config->stations()->count())->toBe(1)
-        ->and($config->stations()->first()->name)->toBe('Home station');
+        ->and($config->stations()->first()->name)->toBe("K1XYZ's Home Station");
+});
+
+test('the home station follows a new callsign or class but keeps a name the member chose', function () {
+    $entry = AggregateClub::join($this->club, null, ['callsign' => 'K3CPK', 'class' => 'D']);
+    $station = $entry->eventConfiguration->stations()->first();
+
+    $values = fn (array $changes): array => [
+        'callsign' => 'K3CPK',
+        'operating_class_id' => AggregateClub::classId('D'),
+        'transmitter_count' => 1,
+        'section_id' => $entry->eventConfiguration->section_id,
+        'max_power_watts' => 100,
+        'power_source' => PowerSource::CommercialMains->value,
+        ...$changes,
+    ];
+
+    $this->service->updateEntry($entry->fresh('eventConfiguration'), $values(['callsign' => 'N3XYZ', 'operating_class_id' => AggregateClub::classId('B')]));
+    expect($station->fresh()->name)->toBe("N3XYZ's Portable Station");
+
+    $station->update(['name' => 'Attic shack']);
+    $this->service->updateEntry($entry->fresh('eventConfiguration'), $values(['callsign' => 'K3CPK']));
+    expect($station->fresh()->name)->toBe('Attic shack');
 });
 
 test('a club that approves members first starts them as pending', function () {

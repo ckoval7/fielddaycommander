@@ -38,6 +38,15 @@ class GalleryUpload extends Component
     {
         abort_unless(auth()->check(), 403);
 
+        // Photos go in the shared album of the site's calls and members at home.
+        $album = $eventConfiguration->galleryConfiguration();
+
+        if ($album->id !== $eventConfiguration->id) {
+            $this->redirectRoute('gallery.upload', $album);
+
+            return;
+        }
+
         $this->eventConfiguration = $eventConfiguration;
     }
 
@@ -95,8 +104,7 @@ class GalleryUpload extends Component
         }
 
         // A deleted copy doesn't block the upload: it comes back as a new photo
-        $alreadyInGallery = Image::query()
-            ->where('event_configuration_id', $this->eventConfiguration->id)
+        $alreadyInGallery = $this->eventConfiguration->galleryImages()
             ->where('file_hash', $imageService->calculateHash($this->photo))
             ->exists();
 

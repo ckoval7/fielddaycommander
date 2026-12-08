@@ -4,6 +4,10 @@
 --}}
 <x-layouts.app>
     <x-slot:title>Section Map</x-slot:title>
-    <h1 class="text-3xl font-bold mb-6">Section Map</h1>
+    @php $mapEvent = \App\Livewire\SectionMap::resolveEvent(request()->integer('event') ?: null); @endphp
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-3 mb-6">
+        <h1 class="text-3xl font-bold">Section Map{{ $mapEvent?->headerCallsign() ? ' · '.$mapEvent->headerCallsign() : '' }}</h1>
+        <x-station-picker :event="$mapEvent" route="section-map" />
+    </div>
     @livewire('section-map')
 </x-layouts.app>

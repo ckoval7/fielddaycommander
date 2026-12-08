@@ -110,13 +110,19 @@ class SiteSafetyChecklist extends Component
 
     /**
      * Whether the current user can check off bonus checklist items (Safety
-     * Officer or Site Responsibilities).
+     * Officer or Site Responsibilities): a volunteer on one of those shifts,
+     * or the member who owns a home entry.
      */
     #[Computed]
     public function canEdit(): bool
     {
         if (! $this->eventConfig || ! Auth::check() || StationMode::isActive()) {
             return false;
+        }
+
+        // A member operating from home is their own site: no shift needed.
+        if ($this->eventConfig->isOwnedBy(Auth::user())) {
+            return true;
         }
 
         $safetyRoleNames = ['Safety Officer', 'Site Responsibilities'];

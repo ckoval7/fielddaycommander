@@ -24,14 +24,15 @@ class ImageObserver
             $uploaderName = $uploader?->call_sign ?? 'Someone';
             $caption = $image->caption ? ": {$image->caption}" : '';
 
-            $siteCallsign = $image->eventConfiguration?->sharedSiteCallsign();
-            $gallery = $siteCallsign ? " to {$siteCallsign}'s gallery" : '';
+            // The calls at a site and its members at home share one album, so
+            // the message doesn't name a callsign.
+            $album = $image->eventConfiguration?->galleryConfiguration();
 
             $this->notificationService->notifyAll(
                 category: NotificationCategory::Photos,
                 title: 'New Photo Uploaded',
-                message: "{$uploaderName} uploaded a photo{$gallery}{$caption}",
-                url: '/gallery',
+                message: "{$uploaderName} uploaded a photo{$caption}",
+                url: $album !== null ? route('gallery.show', $album, false) : '/gallery',
                 groupKey: "photo_uploads_{$image->event_configuration_id}",
                 eventId: $image->eventConfiguration?->event_id,
             );

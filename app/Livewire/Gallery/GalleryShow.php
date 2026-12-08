@@ -24,6 +24,15 @@ class GalleryShow extends Component
 
     public function mount(EventConfiguration $eventConfiguration): void
     {
+        // Every call at a site and its members at home share one album.
+        $album = $eventConfiguration->galleryConfiguration();
+
+        if ($album->id !== $eventConfiguration->id) {
+            $this->redirectRoute('gallery.show', $album);
+
+            return;
+        }
+
         $this->eventConfiguration = $eventConfiguration;
     }
 
@@ -31,7 +40,7 @@ class GalleryShow extends Component
     public function images(): Collection
     {
         return $this->eventConfiguration
-            ->images()
+            ->galleryImages()
             ->with('uploader')
             ->latest()
             ->get();

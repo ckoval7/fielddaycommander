@@ -9,6 +9,8 @@ use App\Enums\NotificationCategory;
 use App\Models\Contact;
 use App\Models\Event;
 use App\Models\EventConfiguration;
+use App\Models\OperatingSession;
+use App\Models\User;
 use App\Scoring\DomainEvents\QsoLogged;
 use App\Scoring\Exceptions\UnknownRuleSet;
 use App\Services\NotificationService;
@@ -169,10 +171,11 @@ class ContactObserver
         $band = $contact->band?->name ?? '';
         $mode = $contact->mode?->name ?? '';
         $opCall = $contact->operatingSession?->operator?->call_sign ?? 'Unknown';
-        $siteCallsign = $contact->eventConfiguration?->sharedSiteCallsign();
+        $siteCallsign = $this->callsignForMessage($contact);
         $forCallsign = $siteCallsign ? " for {$siteCallsign}" : '';
 
-        $this->notificationService->notifyAll(
+        $this->notifyAbout(
+            $contact,
             category: NotificationCategory::NewSection,
             title: 'New Section Worked!',
             message: "{$opCall} worked {$sectionName} on {$band} {$mode}{$forCallsign}",
@@ -194,9 +197,10 @@ class ContactObserver
             ->count();
 
         if ($totalQsos > 0 && $totalQsos % 50 === 0) {
-            $siteCallsign = $contact->eventConfiguration?->sharedSiteCallsign();
+            $siteCallsign = $this->callsignForMessage($contact);
 
-            $this->notificationService->notifyAll(
+            $this->notifyAbout(
+                $contact,
                 category: NotificationCategory::QsoMilestone,
                 title: 'QSO Milestone!',
                 message: "Congratulations! {$totalQsos} QSOs logged for ".($siteCallsign ?? 'this event').'.',
@@ -205,5 +209,54 @@ class ContactObserver
                 eventId: $contact->eventConfiguration?->event_id,
             );
         }
+    }
+
+    /**
+     * The callsign a notification names: a site call when several share the
+     * site, or a member's home call.
+     */
+    protected function callsignForMessage(Contact $contact): ?string
+    {
+        $configuration = $contact->eventConfiguration;
+
+        if ($configuration?->isHomeEntry()) {
+            return $configuration->callsign;
+        }
+
+        return $configuration?->sharedSiteCallsign();
+    }
+
+    /**
+     * Tell everyone about the club's own contacts. A member's home log is
+     * their own business: only the member and whoever has operated in that
+     * entry hear about it, so a club's members at home don't flood everyone.
+     */
+    protected function notifyAbout(
+        Contact $contact,
+        NotificationCategory $category,
+        string $title,
+        string $message,
+        string $url,
+        string $groupKey,
+        ?int $eventId,
+    ): void {
+        $configuration = $contact->eventConfiguration;
+
+        if (! $configuration?->isHomeEntry()) {
+            $this->notificationService->notifyAll($category, $title, $message, $url, $groupKey, $eventId);
+
+            return;
+        }
+
+        $operatorIds = OperatingSession::query()
+            ->whereHas('station', fn ($query) => $query->where('event_configuration_id', $configuration->id))
+            ->whereNotNull('operator_user_id')
+            ->distinct()
+            ->pluck('operator_user_id');
+
+        User::query()
+            ->whereIn('id', $operatorIds->push($configuration->owner_user_id)->filter()->unique())
+            ->get()
+            ->each(fn (User $user) => $this->notificationService->notify($user, $category, $title, $message, $url, $groupKey, $eventId));
     }
 }

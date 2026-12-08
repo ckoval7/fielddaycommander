@@ -32,6 +32,11 @@ class OperatingSessionObserver
             return;
         }
 
+        // A member's station at home isn't the club's to watch.
+        if ($session->station?->eventConfiguration?->isHomeEntry()) {
+            return;
+        }
+
         try {
             $operator = $session->operator;
             $station = $session->station;
@@ -69,7 +74,8 @@ class OperatingSessionObserver
             $this->broadcastStationStatus($session);
         }
 
-        if (! $session->wasChanged('end_time') || $session->end_time === null) {
+        if (! $session->wasChanged('end_time') || $session->end_time === null
+            || $session->station?->eventConfiguration?->isHomeEntry()) {
             return;
         }
 

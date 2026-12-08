@@ -250,6 +250,45 @@ class Event extends Model
     }
 
     /**
+     * The callsign a page header names after its title, with "(home)" after
+     * a member's home call: "K3CPK (home)". Null without a callsign.
+     */
+    public function headerCallsign(): ?string
+    {
+        $callsign = $this->eventConfiguration?->callsign;
+
+        if (blank($callsign)) {
+            return null;
+        }
+
+        return $this->isHomeEntry() ? "{$callsign} (home)" : $callsign;
+    }
+
+    /**
+     * Every log under this event's club: the calls at the club site, then
+     * members' home entries by callsign. A home entry finds its club's
+     * family through the club event. For pickers that let anyone look at
+     * everyone else's log and map.
+     *
+     * @return Collection<int, Event>
+     */
+    public function clubFamily(): Collection
+    {
+        $site = ($this->isHomeEntry() ? ($this->clubEvent ?? $this) : $this)->siteEvent();
+
+        $homeEntries = $site->homeEntries()
+            ->with('eventConfiguration')
+            ->get()
+            ->sortBy(fn (Event $entry): string => (string) $entry->eventConfiguration?->callsign)
+            ->values();
+
+        return $site->siblingEvents()
+            ->concat($homeEntries)
+            ->filter(fn (Event $event): bool => $event->eventConfiguration !== null)
+            ->values();
+    }
+
+    /**
      * A sample exchange valid for the given event type code. Winter Field Day
      * classes are H, I, O and M; ARRL Field Day uses A through F.
      */
