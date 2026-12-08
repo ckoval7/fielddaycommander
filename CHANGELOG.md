@@ -36,6 +36,7 @@
 - When you typed a call sign like "w1got", you could still see lowercase letters in **GOTA Callsign** on the event form, **Organization Callsign** in **System Preferences** and during first-time setup, **Station of Origin**, **Sent To**, and **Received From** on the message form, and the **Callsign** filter in the logbook. Every call sign field now shows capitals as you type.
 - Before Field Day starts, your home entry's countdown page no longer shows your club's **Setup Checklist** or the **Invite participants** card for sharing the registration link with operators.
 - A long URL or other text without spaces in **Footer Text** under **System Settings > Site Branding** could make pages scroll sideways, especially on phones. The footer text now wraps to fit the screen.
+- On **Log Contact** and **Transcribe Paper Log**, typing part of a callsign brought up matching earlier contacts above the exchange box, but Down arrow jumped to the top of the list, Up arrow moved back toward the box, and Tab moved to the next field unless you'd picked a suggestion with the arrow keys. The most recent match now appears right above the box, with the rest of its exchange greyed out after what you've typed. Up arrow moves up the list and Down arrow moves back toward the box. Tab completes the suggested exchange and still moves to the next field when there's no suggestion.
 
 ## 26.12.1 - 2026-12-05
 
