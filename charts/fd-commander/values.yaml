@@ -436,6 +436,9 @@ mail:
   footerText: ""         # default "Field Day Commander"
   privacyUrl: ""
   termsUrl: ""
+  # Minutes to wait after the first equipment update before sending one email
+  # per person. Lost or damaged reports go out right away. 0 skips the wait.
+  digestMinutes: 2
 
 # ---------------------------------------------------------------------------
 # Resources, scheduling and probes

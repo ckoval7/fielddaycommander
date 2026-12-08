@@ -96,6 +96,7 @@ These variables in `.env` are used by `docker-compose.yml`:
 | `MAIL_FOOTER_TEXT` | `Field Day Commander` | Email footer label, linked to the app address. |
 | `MAIL_PRIVACY_URL` | *(empty)* | URL for an optional Privacy link in the email footer. |
 | `MAIL_TERMS_URL` | *(empty)* | URL for an optional Terms link in the email footer. |
+| `MAIL_DIGEST_MINUTES` | `2` | Minutes to wait after the first routine equipment update before sending one email per person. Reports of lost or damaged equipment go out right away. Set to `0` to skip the wait. |
 | `SYSTEM_ACCOUNT_LOCKED` | `false` | Hide SYSTEM and allow it to sign in only with a one-time link. Set this after creating a named System Administrator. |
 | `SETUP_FILE` | *(empty)* | Path inside the container to a first-time setup JSON file. |
 | `SIGN_IN_LINK_KEY` | *(empty)* | Key an outside service can use to sign one-time links. Command-line links don't need it. |

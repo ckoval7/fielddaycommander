@@ -132,4 +132,17 @@ return [
         'name' => env('MAIL_FROM_NAME', 'Example'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Email Digest Window
+    |--------------------------------------------------------------------------
+    |
+    | Wait this many minutes after the first routine equipment update, then send
+    | one email per person. A single update keeps its usual email. Reports of lost
+    | or damaged equipment go out right away. Set to 0 to skip the wait.
+    |
+    */
+
+    'digest_minutes' => max(0, (int) env('MAIL_DIGEST_MINUTES', 2)),
+
 ];
