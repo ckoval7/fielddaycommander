@@ -11,7 +11,6 @@ use App\Models\Event;
 use App\Models\EventConfiguration;
 use App\Models\Image;
 use App\Models\Message;
-use App\Models\Section;
 use App\Models\Setting;
 use App\Models\Station;
 use App\Models\User;
@@ -121,23 +120,13 @@ it('names contact actions and selection and selects only the current page', func
     $component->call('toggleSelectAll')->assertSet('selectedIds', []);
 });
 
-it('exposes section details without pointer tooltips', function () {
-    $worked = Section::firstOrCreate(['code' => 'CT'], ['name' => 'Connecticut', 'is_active' => true]);
-    $worked->update(['is_active' => true]);
-    Section::factory()->create(['code' => 'OH', 'name' => 'Ohio', 'is_active' => true]);
-    $contact = Contact::factory()->create([
-        'event_configuration_id' => $this->eventConfiguration->id,
-        'section_id' => $worked->id,
-        'is_duplicate' => false,
-    ]);
+it('exposes section map toggle state to assistive tech', function () {
+    Contact::factory()->create(['event_configuration_id' => $this->eventConfiguration->id]);
 
     $html = Livewire::test(SectionMap::class)->html();
-    preg_match('/<ul\b[^>]*aria-label="Section details"[^>]*>(.*?)<\/ul>/s', $html, $list);
-    $text = html_entity_decode(strip_tags($list[1] ?? ''));
 
-    expect($text)->toContain('CT: Connecticut', 'Worked', '1 QSOs', 'OH: Ohio', 'Not worked', 'Bands:', 'Modes:', 'Last worked:', 'Never')
-        ->and($text)->toContain($contact->band->name, $contact->mode->name)
-        ->and($html)->toContain(':aria-pressed=');
+    expect($html)->toContain(':aria-pressed=')
+        ->and($html)->not->toContain('aria-label="Section details"');
 });
 
 it('provides scoped headers in the landing band and mode grid', function () {
