@@ -105,7 +105,7 @@ class StationForm extends Component
     #[Computed]
     public function events()
     {
-        return Event::with('eventConfiguration')
+        return Event::with(['eventConfiguration', 'linkedEvents'])
             ->excludingHomeEntries()
             ->whereHas('eventConfiguration')
             ->where('is_active', true)
@@ -113,7 +113,7 @@ class StationForm extends Component
             ->get()
             ->map(fn ($event) => [
                 'id' => $event->eventConfiguration->id,
-                'name' => $event->name.' ('.$event->start_time->format('M d, Y').')',
+                'name' => $event->pickerName().' ('.$event->start_time->format('M d, Y').')',
             ]);
     }
 

@@ -190,6 +190,18 @@ class Event extends Model
     }
 
     /**
+     * The label event pickers show: the event's own name, plus its callsign
+     * when other events share the site, since linked events usually share a
+     * name. Eager-load eventConfiguration and linkedEvents for lists.
+     */
+    public function pickerName(): string
+    {
+        $callsign = $this->siteDisplayCallsign();
+
+        return $callsign === null ? $this->name : "{$this->name} · {$callsign}";
+    }
+
+    /**
      * The callsign siteDisplayName(withCallsign: true) adds after the site
      * name, for headers that show it separately so it's never cut off: set
      * only when other events share the site.

@@ -45,6 +45,7 @@
 - Before Field Day starts, your home entry's countdown page no longer shows your club's **Setup Checklist** or the **Invite participants** card for sharing the registration link with operators.
 - A long URL or other text without spaces in **Footer Text** under **System Settings > Site Branding** could make pages scroll sideways, especially on phones. The footer text now wraps to fit the screen.
 - On **Log Contact** and **Transcribe Paper Log**, typing part of a callsign brought up matching earlier contacts above the exchange box, but Down arrow jumped to the top of the list, Up arrow moved back toward the box, and Tab moved to the next field unless you'd picked a suggestion with the arrow keys. The most recent match now appears right above the box, with the rest of its exchange greyed out after what you've typed. Up arrow moves up the list and Down arrow moves back toward the box. Tab completes the suggested exchange and still moves to the next field when there's no suggestion.
+- When you ran multiple callsigns from the same site using **More callsigns at this site**, the sidebar's event menu and the **Event** filter on **Stations** showed the same name for each callsign, so you couldn't tell which one you were picking. They now show the callsign after the event name, as in "Winter Field Day 2027 · W1AW". The event picker on the station form, both event pickers in **Clone Stations**, and the **Viewing:** banner for past events show the callsign too for events that share a site.
 
 ## 26.12.1 - 2026-12-05
 

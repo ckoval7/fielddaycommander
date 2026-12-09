@@ -37,7 +37,7 @@
                 wire:model.live="eventFilter"
                 :options="$events->map(fn($event) => [
                     'value' => $event->id,
-                    'label' => $event->name . ' (' . $event->start_time?->format('Y') . ')'
+                    'label' => $event->pickerName() . ' (' . $event->start_time?->format('Y') . ')'
                 ])"
                 option-value="value"
                 option-label="label"
