@@ -38,11 +38,11 @@ class StatCard extends Component
     use IsWidget;
 
     /**
-     * Metrics that change only with the log or the score.
+     * Metrics that change only with the log or the score. Rates and "last
+     * hour" counts also change as time passes, so they keep the short cache.
      */
     protected const LOG_METRICS = [
-        'total_score', 'qso_count', 'sections_worked', 'qso_per_hour', 'points_per_hour',
-        'avg_qso_rate_4h', 'contacts_last_hour', 'bonus_points_earned',
+        'total_score', 'qso_count', 'sections_worked', 'bonus_points_earned',
     ];
 
     protected function dataFollowsLog(): bool

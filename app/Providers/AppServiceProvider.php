@@ -215,6 +215,7 @@ class AppServiceProvider extends ServiceProvider
         Contact::observe(ContactObserver::class);
         EquipmentEvent::observe(EquipmentEventObserver::class);
         Event::observe(EventObserver::class);
+        Event::observe(ScoreInputObserver::class);
         GuestbookEntry::observe(GuestbookEntryObserver::class);
         Image::observe(ImageObserver::class);
         Message::observe(MessageObserver::class);

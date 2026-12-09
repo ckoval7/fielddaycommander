@@ -453,3 +453,15 @@ test('chart registers no listeners without an active event', function () {
 
     expect($component->instance()->getWidgetListeners())->toBe([]);
 });
+
+test('chart of a recent time range keeps the short cache', function (string $timeRange, int $seconds) {
+    $chart = new Chart;
+    $chart->config = ['time_range' => $timeRange];
+
+    expect((fn (): int => $this->cacheSeconds())->call($chart))->toBe($seconds);
+})->with([
+    'whole event' => ['event', Chart::LOG_DATA_CACHE_SECONDS],
+    'last hour' => ['last_hour', Chart::OTHER_DATA_CACHE_SECONDS],
+    'last 4 hours' => ['last_4_hours', Chart::OTHER_DATA_CACHE_SECONDS],
+    'last 12 hours' => ['last_12_hours', Chart::OTHER_DATA_CACHE_SECONDS],
+]);

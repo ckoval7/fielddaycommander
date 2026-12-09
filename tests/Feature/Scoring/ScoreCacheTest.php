@@ -22,7 +22,9 @@ use App\Services\ScoreCache;
 use Database\Seeders\BonusTypeSeeder;
 use Database\Seeders\EventTypeSeeder;
 use Database\Seeders\OperatingClassSeeder;
+use Illuminate\Cache\Events\WritingKey;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event as EventBus;
 
 beforeEach(function () {
     DB::table('system_config')->insert(['key' => 'setup_completed', 'value' => 'true']);
@@ -135,6 +137,53 @@ test('a contact change moves the event data version on', function () {
     ($this->logContact)();
 
     expect(ScoreCache::dataVersion($this->event->id))->not->toBe($before);
+});
+
+test('a score worked out while a contact is saved is not served afterwards', function () {
+    ($this->logContact)();
+    $cache = app(ScoreCache::class);
+    $saved = false;
+
+    // A contact is saved after the score was worked out but before it is
+    // stored, the way a slow reader and a logger overlap.
+    EventBus::listen(WritingKey::class, function (WritingKey $event) use (&$saved): void {
+        if ($saved || ! str_contains($event->key, ':score')) {
+            return;
+        }
+
+        $saved = true;
+        ($this->logContact)();
+    });
+
+    $stale = $cache->forConfiguration($this->config->fresh())->total();
+
+    expect($saved)->toBeTrue()
+        ->and($cache->forConfiguration($this->config->fresh())->total())->toBeGreaterThan($stale);
+});
+
+test('editing the event clears the score and moves the data version on', function () {
+    ($this->logContact)();
+    $cache = app(ScoreCache::class);
+    $cache->forConfiguration($this->config->fresh());
+    $version = ScoreCache::dataVersion($this->event->id);
+
+    $this->event->update(['end_time' => now()->addHours(13)]);
+
+    expect(ScoreCache::dataVersion($this->event->id))->not->toBe($version);
+});
+
+test('clearing the score does not look up the configuration event again', function () {
+    ($this->logContact)();
+    $contact = Contact::query()->latest('id')->firstOrFail();
+
+    DB::enableQueryLog();
+    ScoreCache::forget($contact->event_configuration_id);
+    ScoreCache::forget($contact->event_configuration_id);
+    $lookups = collect(DB::getQueryLog())
+        ->filter(fn (array $query): bool => str_contains($query['query'], 'from "event_configurations"'));
+    DB::disableQueryLog();
+
+    expect($lookups)->toHaveCount(0);
 });
 
 test('claiming a bonus clears the score', function () {

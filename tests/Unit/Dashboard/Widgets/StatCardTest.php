@@ -516,3 +516,17 @@ test('stat card counts Yukon and Mexico separately for Winter Field Day', functi
 
     expect(sectionsWorkedStatFor($wfd, ['TER', 'YT', 'DX', 'MX']))->toBe('4');
 });
+
+test('stat card keeps metrics that change with time on the short cache', function (string $metric, int $seconds) {
+    $card = new StatCard;
+    $card->config = ['metric' => $metric];
+
+    expect((fn (): int => $this->cacheSeconds())->call($card))->toBe($seconds);
+})->with([
+    'total score' => ['total_score', StatCard::LOG_DATA_CACHE_SECONDS],
+    'qso count' => ['qso_count', StatCard::LOG_DATA_CACHE_SECONDS],
+    'contacts last hour' => ['contacts_last_hour', StatCard::OTHER_DATA_CACHE_SECONDS],
+    'qso per hour' => ['qso_per_hour', StatCard::OTHER_DATA_CACHE_SECONDS],
+    'points per hour' => ['points_per_hour', StatCard::OTHER_DATA_CACHE_SECONDS],
+    'average rate over 4 hours' => ['avg_qso_rate_4h', StatCard::OTHER_DATA_CACHE_SECONDS],
+]);
