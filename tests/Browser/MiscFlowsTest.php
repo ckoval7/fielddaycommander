@@ -78,6 +78,31 @@ function scrollToCenter(object $page, string $selector): void
     $page->script("() => document.querySelector({$sel})?.scrollIntoView({ block: 'center' })");
 }
 
+/**
+ * Where the logging screen's Log button sits: on screen and uncovered, and inside
+ * the log card rather than spilling out of it. Names whatever covers it, to debug.
+ *
+ * @return array{settled: bool, top: float, bottom: float, hit: string|null, cardBottom: float, viewport: int, scrollY: float}
+ */
+function participantLogButtonState(object $page): array
+{
+    return $page->script('() => {
+        const button = [...document.querySelectorAll("button")].find((x) => x.offsetParent && x.textContent.trim() === "Log");
+        const box = button.getBoundingClientRect();
+        const card = document.querySelector("[data-log-history]").parentElement.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        return {
+            settled: button.contains(hit) && box.bottom <= card.bottom + 1,
+            top: box.top,
+            bottom: box.bottom,
+            hit: hit && !button.contains(hit) ? hit.outerHTML.slice(0, 400) : null,
+            cardBottom: card.bottom,
+            viewport: innerHeight,
+            scrollY: scrollY,
+        };
+    }');
+}
+
 describe('participant warning', function () {
     it('warns about an operator, then logs the contact anyway on a phone', function () {
         $scene = FieldDayScene::create();
@@ -86,16 +111,32 @@ describe('participant warning', function () {
         $call = strtoupper($operator->call_sign);
 
         $page = miscVisit($scene->path('/logging/session/{session}'));
+        // The worst case on a short phone, and how this test used to flake under load: the
+        // header's event row stays open (it only folds away past 80px of scroll), so the log
+        // card is at its shortest when the warning grows the composer.
+        $page->wait(2);
+        $page->script('() => window.scrollTo(0, 0)');
+        waitUntil($page, 'document.querySelector("header.sticky").offsetHeight > 100', 'the header event row to open');
+        $page->wait(0.5);
+        $page->script('() => window.scrollBy(0, document.querySelector("[data-log-history]").parentElement.getBoundingClientRect().bottom - innerHeight)');
+        $page->wait(0.5);
+        expect($page->script('() => document.querySelector("header.sticky").offsetHeight'))->toBeGreaterThan(100);
+
         $page->type('#exchange-input', "{$call} 1A CT");
         waitForVisibleText($page, "{$call} is a participant in this event.");
         $page->assertSee("don't count for QSO credit")
-            ->assertDontSee('earn no QSO credit')
-            ->screenshot(false, 'misc-participant-operator-360');
+            ->assertDontSee('earn no QSO credit');
+
+        // The warning grows the composer; give the card time to grow with it and the page to scroll the Log button back on screen.
+        $logButton = participantLogButtonState($page);
+        for ($deadline = microtime(true) + 5; ! $logButton['settled'] && microtime(true) < $deadline; $logButton = participantLogButtonState($page)) {
+            $page->wait(0.2);
+        }
+        $page->screenshot(false, 'misc-participant-operator-360');
 
         $warning = boxOf($page, '.alert-warning');
-        $logButton = $page->script('() => { const b = [...document.querySelectorAll("button")].find((x) => x.offsetParent && x.textContent.trim() === "Log"); const r = b.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { top: r.top, bottom: r.bottom, uncovered: b.contains(hit) }; }');
         expect($warning)->not->toBeNull();
-        expect($logButton['uncovered'])->toBeTrue();
+        expect($logButton['settled'])->toBeTrue('The Log button stayed off screen, covered, or outside its card: '.json_encode($logButton));
         expect($warning['bottom'])->toBeLessThanOrEqual($logButton['top']);
         LayoutAudit::assertClean($page);
 
