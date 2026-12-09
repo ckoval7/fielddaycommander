@@ -72,12 +72,12 @@ class StationClone extends Component
             ->excludingHomeEntries()
             ->withoutTrashed()
             ->has('eventConfiguration.stations')
-            ->with('eventConfiguration')
+            ->with(['eventConfiguration', 'linkedEvents'])
             ->orderByDesc('start_time')
             ->get()
             ->map(fn ($event) => [
                 'id' => $event->id,
-                'name' => $event->name.' ('.$event->start_time->format('M d, Y').')',
+                'name' => $event->pickerName().' ('.$event->start_time->format('M d, Y').')',
                 'station_count' => $event->eventConfiguration?->stations()->count() ?? 0,
             ]);
     }
@@ -98,12 +98,12 @@ class StationClone extends Component
                 $q->where('start_time', '>=', now())
                     ->orWhere('is_active', true);
             })
-            ->with('eventConfiguration')
+            ->with(['eventConfiguration', 'linkedEvents'])
             ->orderBy('start_time')
             ->get()
             ->map(fn ($event) => [
                 'id' => $event->eventConfiguration->id,
-                'name' => $event->name.' ('.$event->start_time->format('M d, Y').')',
+                'name' => $event->pickerName().' ('.$event->start_time->format('M d, Y').')',
             ]);
     }
 

@@ -112,7 +112,7 @@
                             'btn-active' => $contextEvent && $contextEvent->id === $event->id,
                         ])
                     >
-                        <span class="truncate">{{ $event->name }}</span>
+                        <span class="truncate">{{ $event->pickerName() }}</span>
                         @if($event->year)
                             <span class="badge {{ $groupBadgeClasses[$groupKey] }} badge-xs ml-auto shrink-0">{{ $event->year }}</span>
                         @endif

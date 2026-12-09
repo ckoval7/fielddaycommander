@@ -9,7 +9,7 @@
                 <div class="flex items-center gap-2">
                     <x-icon name="phosphor-info" class="w-5 h-5" />
                     <span>
-                        <strong>Viewing:</strong> {{ $contextEvent->name }}
+                        <strong>Viewing:</strong> {{ $contextEvent->pickerName() }}
                         @if($gracePeriodStatus === 'grace')
                             <x-badge value="Grace Period" class="badge-warning badge-sm ml-1" />
                             <span class="text-sm opacity-75">({{ $graceDaysRemaining }} {{ str('day')->plural($graceDaysRemaining) }} remaining)</span>
