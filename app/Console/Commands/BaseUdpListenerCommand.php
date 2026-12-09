@@ -81,6 +81,12 @@ abstract class BaseUdpListenerCommand extends Command implements ExternalLoggerL
      */
     protected function runListener(ExternalLoggerManager $manager): int
     {
+        if (! ExternalLoggerManager::listenersAllowed()) {
+            $this->error('External logger listeners are turned off on this server (EXTERNAL_LOGGERS_ENABLED=false).');
+
+            return self::FAILURE;
+        }
+
         $config = $this->resolveEventConfiguration();
         $setting = $config ? $manager->getSetting($config->id, $this->getType()) : null;
 

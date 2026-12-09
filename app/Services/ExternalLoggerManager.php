@@ -68,8 +68,21 @@ class ExternalLoggerManager
             ->get();
     }
 
+    /**
+     * Whether this server may run listeners at all. Hosted installs turn this
+     * off so logging programs reach the server only through Relay.
+     */
+    public static function listenersAllowed(): bool
+    {
+        return (bool) config('external-loggers.enabled', true);
+    }
+
     public function startProcess(int $eventConfigurationId, string $listenerType): ?int
     {
+        if (! self::listenersAllowed()) {
+            return null;
+        }
+
         $setting = $this->getSetting($eventConfigurationId, $listenerType);
         if ($setting === null) {
             return null;
