@@ -29,11 +29,12 @@ class Chart extends Component
     use IsWidget;
 
     /**
-     * Every data source counts contacts.
+     * Every data source counts contacts, but a chart of the last few hours
+     * also changes as contacts age out of it, so it keeps the short cache.
      */
     protected function dataFollowsLog(): bool
     {
-        return true;
+        return (self::TIME_RANGE_HOURS[$this->config['time_range'] ?? 'event'] ?? null) === null;
     }
 
     /**

@@ -224,9 +224,6 @@ class ListWidget extends Component
     }
 
     /**
-     * Include the resolved list type so guests never read a member-only list from cache.
-     */
-    /**
      * Recent contacts follow the log; station and equipment lists do not.
      */
     protected function dataFollowsLog(): bool
@@ -234,6 +231,9 @@ class ListWidget extends Component
         return $this->listType() === 'recent_contacts';
     }
 
+    /**
+     * Include the resolved list type so guests never read a member-only list from cache.
+     */
     public function cacheKey(): string
     {
         return $this->baseCacheKey().':'.$this->listType();
