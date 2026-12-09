@@ -149,9 +149,18 @@ it('lays out the GOTA certificates on Reports', function (int $width, int $heigh
     withGotaVisitors($scene);
     $this->actingAs($scene->admin);
 
+    // With a mail server set up, the share dialog also shows Send.
+    config(['mail.default' => 'smtp']);
+
     $page = Browser::visitAt('/reports', $width, $height, $touch);
 
     $page->assertSee('GOTA Certificates')->assertSee('Montgomery-Fitzgerald');
+    LayoutAudit::assertClean($page);
+
+    $page->script('() => [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Certificate").click()');
+    $page->wait(1);
+
+    $page->assertSee('Certificate for Alexandria Montgomery-Fitzgerald')->assertSee('Send');
     LayoutAudit::assertClean($page);
 })->with('viewports');
 

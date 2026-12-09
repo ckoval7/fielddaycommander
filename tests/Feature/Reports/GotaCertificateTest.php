@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Notifications\GotaCertificateMail;
 use App\Services\GotaCertificateService;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\DB;
@@ -94,6 +95,17 @@ describe('certificate stats', function () {
             ->and($certificate['farthest']['location'])->toBe('Western Washington')
             ->and($certificate['farthest']['miles'])->toBeGreaterThan(2300)->toBeLessThan(2600)
             ->and($certificate)->not->toHaveKeys(['places_count', 'fun_stat']);
+    });
+
+    test('adds the state to sections named without it', function () {
+        $scv = Section::factory()->create(['code' => 'SCV', 'name' => 'Santa Clara Valley']);
+        ($this->gotaContact)(['callsign' => 'K6SCV', 'section_id' => $scv->id, 'qso_time' => now()->subHours(3)]);
+        ($this->gotaContact)(['callsign' => 'K8OH', 'section_id' => $this->oh->id, 'qso_time' => now()->subHours(1)]);
+
+        $certificate = app(GotaCertificateService::class)->certificates($this->config)[0];
+
+        expect($certificate['first_contact']['location'])->toBe('Santa Clara Valley, California')
+            ->and($certificate['farthest']['location'])->toBe('Santa Clara Valley, California');
     });
 
     test('uses a logged grid square over the section centre', function () {
@@ -351,7 +363,7 @@ describe('outside Field Day', function () {
 });
 
 describe('reports page', function () {
-    test('lists GOTA operators with links to their certificates', function () {
+    test('lists GOTA operators with a share button for each certificate', function () {
         ($this->gotaContact)([]);
 
         $this->actingAs($this->user);
@@ -359,7 +371,56 @@ describe('reports page', function () {
         Livewire::test(ReportsIndex::class)
             ->assertSee('GOTA Certificates')
             ->assertSee('Maya Chen')
-            ->assertSeeHtml(e(route('reports.gota-certificates', ['operator' => 'name-maya chen'])));
+            ->assertSeeHtml('$wire.gotaCertificateShare(')
+            ->assertSeeHtml('x-data="gotaCertificate"');
+    });
+
+    test('shares one operator\'s certificate', function () {
+        ($this->gotaContact)([]);
+        ($this->gotaContact)(['gota_operator_first_name' => 'Sam', 'gota_operator_last_name' => 'Ortiz']);
+
+        $this->actingAs($this->user);
+
+        $share = Livewire::test(ReportsIndex::class)->instance()->gotaCertificateShare('name-sam ortiz');
+
+        expect($share['url'])->toBe(route('reports.gota-certificates', ['operator' => 'name-sam ortiz']))
+            ->and($share['operator'])->toBe('name-sam ortiz')
+            ->and($share['name'])->toBe('Sam Ortiz')
+            ->and($share['filename'])->toEndWith('gota-certificate-sam-ortiz.pdf')
+            ->and($share['body'])->toStartWith('Hi Sam,')->toContain('1 radio contact from W1AW/G')
+            ->and(Livewire::test(ReportsIndex::class)->instance()->gotaCertificateShare('name-nobody'))->toBeNull();
+    });
+
+    test('emails one operator\'s certificate', function () {
+        ($this->gotaContact)(['section_id' => $this->oh->id]);
+        config(['mail.default' => 'smtp']);
+        Notification::fake();
+
+        $this->actingAs($this->user);
+        $reports = Livewire::test(ReportsIndex::class)->instance();
+
+        expect($reports->emailGotaCertificate('maya@example.com', 'name-maya chen'))
+            ->toBe(['ok' => true, 'message' => 'Certificate sent to maya@example.com.'])
+            ->and($reports->emailGotaCertificate('maya@example.com', 'name-nobody')['ok'])->toBeFalse();
+
+        Notification::assertSentOnDemandTimes(GotaCertificateMail::class, 1);
+        Notification::assertSentOnDemand(GotaCertificateMail::class, fn (GotaCertificateMail $mail, array $channels, AnonymousNotifiable $notifiable) => $notifiable->routes['mail'] === 'maya@example.com'
+            && $mail->message['greeting'] === 'Hi Maya,'
+            && str_ends_with($mail->filename, 'gota-certificate-maya-chen.pdf'));
+    });
+
+    test('refuses to share or email without the reports permission', function () {
+        ($this->gotaContact)([]);
+        config(['mail.default' => 'smtp']);
+        Notification::fake();
+
+        $this->actingAs($this->user);
+        $reports = Livewire::test(ReportsIndex::class)->instance();
+        $this->actingAs(User::factory()->create());
+
+        expect(fn () => $reports->gotaCertificateShare('name-maya chen'))->toThrow(AuthorizationException::class)
+            ->and(fn () => $reports->emailGotaCertificate('maya@example.com', 'name-maya chen'))->toThrow(AuthorizationException::class);
+        Notification::assertNothingSent();
     });
 
     test('hides the section when nobody operated GOTA', function () {

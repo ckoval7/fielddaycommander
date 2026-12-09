@@ -4,6 +4,7 @@
 // it seeds enough data to fill several pages and writes every app PDF to
 // PDF_RENDER_OUT so the pages can be rasterized and looked at.
 
+use App\Enums\GotaCertificateDesign;
 use App\Models\Band;
 use App\Models\Contact;
 use App\Models\Equipment;
@@ -14,6 +15,7 @@ use App\Models\EventType;
 use App\Models\Mode;
 use App\Models\OperatingClass;
 use App\Models\Section;
+use App\Models\Setting;
 use App\Models\Station;
 use App\Models\User;
 use App\Models\W1awBulletin;
@@ -21,6 +23,7 @@ use Database\Seeders\BonusTypeSeeder;
 use Database\Seeders\EventTypeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Permission;
 
 uses(RefreshDatabase::class);
@@ -101,7 +104,7 @@ test('GOTA certificates', function () {
 
     $band = Band::firstOrCreate(['name' => '20m'], ['meters' => 20, 'frequency_mhz' => 14.0, 'allowed_fd' => true]);
     $mode = Mode::firstOrCreate(['name' => 'Phone'], ['category' => 'Phone', 'points_fd' => 1, 'points_wfd' => 1]);
-    $sections = collect(['OH' => 'Ohio', 'WWA' => 'Western Washington', 'GH' => 'Golden Horseshoe', 'ENY' => 'Eastern New York', 'NLI' => 'New York City-Long Island'])
+    $sections = collect(['OH' => 'Ohio', 'WWA' => 'Western Washington', 'GH' => 'Golden Horseshoe', 'ENY' => 'Eastern New York', 'NLI' => 'New York City-Long Island', 'SCV' => 'Santa Clara Valley'])
         ->map(fn ($name, $code) => Section::factory()->create(['code' => $code, 'name' => $name]));
     $gota = fn (array $op, ?Section $section, string $call, int $minutesAgo) => Contact::factory()->create([
         'event_configuration_id' => $config->id, 'band_id' => $band->id, 'mode_id' => $mode->id,
@@ -109,9 +112,10 @@ test('GOTA certificates', function () {
         'section_id' => $section?->id, 'qso_time' => now()->subMinutes($minutesAgo), ...$op,
     ]);
 
-    // Rich: several places including one far away.
+    // Rich: several places including one far away, in a section named
+    // without its state.
     $maya = ['gota_operator_first_name' => 'Maya', 'gota_operator_last_name' => 'Chen', 'gota_operator_callsign' => 'KD2ABC'];
-    foreach ([['ENY', 'W2ENY', 300], ['OH', 'K8OH', 250], ['WWA', 'N7SEA', 200], ['GH', 'VE3GH', 150]] as [$code, $call, $ago]) {
+    foreach ([['ENY', 'W2ENY', 300], ['OH', 'K8OH', 250], ['WWA', 'N7SEA', 200], ['GH', 'VE3GH', 150], ['SCV', 'K6SCV', 120]] as [$code, $call, $ago]) {
         $gota($maya, $sections[$code], $call, $ago);
     }
     // Minimal: one contact, no section, no callsign.
@@ -120,7 +124,7 @@ test('GOTA certificates', function () {
     $gota(['gota_operator_first_name' => 'Alexandria', 'gota_operator_last_name' => 'Montgomery-Fitzgerald', 'gota_operator_callsign' => null], $sections['NLI'], 'W2ØBØ', 50);
 
     // With no club logo, each design falls back to the Field Day Commander logo.
-    foreach (\App\Enums\GotaCertificateDesign::cases() as $design) {
+    foreach (GotaCertificateDesign::cases() as $design) {
         ($this->save)('gota-default-logo-'.$design->value, $this->actingAs($this->user)->get(route('reports.gota-certificates', ['design' => $design->value, 'operator' => 'name-sam ortiz'])));
     }
 
@@ -131,10 +135,10 @@ test('GOTA certificates', function () {
     imagestring($logo, 5, 250, 110, 'ANYTOWN ARC', imagecolorallocate($logo, 0, 0, 0));
     ob_start();
     imagepng($logo);
-    \Illuminate\Support\Facades\Storage::fake('public')->put('branding/logo.png', ob_get_clean());
-    \App\Models\Setting::set('site_logo_path', 'branding/logo.png');
+    Storage::fake('public')->put('branding/logo.png', ob_get_clean());
+    Setting::set('site_logo_path', 'branding/logo.png');
 
-    foreach (\App\Enums\GotaCertificateDesign::cases() as $design) {
+    foreach (GotaCertificateDesign::cases() as $design) {
         ($this->save)('gota-'.$design->value, $this->actingAs($this->user)->get(route('reports.gota-certificates', ['design' => $design->value])));
     }
 });

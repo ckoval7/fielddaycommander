@@ -9,13 +9,18 @@ use App\Enums\GotaCertificateDesign;
 use App\Models\Contact;
 use App\Models\EventConfiguration;
 use App\Models\Setting;
+use App\Notifications\GotaCertificateMail;
 use App\Support\SectionGeography;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Barryvdh\DomPDF\PDF as RenderedPdf;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * Builds GOTA operator certificates: one per person who made contacts at
@@ -46,7 +51,7 @@ class GotaCertificateService
     /**
      * GOTA operators for the event, for picking whose certificate to print.
      *
-     * @return list<array{key: string, name: string, callsign: ?string, contact_count: int}>
+     * @return list<array{key: string, name: string, first_name: string, callsign: ?string, contact_count: int}>
      */
     public function operators(EventConfiguration $config): array
     {
@@ -54,6 +59,7 @@ class GotaCertificateService
             ->map(fn (Collection $contacts, string $key): array => [
                 'key' => $key,
                 'name' => $this->operatorName($contacts->first()),
+                'first_name' => $this->operatorFirstName($contacts->first()),
                 'callsign' => $this->operatorCallsign($contacts->first()),
                 'contact_count' => $contacts->count(),
             ])
@@ -65,7 +71,7 @@ class GotaCertificateService
     /**
      * Certificate data for every GOTA operator, or only the one with $operatorKey.
      *
-     * @return list<array{name: string, callsign: ?string, contact_count: int, first_contact: array{callsign: string, location: ?string, time: CarbonInterface}, farthest: ?array{callsign: string, location: string, miles: int}}>
+     * @return list<array{name: string, callsign: ?string, contact_count: int, first_contact: array{callsign: string, location: ?string, section: ?string, state: ?string, time: CarbonInterface}, farthest: ?array{callsign: string, location: string, section: string, state: ?string, miles: int}}>
      */
     public function certificates(EventConfiguration $config, ?string $operatorKey = null): array
     {
@@ -186,6 +192,68 @@ class GotaCertificateService
     }
 
     /**
+     * What the share dialog needs for one operator's certificate.
+     *
+     * @param  string  $url  where the dialog opens and downloads the PDF
+     * @return array{url: string, filename: string, name: string, subject: string, body: string, can_email: bool}
+     */
+    public function share(EventConfiguration $config, string $url, string $name, string $firstName, int $contactCount): array
+    {
+        return [
+            'url' => $url,
+            'filename' => $this->filename($config, $name !== '' ? $name : null),
+            'name' => $name,
+            ...$this->shareMessage($config, $firstName, $contactCount),
+            'can_email' => $this->canEmail(),
+        ];
+    }
+
+    /**
+     * Emails one operator's certificate, PDF attached, from the app's mail
+     * server. Each signed-in user can send ten every ten minutes, so a shared
+     * screen can't become a way to send bulk mail.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public function email(EventConfiguration $config, string $operatorKey, string $firstName, string $email): array
+    {
+        $email = trim($email);
+
+        if (! $this->canEmail()) {
+            return ['ok' => false, 'message' => 'This server can’t send email. Use Write an email instead.'];
+        }
+
+        if (Validator::make(['email' => $email], ['email' => ['required', 'email:rfc', 'max:255']])->fails()) {
+            return ['ok' => false, 'message' => 'Enter a valid email address.'];
+        }
+
+        if (! RateLimiter::attempt('gota-certificate-mail:'.auth()->id(), 10, fn () => true, 600)) {
+            return ['ok' => false, 'message' => 'Too many emails sent. Wait a few minutes, then try again.'];
+        }
+
+        $rendered = $this->pdf($config, $operatorKey);
+
+        if ($rendered === null) {
+            return ['ok' => false, 'message' => 'This operator doesn’t have any contacts on a certificate yet.'];
+        }
+
+        try {
+            Notification::route('mail', $email)->notifyNow(new GotaCertificateMail(
+                $this->message($config, $firstName, $rendered['contact_count']),
+                $rendered['pdf']->output(),
+                $rendered['filename'],
+                Setting::get('contact_email') ?: null,
+            ));
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return ['ok' => false, 'message' => 'Couldn’t send the email. Check the mail settings, or use Write an email instead.'];
+        }
+
+        return ['ok' => true, 'message' => "Certificate sent to {$email}."];
+    }
+
+    /**
      * Whether the app can send email itself. With the log or array mailer
      * nothing leaves the server, so only the mail app draft is offered.
      */
@@ -198,7 +266,7 @@ class GotaCertificateService
      * The certificates PDF, one page per operator, or null when there's
      * nobody to print.
      *
-     * @return array{pdf: RenderedPdf, filename: string, name: string}|null
+     * @return array{pdf: RenderedPdf, filename: string, name: string, contact_count: int}|null
      */
     public function pdf(EventConfiguration $config, ?string $operatorKey = null, ?GotaCertificateDesign $design = null): ?array
     {
@@ -221,6 +289,7 @@ class GotaCertificateService
             'pdf' => $pdf,
             'filename' => $this->filename($config, $operatorKey !== null ? $certificates[0]['name'] : null),
             'name' => $certificates[0]['name'],
+            'contact_count' => $certificates[0]['contact_count'],
         ];
     }
 
@@ -278,7 +347,7 @@ class GotaCertificateService
     /**
      * @param  Collection<int, Contact>  $contacts
      * @param  array{0: float, 1: float}|null  $origin
-     * @return array{name: string, callsign: ?string, contact_count: int, first_contact: array{callsign: string, location: ?string, time: CarbonInterface}, farthest: ?array{callsign: string, location: string, miles: int}}
+     * @return array{name: string, callsign: ?string, contact_count: int, first_contact: array{callsign: string, location: ?string, section: ?string, state: ?string, time: CarbonInterface}, farthest: ?array{callsign: string, location: string, section: string, state: ?string, miles: int}}
      */
     private function certificate(Collection $contacts, ?array $origin): array
     {
@@ -290,7 +359,9 @@ class GotaCertificateService
             'contact_count' => $contacts->count(),
             'first_contact' => [
                 'callsign' => $first->callsign,
-                'location' => $first->section?->name,
+                'location' => SectionGeography::placeName($first->section?->code, $first->section?->name),
+                'section' => $first->section?->name,
+                'state' => SectionGeography::state($first->section?->code, $first->section?->name),
                 'time' => $first->qso_time,
             ],
             'farthest' => $origin !== null ? $this->farthest($contacts, $origin) : null,
@@ -303,7 +374,7 @@ class GotaCertificateService
      *
      * @param  Collection<int, Contact>  $contacts
      * @param  array{0: float, 1: float}  $origin
-     * @return array{callsign: string, location: string, miles: int}|null
+     * @return array{callsign: string, location: string, section: string, state: ?string, miles: int}|null
      */
     private function farthest(Collection $contacts, array $origin): ?array
     {
@@ -332,7 +403,10 @@ class GotaCertificateService
 
         return [
             'callsign' => $best->callsign,
-            'location' => $best->section?->name ?? strtoupper((string) $best->grid_square),
+            'location' => SectionGeography::placeName($best->section?->code, $best->section?->name)
+                ?? strtoupper((string) $best->grid_square),
+            'section' => $best->section?->name ?? strtoupper((string) $best->grid_square),
+            'state' => SectionGeography::state($best->section?->code, $best->section?->name),
             'miles' => (int) round($bestMiles),
         ];
     }
@@ -364,17 +438,7 @@ class GotaCertificateService
      */
     private function logo(EventConfiguration $config): ?array
     {
-        $sitePath = Setting::get('site_logo_path');
-        $disk = Storage::disk('public');
-
-        $candidates = [
-            $sitePath && $disk->exists($sitePath) ? $disk->path($sitePath) : null,
-            $config->logo_path ? public_path(ltrim($config->logo_path, '/')) : null,
-            public_path(ltrim((string) config('branding.default_logo', '/images/logo.png'), '/')),
-            public_path('images/logo.png'),
-        ];
-
-        foreach (array_filter($candidates) as $file) {
+        foreach ($this->logoCandidates($config) as ['file' => $file]) {
             $logo = $this->fittedLogo($file);
 
             if ($logo !== null) {
@@ -386,6 +450,41 @@ class GotaCertificateService
     }
 
     /**
+     * Public URL of the logo certificates use, for the Site Branding preview.
+     */
+    public function logoUrl(?EventConfiguration $config): ?string
+    {
+        foreach ($this->logoCandidates($config) as ['file' => $file, 'url' => $url]) {
+            if ($this->logoSize($file) !== null) {
+                return $url;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Logo files to try in order, with their public URLs.
+     *
+     * @return list<array{file: string, url: string}>
+     */
+    private function logoCandidates(?EventConfiguration $config): array
+    {
+        $sitePath = Setting::get('site_logo_path');
+        $disk = Storage::disk('public');
+        $defaultLogo = '/'.ltrim((string) config('branding.default_logo', '/images/logo.png'), '/');
+
+        $candidates = [
+            $sitePath && $disk->exists($sitePath) ? ['file' => $disk->path($sitePath), 'url' => $disk->url($sitePath)] : null,
+            $config?->logo_path ? ['file' => public_path(ltrim($config->logo_path, '/')), 'url' => asset(ltrim($config->logo_path, '/'))] : null,
+            ['file' => public_path(ltrim($defaultLogo, '/')), 'url' => asset(ltrim($defaultLogo, '/'))],
+            ['file' => public_path('images/logo.png'), 'url' => asset('images/logo.png')],
+        ];
+
+        return array_values(array_filter($candidates));
+    }
+
+    /**
      * A PNG or JPEG file as a data URI scaled to fit the logo box, or null
      * when the file is missing or isn't one of those.
      *
@@ -393,9 +492,9 @@ class GotaCertificateService
      */
     private function fittedLogo(string $file): ?array
     {
-        $size = is_file($file) ? @getimagesize($file) : false;
+        $size = $this->logoSize($file);
 
-        if ($size === false || ! in_array($size['mime'], ['image/png', 'image/jpeg'], true)) {
+        if ($size === null) {
             return null;
         }
 
@@ -409,6 +508,22 @@ class GotaCertificateService
         ];
     }
 
+    /**
+     * A PNG or JPEG's getimagesize() result, or null for anything else.
+     *
+     * @return array{0: int, 1: int, mime: string}|null
+     */
+    private function logoSize(string $file): ?array
+    {
+        $size = is_file($file) ? @getimagesize($file) : false;
+
+        if ($size === false || ! in_array($size['mime'], ['image/png', 'image/jpeg'], true)) {
+            return null;
+        }
+
+        return $size;
+    }
+
     private function operatorName(Contact $contact): string
     {
         if ($contact->gota_operator_user_id && $contact->gotaOperator) {
@@ -418,6 +533,15 @@ class GotaCertificateService
         }
 
         return trim($contact->gota_operator_first_name.' '.$contact->gota_operator_last_name);
+    }
+
+    private function operatorFirstName(Contact $contact): string
+    {
+        if ($contact->gota_operator_user_id && $contact->gotaOperator) {
+            return trim((string) $contact->gotaOperator->first_name);
+        }
+
+        return trim((string) $contact->gota_operator_first_name);
     }
 
     private function operatorCallsign(Contact $contact): ?string

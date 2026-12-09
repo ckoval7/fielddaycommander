@@ -48,7 +48,37 @@ enum GotaCertificateDesign: string
     }
 
     /**
-     * Public URL of the small preview shown in Site Branding.
+     * Where the logo box sits on this design, as percentages of the sheet
+     * (1056 × 816 px), so the Site Branding preview can lay the club logo
+     * over the artwork. Keep in step with the .logo rules in
+     * reports/gota-certificate-pdf.blade.php.
+     *
+     * The template fits the logo inside 140 × 115 px within the box, so the
+     * image's own limits are given as percentages of the box.
+     *
+     * @return array{top: float, left: float, width: float, height: float, image_width: float, image_height: float}
+     */
+    public function logoBox(): array
+    {
+        [$top, $left, $width, $height] = match ($this) {
+            self::RadioShack => [62, 40, 155, 140],
+            self::Patriotic => [58, 50, 144, 124],
+            self::Woodland => [70, 105, 150, 125],
+        };
+
+        return [
+            'top' => round($top / 816 * 100, 3),
+            'left' => round($left / 1056 * 100, 3),
+            'width' => round($width / 1056 * 100, 3),
+            'height' => round($height / 816 * 100, 3),
+            'image_width' => round(140 / $width * 100, 3),
+            'image_height' => round(115 / $height * 100, 3),
+        ];
+    }
+
+    /**
+     * Public URL of the preview shown in Site Branding: the artwork with a
+     * sample certificate drawn on it, but no logo, which the page adds.
      */
     public function previewUrl(): string
     {
