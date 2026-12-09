@@ -9,6 +9,7 @@ use App\Livewire\Dashboard\Widgets\Concerns\IsWidget;
 use App\Models\BonusType;
 use App\Models\Event;
 use App\Services\EventContextService;
+use App\Services\ScoreCache;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Component;
 
@@ -24,6 +25,14 @@ use Livewire\Component;
 class ProgressBar extends Component
 {
     use IsWidget;
+
+    /**
+     * Every metric (milestones, score goal, class target, bonuses) follows the log or the score.
+     */
+    protected function dataFollowsLog(): bool
+    {
+        return true;
+    }
 
     /**
      * Default score goal used by the event_goal metric when no event-level
@@ -56,7 +65,7 @@ class ProgressBar extends Component
     {
         return Cache::remember(
             $this->cacheKey(),
-            3,
+            $this->cacheSeconds(),
             function () {
                 $metric = $this->config['metric'] ?? 'next_milestone';
                 $service = app(EventContextService::class);
@@ -116,7 +125,8 @@ class ProgressBar extends Component
      */
     protected function buildEventGoal(?Event $event): array
     {
-        $current = (int) ($event?->eventConfiguration?->calculateFinalScore() ?? 0);
+        $config = $event?->eventConfiguration;
+        $current = $config === null ? 0 : app(ScoreCache::class)->forConfiguration($config)->total();
         $target = self::DEFAULT_SCORE_GOAL;
 
         return [
@@ -173,7 +183,7 @@ class ProgressBar extends Component
     protected function buildBonusProgress(?Event $event): array
     {
         $config = $event?->eventConfiguration;
-        $current = $config?->calculateBonusScore() ?? 0;
+        $current = $config === null ? 0 : app(ScoreCache::class)->forConfiguration($config)->bonusScore;
 
         $target = 0;
 

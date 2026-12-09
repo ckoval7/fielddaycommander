@@ -107,7 +107,7 @@ describe('getData method', function () {
         expect($data['current'])->toBe(30);
     });
 
-    it('caches results for 3 seconds', function () {
+    it('caches results until the log changes', function () {
         $event = Event::factory()->create([
             'start_time' => now()->subHours(1),
             'end_time' => now()->addHours(23),
@@ -121,17 +121,16 @@ describe('getData method', function () {
         $data1 = $widget->instance()->getData();
         expect($data1['current'])->toBe(10);
 
-        // Add more contacts
-        Contact::factory()->count(5)->for($config, 'eventConfiguration')->create();
+        // Contacts written without model events don't clear the cache
+        Contact::withoutEvents(fn () => Contact::factory()->count(5)->for($config, 'eventConfiguration')->create());
 
-        // Second call within 3 seconds should return cached value
         $data2 = $widget->instance()->getData();
         expect($data2['current'])->toBe(10); // Still cached
 
-        // Clear cache and verify fresh data
-        Cache::flush();
+        // Logging a contact moves the event's data version on
+        Contact::factory()->for($config, 'eventConfiguration')->create();
         $data3 = $widget->instance()->getData();
-        expect($data3['current'])->toBe(15);
+        expect($data3['current'])->toBe(16);
     });
 
     it('detects milestone achievements', function () {

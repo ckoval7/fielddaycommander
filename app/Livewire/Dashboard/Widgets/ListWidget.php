@@ -68,7 +68,7 @@ class ListWidget extends Component
     {
         return Cache::remember(
             $this->cacheKey(),
-            3,
+            $this->cacheSeconds(),
             fn () => $this->fetchListData()
         );
     }
@@ -226,6 +226,14 @@ class ListWidget extends Component
     /**
      * Include the resolved list type so guests never read a member-only list from cache.
      */
+    /**
+     * Recent contacts follow the log; station and equipment lists do not.
+     */
+    protected function dataFollowsLog(): bool
+    {
+        return $this->listType() === 'recent_contacts';
+    }
+
     public function cacheKey(): string
     {
         return $this->baseCacheKey().':'.$this->listType();

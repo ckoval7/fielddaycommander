@@ -42,7 +42,7 @@ class SectionsWorked extends Component
         if ($this->shouldCache()) {
             return Cache::remember(
                 $this->cacheKey(),
-                now()->addSeconds(3),
+                $this->cacheSeconds(),
                 fn () => $this->buildSectionData($event)
             );
         }
@@ -129,6 +129,11 @@ class SectionsWorked extends Component
             'total_worked' => $totalWorked,
             'total_sections' => $totalSections,
         ];
+    }
+
+    protected function dataFollowsLog(): bool
+    {
+        return true;
     }
 
     /**

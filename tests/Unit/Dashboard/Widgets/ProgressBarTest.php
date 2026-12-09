@@ -317,8 +317,8 @@ test('progress bar caches results for 3 seconds', function () {
     $data1 = $component->viewData('data');
     expect($data1['current'])->toBe(25);
 
-    // Add more contacts
-    Contact::factory()->count(10)->create([
+    // Add more contacts without model events: nothing clears the cache
+    Contact::withoutEvents(fn () => Contact::factory()->count(10)->create([
         'event_configuration_id' => $eventConfig->id,
         'operating_session_id' => $session->id,
         'logger_user_id' => $user->id,
@@ -326,7 +326,7 @@ test('progress bar caches results for 3 seconds', function () {
         'mode_id' => $mode->id,
         'section_id' => $section->id,
         'is_duplicate' => false,
-    ]);
+    ]));
 
     // Second call - should return cached value
     $component2 = Livewire::test(ProgressBar::class, [
@@ -336,6 +336,23 @@ test('progress bar caches results for 3 seconds', function () {
 
     $data2 = $component2->viewData('data');
     expect($data2['current'])->toBe(25); // Still cached value
+
+    // Logging a contact moves the event's data version on
+    Contact::factory()->create([
+        'event_configuration_id' => $eventConfig->id,
+        'operating_session_id' => $session->id,
+        'logger_user_id' => $user->id,
+        'band_id' => $band->id,
+        'mode_id' => $mode->id,
+        'section_id' => $section->id,
+        'is_duplicate' => false,
+    ]);
+
+    $data3 = Livewire::test(ProgressBar::class, [
+        'config' => ['metric' => 'next_milestone'],
+        'size' => 'normal',
+    ])->viewData('data');
+    expect($data3['current'])->toBe(36);
 });
 
 test('progress bar uses IsWidget trait', function () {

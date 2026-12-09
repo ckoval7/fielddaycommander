@@ -97,7 +97,7 @@ class ClubAggregateService
             'entry_class' => $configuration->transmitter_count.($configuration->operatingClass?->code ?? ''),
             'section' => $configuration->section?->code,
             'qsos' => $configuration->contacts()->where('is_duplicate', false)->count(),
-            'score' => $configuration->calculateFinalScore(),
+            'score' => app(ScoreCache::class)->forConfiguration($configuration)->total(),
             'is_home' => $entry->isHomeEntry(),
         ];
     }

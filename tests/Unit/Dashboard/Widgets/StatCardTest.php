@@ -353,8 +353,8 @@ test('stat card caches results for 3 seconds', function () {
     $data1 = $component->viewData('data');
     expect($data1['value'])->toBe('5');
 
-    // Add more contacts
-    Contact::factory()->count(3)->create([
+    // Add more contacts without model events: nothing clears the cache
+    Contact::withoutEvents(fn () => Contact::factory()->count(3)->create([
         'event_configuration_id' => $eventConfig->id,
         'operating_session_id' => $session->id,
         'logger_user_id' => $user->id,
@@ -362,7 +362,7 @@ test('stat card caches results for 3 seconds', function () {
         'mode_id' => $mode->id,
         'section_id' => $section->id,
         'is_duplicate' => false,
-    ]);
+    ]));
 
     // Second call - should return cached value
     $component2 = Livewire::test(StatCard::class, [
@@ -372,6 +372,23 @@ test('stat card caches results for 3 seconds', function () {
 
     $data2 = $component2->viewData('data');
     expect($data2['value'])->toBe('5'); // Still cached value
+
+    // Logging a contact moves the event's data version on
+    Contact::factory()->create([
+        'event_configuration_id' => $eventConfig->id,
+        'operating_session_id' => $session->id,
+        'logger_user_id' => $user->id,
+        'band_id' => $band->id,
+        'mode_id' => $mode->id,
+        'section_id' => $section->id,
+        'is_duplicate' => false,
+    ]);
+
+    $data3 = Livewire::test(StatCard::class, [
+        'config' => ['metric' => 'qso_count'],
+        'size' => 'normal',
+    ])->viewData('data');
+    expect($data3['value'])->toBe('9');
 });
 
 test('stat card uses IsWidget trait', function () {

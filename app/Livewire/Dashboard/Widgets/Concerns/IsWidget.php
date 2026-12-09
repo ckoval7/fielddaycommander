@@ -7,8 +7,11 @@ namespace App\Livewire\Dashboard\Widgets\Concerns;
 
 use App\Models\Event;
 use App\Services\EventContextService;
+use App\Services\ScoreCache;
 use App\Support\BroadcastChannels;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 
 /**
@@ -19,7 +22,7 @@ use Livewire\Attributes\Locked;
  * component that uses this trait must implement the abstract methods
  * getData() and getWidgetListeners().
  *
- * Cache key format: dashboard:widget:{type}:{config_hash}:{event_id}
+ * Cache key format: dashboard:widget:{type}:{config_hash}:{event_id}:{data_version}
  *
  * @property string $size Widget size variant ('normal' or 'tv')
  * @property array $config Widget configuration from dashboard config
@@ -28,6 +31,16 @@ use Livewire\Attributes\Locked;
 trait IsWidget
 {
     use ListensForBroadcasts;
+
+    /**
+     * Seconds to cache data that only changes with the log or the score.
+     */
+    public const int LOG_DATA_CACHE_SECONDS = 60;
+
+    /**
+     * Seconds to cache anything else.
+     */
+    public const int OTHER_DATA_CACHE_SECONDS = 3;
 
     /**
      * Widget size variant.
@@ -176,7 +189,7 @@ trait IsWidget
     /**
      * Generate a deterministic cache key unique to this widget instance.
      *
-     * Format: dashboard:widget:{class_basename}:{config_md5}:{event_id}
+     * Format: dashboard:widget:{class_basename}:{config_hash}:{event_id}:{data_version}
      *
      * The key incorporates the widget type, its configuration, and the
      * current active event so cached data is automatically invalidated
@@ -187,8 +200,29 @@ trait IsWidget
         $type = class_basename(get_class($this));
         $configHash = hash('xxh128', json_encode($this->config));
         $eventId = $this->forEventId ?? app(EventContextService::class)->getContextEventId();
+        $version = ScoreCache::dataVersion(is_numeric($eventId) ? (int) $eventId : null);
 
-        return "dashboard:widget:{$type}:{$configHash}:{$eventId}";
+        return "dashboard:widget:{$type}:{$configHash}:{$eventId}:{$version}";
+    }
+
+    /**
+     * Seconds this widget's data is cached. The cache key carries the event's
+     * data version, which moves on whenever a contact, bonus or score setting
+     * changes, so widgets whose data follows the log can keep it longer.
+     */
+    protected function cacheSeconds(): int
+    {
+        return $this->dataFollowsLog() ? self::LOG_DATA_CACHE_SECONDS : self::OTHER_DATA_CACHE_SECONDS;
+    }
+
+    /**
+     * Whether everything this widget shows changes only with the log or the
+     * score. Widgets showing anything else (sessions, the guestbook, the
+     * clock) keep the short cache.
+     */
+    protected function dataFollowsLog(): bool
+    {
+        return false;
     }
 
     /**
@@ -238,6 +272,20 @@ trait IsWidget
         }
 
         return $this->resolvedWidgetEvent;
+    }
+
+    /**
+     * Shown while the widget lazy-loads: a card the same size as the widget,
+     * so the dashboard doesn't jump when it arrives.
+     *
+     * @param  array<string, mixed>  $params  The widget's mount parameters.
+     */
+    public function placeholder(array $params = []): View
+    {
+        return view('components.dashboard.widget-placeholder', [
+            'type' => Str::kebab(class_basename($this)),
+            'size' => $params['size'] ?? 'normal',
+        ]);
     }
 
     /**

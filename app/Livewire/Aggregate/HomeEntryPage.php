@@ -11,7 +11,8 @@ use App\Models\EventConfiguration;
 use App\Policies\HomeEntryPolicy;
 use App\Services\AggregateEntryService;
 use App\Services\EventContextService;
-use App\Services\SubmissionReportService;
+use App\Services\ParticipantCountService;
+use App\Services\ScoreCache;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -108,9 +109,10 @@ class HomeEntryPage extends Component
     }
 
     /**
-     * Score, QSO count and the details the ARRL entry form asks for.
+     * Score and the details the ARRL entry form asks for. The score comes
+     * from ScoreCache, shared with the Scoring page and the dashboard.
      *
-     * @return array<string, mixed>
+     * @return array{final_score: int, power_multiplier: int, entry_class: string, section: string, participant_count: int}|array{}
      */
     #[Computed]
     public function summary(): array
@@ -121,7 +123,15 @@ class HomeEntryPage extends Component
             return [];
         }
 
-        return app(SubmissionReportService::class)->getData($configuration);
+        $score = app(ScoreCache::class)->forConfiguration($configuration);
+
+        return [
+            'final_score' => $score->total(),
+            'power_multiplier' => $score->powerMultiplier,
+            'entry_class' => $configuration->transmitter_count.($configuration->operatingClass?->code ?? ''),
+            'section' => $configuration->section?->code ?? '',
+            'participant_count' => app(ParticipantCountService::class)->forConfiguration($configuration),
+        ];
     }
 
     #[Computed]

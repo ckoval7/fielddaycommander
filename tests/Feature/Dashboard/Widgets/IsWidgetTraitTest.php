@@ -166,7 +166,7 @@ test('cache key includes no-event when no active event exists', function () {
 
     $cacheKey = $instance->cacheKey();
 
-    expect($cacheKey)->toEndWith(':no-event');
+    expect($cacheKey)->toEndWith(':no-event:0');
 });
 
 test('cache key includes event ID when active event exists', function () {
@@ -186,7 +186,7 @@ test('cache key includes event ID when active event exists', function () {
 
     $cacheKey = $instance->cacheKey();
 
-    expect($cacheKey)->toEndWith(":{$event->id}");
+    expect($cacheKey)->toContain(":{$event->id}:");
 });
 
 test('cache key is deterministic for same widget state', function () {
@@ -207,7 +207,7 @@ test('cache key follows expected format', function () {
 
     $cacheKey = $instance->cacheKey();
 
-    expect($cacheKey)->toMatch('/^dashboard:widget:TestWidget:[a-f0-9]{32}:(no-event|\d+)$/');
+    expect($cacheKey)->toMatch('/^dashboard:widget:TestWidget:[a-f0-9]{32}:(no-event|\d+):\d+$/');
 });
 
 test('shouldCache returns true by default', function () {

@@ -61,6 +61,24 @@ it('renders live stats widgets when an active event exists', function () {
     $response->assertSee('Live Stats');
 });
 
+it('lazy-loads the live stats widgets behind placeholders', function () {
+    $event = Event::factory()->create([
+        'start_time' => now()->subHour(),
+        'end_time' => now()->addHours(23),
+    ]);
+
+    EventConfiguration::factory()->create([
+        'event_id' => $event->id,
+    ]);
+
+    $this->get('/')
+        ->assertOk()
+        ->assertSee('data-widget-placeholder="stat-card"', false)
+        ->assertSee('data-widget-placeholder="band-mode-grid"', false)
+        ->assertSee('data-widget-placeholder="sections-worked"', false)
+        ->assertDontSee('Band/Mode Activity Grid');
+});
+
 it('shows no-event message when no active event exists', function () {
     $response = $this->get('/');
 

@@ -10,6 +10,7 @@ use App\Models\Contact;
 use App\Models\Event;
 use App\Models\Section;
 use App\Models\Station;
+use App\Services\ScoreCache;
 use App\Support\EventSections;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -37,6 +38,19 @@ class StatCard extends Component
     use IsWidget;
 
     /**
+     * Metrics that change only with the log or the score.
+     */
+    protected const LOG_METRICS = [
+        'total_score', 'qso_count', 'sections_worked', 'qso_per_hour', 'points_per_hour',
+        'avg_qso_rate_4h', 'contacts_last_hour', 'bonus_points_earned',
+    ];
+
+    protected function dataFollowsLog(): bool
+    {
+        return in_array($this->config['metric'] ?? 'qso_count', self::LOG_METRICS, true);
+    }
+
+    /**
      * Current metric value exposed as a reactive Livewire property.
      * Alpine watches this via $wire.$watch to trigger count-up animation.
      */
@@ -61,7 +75,7 @@ class StatCard extends Component
         if ($this->shouldCache()) {
             $data = Cache::remember(
                 $this->cacheKey(),
-                now()->addSeconds(3),
+                $this->cacheSeconds(),
                 fn () => $this->calculateMetric()
             );
         } else {
@@ -124,7 +138,7 @@ class StatCard extends Component
      */
     protected function getTotalScore(Event $event): array
     {
-        $score = $event->eventConfiguration->calculateFinalScore();
+        $score = app(ScoreCache::class)->forConfiguration($event->eventConfiguration)->total();
 
         return [
             'value' => number_format($score),
@@ -271,7 +285,7 @@ class StatCard extends Component
     {
         $elapsedHours = $this->operatingHours($event);
 
-        $score = $event->eventConfiguration->calculateFinalScore();
+        $score = app(ScoreCache::class)->forConfiguration($event->eventConfiguration)->total();
 
         $rate = $elapsedHours > 0 ? $score / $elapsedHours : 0;
 
@@ -361,7 +375,7 @@ class StatCard extends Component
      */
     protected function getBonusPointsEarned(Event $event): array
     {
-        $bonusPoints = $event->eventConfiguration->calculateBonusScore();
+        $bonusPoints = app(ScoreCache::class)->forConfiguration($event->eventConfiguration)->bonusScore;
 
         return [
             'value' => number_format($bonusPoints),
