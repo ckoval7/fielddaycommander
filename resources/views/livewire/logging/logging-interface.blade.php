@@ -8,6 +8,8 @@
         mode_id: {{ $operatingSession->mode_id }},
         power_watts: {{ $operatingSession->power_watts }},
         server_time_ms: {{ appNow()->getTimestampMs() }},
+        band_mode_idle_ms: {{ $this->bandModeIdleSeconds() * 1000 }},
+        band_mode_check_after_ms: {{ \App\Livewire\Logging\LoggingInterface::BAND_MODE_CHECK_AFTER_SECONDS * 1000 }},
         get submode() { return document.querySelector('[data-submode-input]')?.value?.trim() || null },
         is_gota: {{ $operatingSession->station->is_gota ? 'true' : 'false' }},
         exchange_example: @js($this->exchangeExample),
@@ -431,6 +433,37 @@
         </x-logging.qso-log>
 
         <x-logging.keyboard-shortcuts :live="true" :example-band="$this->switchExampleBand" />
+    </div>
+
+    {{-- Asks a returning operator to check the radio is still on this band and mode. Opened by contactQueue. --}}
+    <div wire:ignore>
+        <dialog
+            x-ref="bandModeCheck"
+            class="modal modal-bottom sm:modal-middle"
+            aria-labelledby="band-mode-check-title"
+            aria-describedby="band-mode-check-body"
+            @cancel.prevent="dismissBandModeCheck()"
+            data-band-mode-check
+        >
+            <div class="modal-box text-center pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+                <x-icon name="phosphor-radio" class="w-12 h-12 mx-auto text-warning" />
+                <h3 id="band-mode-check-title" class="font-bold text-lg mt-2">
+                    Still on <span class="font-mono">{{ $operatingSession->band?->name }} {{ $operatingSession->mode?->name }}</span>?
+                </h3>
+                <p id="band-mode-check-body" class="mt-2 text-sm">
+                    This session has been idle for
+                    <span x-text="bandModeIdleMinutes >= 120 ? Math.floor(bandModeIdleMinutes / 60) + ' hours' : bandModeIdleMinutes + ' minutes'"></span>.
+                    Check your radio before logging.
+                    <span x-show="bandModeHeldInput" x-cloak data-band-mode-held>Choose Yes to log this contact.</span>
+                </p>
+                <div class="modal-action flex-col-reverse sm:flex-row sm:justify-center gap-2">
+                    <button type="button" class="btn btn-ghost max-sm:w-full max-sm:ms-0" @click="changeBandMode()" data-band-mode-change>Change band or mode</button>
+                    <button type="button" class="btn btn-primary max-sm:w-full max-sm:ms-0" x-ref="bandModeConfirm" @click="confirmBandMode()" data-band-mode-confirm>
+                        Yes, still on {{ $operatingSession->band?->name }} {{ $operatingSession->mode?->name }}
+                    </button>
+                </div>
+            </div>
+        </dialog>
     </div>
 </div>
 </div>

@@ -23,6 +23,9 @@ const SWITCH_DRAFT_KEY = 'fd-commander-switch-draft';
 /** RST (59, 599) or a digital-mode dB report (-10, +05). Matches AdvancedContactFields. */
 const RST_PATTERN = /^([1-5][1-9][1-9]?|[+-]\d{1,2})$/;
 
+/** When this device last confirmed its session's band and mode: {session_id, at} in local epoch ms. */
+const BAND_MODE_CHECKED_KEY = 'fd-commander-band-mode-checked';
+
 /** A 4- or 6-character Maidenhead locator. */
 const GRID_PATTERN = /^[A-R]{2}\d{2}([A-X]{2})?$/i;
 
@@ -162,10 +165,29 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
         offBandSuggestion: null,
         switching: false,
         switchError: '',
+        bandModeCheckedFallback: null,
+        // Minutes since the band and mode were last confirmed, while the
+        // "still on this band?" prompt is open.
+        bandModeIdleMinutes: 0,
+        // The exchange box whose contact waits for the operator to answer
+        // the prompt, when it opened at log time.
+        bandModeHeldInput: null,
+        onVisibilityChange: null,
 
         init() {
             this.loadQueue();
             this.restoreSwitchDraft();
+            this.seedBandModeChecked();
+            this.$nextTick(() => this.checkBandModeIfStale());
+
+            // Coming back to the tab (or unlocking the phone) after a while
+            // asks again, since the radio may have moved meanwhile.
+            this.onVisibilityChange = () => {
+                if (document.visibilityState === 'visible') {
+                    this.checkBandModeIfStale();
+                }
+            };
+            document.addEventListener('visibilitychange', this.onVisibilityChange);
 
             globalThis.addEventListener('online', () => {
                 this.isOnline = true;
@@ -204,6 +226,96 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
                 clearInterval(this.syncIntervalId);
             }
             this.unhookMorphed?.();
+            document.removeEventListener('visibilitychange', this.onVisibilityChange);
+        },
+
+        /**
+         * Start tracking this session's last band/mode confirmation on this
+         * device. The server's figure (session start or latest contact) seeds
+         * it the first time; after that this device's own record wins, since
+         * a page restored from history carries a stale server figure.
+         */
+        seedBandModeChecked() {
+            if (this.bandModeCheckedAt() !== null) {
+                return;
+            }
+            const idleMs = Number(sessionContext?.band_mode_idle_ms);
+            this.markBandModeChecked(Date.now() - (Number.isFinite(idleMs) ? idleMs : 0));
+        },
+
+        /**
+         * When this device last confirmed this session's band and mode, in
+         * local epoch ms, or null when it has no record for this session.
+         */
+        bandModeCheckedAt() {
+            try {
+                const stored = JSON.parse(readStorage(localStorage, BAND_MODE_CHECKED_KEY) ?? 'null');
+                return stored?.session_id === sessionId && Number.isFinite(stored.at) ? stored.at : null;
+            } catch {
+                return null;
+            }
+        },
+
+        markBandModeChecked(at = Date.now()) {
+            this.bandModeCheckedFallback = at;
+            writeStorage(localStorage, BAND_MODE_CHECKED_KEY, JSON.stringify({ session_id: sessionId, at }));
+        },
+
+        /**
+         * Ask the operator to check the radio is still on this band and mode
+         * when nothing has been logged here for a while.
+         */
+        checkBandModeIfStale() {
+            const dialog = this.$refs.bandModeCheck;
+            const limitMs = Number(sessionContext?.band_mode_check_after_ms);
+            if (!dialog || dialog.open || this.switching || !Number.isFinite(limitMs) || limitMs <= 0) {
+                return false;
+            }
+            // Storage can be unavailable; fall back to what this page saw.
+            const checkedAt = this.bandModeCheckedAt() ?? this.bandModeCheckedFallback ?? Date.now();
+            const idleMs = Date.now() - checkedAt;
+            if (idleMs < limitMs) {
+                return false;
+            }
+            this.bandModeIdleMinutes = Math.floor(idleMs / 60000);
+            dialog.showModal();
+            this.$nextTick(() => this.$refs.bandModeConfirm?.focus());
+            return true;
+        },
+
+        /**
+         * The operator says the radio is still on this band and mode. A
+         * contact held when the prompt opened is logged now.
+         */
+        confirmBandMode() {
+            const held = this.bandModeHeldInput;
+            this.dismissBandModeCheck();
+            if (held) {
+                this.logContact(held);
+            }
+        },
+
+        /**
+         * Close the prompt (Escape) without logging a held contact, which
+         * stays in the box for the operator to check and log.
+         */
+        dismissBandModeCheck() {
+            this.bandModeHeldInput = null;
+            this.markBandModeChecked();
+            this.$refs.bandModeCheck?.close();
+            document.getElementById('exchange-input')?.focus();
+        },
+
+        /**
+         * The operator wants another band or mode: close the prompt and put
+         * them on the band picker that's showing.
+         */
+        changeBandMode() {
+            this.bandModeHeldInput = null;
+            this.markBandModeChecked();
+            this.$refs.bandModeCheck?.close();
+            const picker = [...document.querySelectorAll('[data-band-switch]')].find(el => el.offsetParent !== null);
+            picker?.focus();
         },
 
         /**
@@ -356,6 +468,7 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
             };
 
             this.schedulePendingIndicator(entry);
+            this.markBandModeChecked();
             this.queue.unshift(entry);
             this.saveQueue();
             void this.syncNext();
@@ -396,6 +509,13 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
 
             const advanced = this.parseAdvancedFields();
             if (!advanced) return; // parseError already set
+
+            // A screen left open for a while asks before the contact goes in
+            // on what may be the wrong band or mode.
+            if (this.checkBandModeIfStale()) {
+                this.bandModeHeldInput = inputEl;
+                return;
+            }
 
             const dupeHint = this.liveDupeHint(rawInput);
 

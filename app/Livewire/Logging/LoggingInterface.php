@@ -43,6 +43,12 @@ class LoggingInterface extends Component
 {
     use HasContactForm, HasDuplicateDetection, HasParticipantWarning, HasRecentContactNumbers;
 
+    /**
+     * How long a session can sit without a contact before an operator coming
+     * back to it is asked to check the radio is still on this band and mode.
+     */
+    public const int BAND_MODE_CHECK_AFTER_SECONDS = 30 * 60;
+
     public OperatingSession $operatingSession;
 
     public string $gotaOperatorFirstName = '';
@@ -305,6 +311,22 @@ class LoggingInterface extends Component
             : (int) OperatingSession::query()->whereKey($earlierIds)->sum('qso_count');
 
         return $earlier + (int) $this->operatingSession->qso_count;
+    }
+
+    /**
+     * Seconds since this session last confirmed its band and mode: when it
+     * started (a switch starts a new session) or its latest contact,
+     * whichever is later.
+     */
+    public function bandModeIdleSeconds(): int
+    {
+        $lastContactAt = $this->operatingSession->contacts()->max('qso_time');
+
+        $confirmedAt = collect([$this->operatingSession->start_time, $lastContactAt ? Carbon::parse($lastContactAt) : null])
+            ->filter()
+            ->max();
+
+        return $confirmedAt === null ? 0 : max(0, (int) $confirmedAt->diffInSeconds(appNow()));
     }
 
     /**
