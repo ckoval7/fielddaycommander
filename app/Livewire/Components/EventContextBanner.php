@@ -6,14 +6,18 @@
 namespace App\Livewire\Components;
 
 use App\Models\Event;
+use App\Models\OperatingSession;
 use App\Models\Setting;
 use App\Services\EventContextService;
 use App\Support\StationMode;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
+use Mary\Traits\Toast;
 
 class EventContextBanner extends Component
 {
+    use Toast;
+
     public function returnToActive(): void
     {
         $service = app(EventContextService::class);
@@ -30,6 +34,10 @@ class EventContextBanner extends Component
         $modes = $this->homeAndSite();
 
         if ($modes !== null) {
+            if ($this->blockedByOpenSession($modes['home'])) {
+                return;
+            }
+
             app(EventContextService::class)->setViewingEvent($modes['home']->id);
         }
 
@@ -44,10 +52,44 @@ class EventContextBanner extends Component
         $modes = $this->homeAndSite();
 
         if ($modes !== null) {
+            if ($this->blockedByOpenSession($modes['site'])) {
+                return;
+            }
+
             app(EventContextService::class)->setViewingEvent($modes['site']->id);
         }
 
         $this->redirect(request()->header('Referer', '/'), navigate: true);
+    }
+
+    /**
+     * Opening the logging page follows the open session back to its own
+     * call, so switching while one is open would quietly undo itself. Say
+     * so instead, and leave the browser where it is.
+     */
+    private function blockedByOpenSession(Event $target): bool
+    {
+        $session = OperatingSession::query()
+            ->active()
+            ->where('operator_user_id', auth()->id())
+            ->whereNull('external_source')
+            ->with('station.eventConfiguration')
+            ->first();
+
+        $configuration = $session?->station?->eventConfiguration;
+
+        if ($configuration === null || $configuration->event_id === $target->id) {
+            return false;
+        }
+
+        $this->warning(
+            "You're still logging as {$configuration->callsign}.",
+            "End your session at {$session->station->name} to switch.",
+            icon: 'phosphor-warning',
+            timeout: 8000,
+        );
+
+        return true;
     }
 
     /**
