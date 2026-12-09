@@ -190,7 +190,8 @@ test('the club aggregate shows apart from the site score on the public page', fu
     $this->get(route('public.landing'))
         ->assertOk()
         ->assertSee('Club aggregate')
-        ->assertSee('K1XYZ');
+        ->assertSee('K1XYZ')
+        ->assertDontSee('approved member');
 });
 
 test('a one-person home entry exports as single-op and counts its participants', function () {

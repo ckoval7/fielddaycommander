@@ -179,7 +179,7 @@
                 @endif
 
                 {{-- Members operating from home, kept apart from the site's own score --}}
-                <x-club-aggregate :aggregate="app(\App\Services\ClubAggregateService::class)->forClub($activeEvent)" class="mt-8" />
+                <x-club-aggregate :aggregate="app(\App\Services\ClubAggregateService::class)->forClub($activeEvent)" public class="mt-8" />
             </div>
         @else
             <div class="border-t border-base-300 pt-8">
