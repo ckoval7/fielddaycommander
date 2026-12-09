@@ -41,7 +41,9 @@ class Scoring extends Component
     {
         $this->event = app(EventContextService::class)->getContextEvent();
 
-        $this->event?->load([
+        // The context event already carries its configuration, so only the
+        // relations it lacks are loaded.
+        $this->event?->loadMissing([
             'eventConfiguration.section',
             'eventConfiguration.operatingClass',
             'eventConfiguration.bonuses',
@@ -75,7 +77,15 @@ class Scoring extends Component
      */
     protected function config(): ?EventConfiguration
     {
-        return $this->event?->eventConfiguration;
+        $config = $this->event?->eventConfiguration;
+
+        // Point the configuration back at the event in hand, so resolving its
+        // rule set doesn't load the event and its type a second time.
+        if ($config !== null && ! $config->relationLoaded('event')) {
+            $config->setRelation('event', $this->event);
+        }
+
+        return $config;
     }
 
     // ========================================================================
@@ -263,11 +273,37 @@ class Scoring extends Component
     #[Computed]
     public function totalContacts(): int
     {
-        if (! $this->config()) {
-            return 0;
+        return $this->contactCounts['total'];
+    }
+
+    /**
+     * The page's contact counts from one pass over the log.
+     *
+     * @return array{total: int, valid: int, duplicate: int, gota: int}
+     */
+    #[Computed]
+    public function contactCounts(): array
+    {
+        $config = $this->config();
+
+        if (! $config) {
+            return ['total' => 0, 'valid' => 0, 'duplicate' => 0, 'gota' => 0];
         }
 
-        return $this->config()->contacts()->count();
+        $row = $config->contacts()
+            ->toBase()
+            ->selectRaw('count(*) as total')
+            ->selectRaw('sum(case when is_duplicate = 0 then 1 else 0 end) as valid')
+            ->selectRaw('sum(case when is_duplicate = 1 then 1 else 0 end) as duplicate')
+            ->selectRaw('sum(case when is_duplicate = 0 and is_gota_contact = 1 then 1 else 0 end) as gota')
+            ->first();
+
+        return [
+            'total' => (int) ($row->total ?? 0),
+            'valid' => (int) ($row->valid ?? 0),
+            'duplicate' => (int) ($row->duplicate ?? 0),
+            'gota' => (int) ($row->gota ?? 0),
+        ];
     }
 
     /**
@@ -277,25 +313,13 @@ class Scoring extends Component
     #[Computed]
     public function validContacts(): int
     {
-        if (! $this->config()) {
-            return 0;
-        }
-
-        return $this->config()->contacts()
-            ->where('is_duplicate', false)
-            ->count();
+        return $this->contactCounts['valid'];
     }
 
     #[Computed]
     public function duplicateCount(): int
     {
-        if (! $this->config()) {
-            return 0;
-        }
-
-        return $this->config()->contacts()
-            ->where('is_duplicate', true)
-            ->count();
+        return $this->contactCounts['duplicate'];
     }
 
     /**
@@ -323,14 +347,7 @@ class Scoring extends Component
     #[Computed]
     public function gotaContactCount(): int
     {
-        if (! $this->config()) {
-            return 0;
-        }
-
-        return $this->config()->contacts()
-            ->where('is_duplicate', false)
-            ->where('is_gota_contact', true)
-            ->count();
+        return $this->contactCounts['gota'];
     }
 
     /**
@@ -546,6 +563,31 @@ class Scoring extends Component
     // POWER MULTIPLIER REASON
     // ========================================================================
 
+    /**
+     * Highest power on any contact, read once for the page's power figures.
+     */
+    #[Computed]
+    public function highestContactPowerWatts(): ?int
+    {
+        return $this->config()?->highestContactPowerWatts();
+    }
+
+    /**
+     * The power the entry is scored at, as EventConfiguration::effectiveMaxPowerWatts()
+     * works it out, without reading the highest contact power again.
+     */
+    #[Computed]
+    public function effectiveMaxPowerWatts(): int
+    {
+        $config = $this->config();
+
+        if (! $config) {
+            return 0;
+        }
+
+        return $this->highestContactPowerWatts ?? $config->plannedMaxPowerWatts();
+    }
+
     #[Computed]
     public function powerMultiplierReason(): string
     {
@@ -555,11 +597,11 @@ class Scoring extends Component
             return 'No active event configuration.';
         }
 
-        $effectiveWatts = $config->effectiveMaxPowerWatts();
+        $effectiveWatts = $this->effectiveMaxPowerWatts;
 
         // The multiplier follows the highest power on any contact; before the
         // first contact, the planned event and station power stands in.
-        $subject = $config->highestContactPowerWatts() !== null
+        $subject = $this->highestContactPowerWatts !== null
             ? "Your highest-power contact was made at {$effectiveWatts}W"
             : "With no contacts yet, the planned power is {$effectiveWatts}W";
 
@@ -603,8 +645,7 @@ class Scoring extends Component
     #[Computed]
     public function powerMultiplierRules(): array
     {
-        $config = $this->config();
-        $watts = $config?->effectiveMaxPowerWatts() ?? 0;
+        $watts = $this->effectiveMaxPowerWatts;
         $multi = $this->powerMultiplier;
 
         return [
@@ -702,7 +743,7 @@ class Scoring extends Component
         }
 
         // QRP power opportunity: <=5W but only 2x because no natural power
-        $watts = $this->config()->effectiveMaxPowerWatts();
+        $watts = $this->effectiveMaxPowerWatts;
         $multiplier = $this->powerMultiplier;
         if ($watts <= 5 && $multiplier === 2) {
             $hasAnyNaturalPower = $this->config()->uses_battery
@@ -782,6 +823,7 @@ class Scoring extends Component
             $this->qsoScore,
             $this->bonusScore,
             $this->finalScore,
+            $this->contactCounts,
             $this->totalContacts,
             $this->validContacts,
             $this->duplicateCount,
@@ -797,6 +839,8 @@ class Scoring extends Component
             $this->bonusList,
             $this->bonusSummary,
             $this->powerSources,
+            $this->highestContactPowerWatts,
+            $this->effectiveMaxPowerWatts,
             $this->powerMultiplierReason,
             $this->powerMultiplierRules,
             $this->notices,

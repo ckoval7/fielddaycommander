@@ -67,9 +67,13 @@ class EventCountdown extends Component
         // events at one site run together, show the call this browser is
         // working; otherwise the site's primary.
         $service = app(EventContextService::class);
-        // Fresh copy: the shared instance memoizes its first contact time,
-        // and the countdown's 24-hour end must follow a contact just logged.
-        $activeEvent = $service->getActiveEvent()?->fresh();
+        // The shared instance memoizes its first contact time, and the
+        // countdown's 24-hour end must follow a contact just logged, so drop
+        // that memo. The layout renders several countdowns, so the relations
+        // operatingEndsAt() and the display read are loaded once and shared.
+        $activeEvent = $service->getActiveEvent()
+            ?->loadMissing(['eventType', 'eventConfiguration.operatingClass', 'linkedEvents'])
+            ->forgetMemoizedFirstContactAt();
 
         if ($activeEvent) {
             $contextEvent = $service->getContextEvent();

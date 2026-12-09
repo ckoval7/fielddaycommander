@@ -35,6 +35,13 @@ class HomeEntryPage extends Component
 
     public bool $editing = false;
 
+    /**
+     * The entry as already loaded while this request mounts the page (the
+     * route's event or the newest of myEntries), so entry() doesn't query
+     * for it again. Never kept between requests.
+     */
+    protected ?Event $mountedEntry = null;
+
     public function mount(?Event $event = null): void
     {
         $user = Auth::user();
@@ -42,10 +49,12 @@ class HomeEntryPage extends Component
         if ($event !== null) {
             abort_unless($event->isHomeEntry(), 404);
             abort_unless(app(HomeEntryPolicy::class)->use($user, $event), 403);
-            $this->entryId = $event->id;
+            $this->mountedEntry = $event;
         } else {
-            $this->entryId = $this->myEntries()->first()?->id;
+            $this->mountedEntry = $this->myEntries->first();
         }
+
+        $this->entryId = $this->mountedEntry?->id;
 
         if ($this->entry?->eventConfiguration !== null) {
             $this->fillFromEntry($this->entry->eventConfiguration);
@@ -55,9 +64,51 @@ class HomeEntryPage extends Component
     #[Computed]
     public function entry(): ?Event
     {
-        return $this->entryId === null ? null : Event::query()
-            ->with(['eventConfiguration.operatingClass', 'eventConfiguration.section', 'eventConfiguration.owner', 'clubEvent.eventConfiguration'])
-            ->find($this->entryId);
+        if ($this->entryId === null) {
+            return null;
+        }
+
+        $entry = $this->loadedEntry() ?? Event::query()->find($this->entryId);
+
+        if ($entry === null) {
+            return null;
+        }
+
+        $entry->loadMissing(['eventType', 'eventConfiguration.operatingClass', 'eventConfiguration.section', 'eventConfiguration.owner']);
+
+        // The club's event is usually the running event the header has
+        // already loaded.
+        $active = app(EventContextService::class)->getActiveEvent();
+
+        if (! $entry->relationLoaded('clubEvent') && $active !== null && $active->id === $entry->club_event_id) {
+            $entry->setRelation('clubEvent', $active);
+        }
+
+        $entry->loadMissing('clubEvent.eventConfiguration');
+
+        // Point the configuration back at the entry, so scoring and the bonus
+        // card don't load the event and its type a second time.
+        if ($entry->eventConfiguration !== null && ! $entry->eventConfiguration->relationLoaded('event')) {
+            $entry->eventConfiguration->setRelation('event', $entry);
+        }
+
+        return $entry;
+    }
+
+    /**
+     * The entry when this request already holds it: the one the page mounted
+     * with, or the viewer's context event (a member's home entry is their
+     * default), which the header shares.
+     */
+    private function loadedEntry(): ?Event
+    {
+        if ($this->mountedEntry?->id === $this->entryId) {
+            $context = app(EventContextService::class)->getContextEvent();
+
+            return $context?->id === $this->entryId ? $context : $this->mountedEntry;
+        }
+
+        return null;
     }
 
     /**
@@ -104,6 +155,15 @@ class HomeEntryPage extends Component
      */
     #[Computed]
     public function classLocked(): bool
+    {
+        return $this->hasContacts;
+    }
+
+    /**
+     * Whether the entry has any contacts logged, dupes included.
+     */
+    #[Computed]
+    public function hasContacts(): bool
     {
         return $this->entry?->eventConfiguration?->hasContacts() ?? false;
     }

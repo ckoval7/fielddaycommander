@@ -18,10 +18,31 @@ class NotificationBell extends Component
 
     public Collection $notifications;
 
+    /**
+     * The layout renders a bell in the desktop and the mobile header, so the
+     * first one to mount loads the list and the other reuses it.
+     */
     public function mount(): void
     {
         $this->notifications = collect();
-        $this->loadNotifications();
+
+        $userId = auth()->id();
+
+        if ($userId === null) {
+            return;
+        }
+
+        $key = "notification-bell:{$userId}";
+        $loaded = request()->attributes->get($key);
+
+        if ($loaded === null) {
+            $this->loadNotifications();
+            request()->attributes->set($key, [$this->notifications, $this->unreadCount]);
+
+            return;
+        }
+
+        [$this->notifications, $this->unreadCount] = $loaded;
     }
 
     /**

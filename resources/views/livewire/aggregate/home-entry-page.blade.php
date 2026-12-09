@@ -159,11 +159,11 @@
                 <div class="flex flex-wrap gap-2 mt-4">
                     <x-button label="Change details" icon="phosphor-pencil-simple" class="btn-outline max-sm:w-full" wire:click="startEditing" />
                     <x-button
-                        :label="$config->hasContacts() ? 'Leave the club score' : 'Delete this entry'"
+                        :label="$this->hasContacts ? 'Leave the club score' : 'Delete this entry'"
                         icon="phosphor-sign-out"
                         class="btn-ghost text-error max-sm:w-full"
                         wire:click="leave"
-                        wire:confirm="{{ $config->hasContacts() ? 'Leave the club score? This will archive your entry and keep its log.' : 'Delete this entry? You can join again with the club\'s link.' }}"
+                        wire:confirm="{{ $this->hasContacts ? 'Leave the club score? This will archive your entry and keep its log.' : 'Delete this entry? You can join again with the club\'s link.' }}"
                     />
                 </div>
             @else

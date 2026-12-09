@@ -497,6 +497,18 @@ class Event extends Model
         Cache::forget(self::firstContactCacheKey($eventConfigurationId));
     }
 
+    /**
+     * Drop this instance's few-second memo of the first-contact time, so the
+     * next firstContactAt() reads the shared cache, which a contact write
+     * clears. Cheaper than fresh() when only that time may have moved.
+     */
+    public function forgetMemoizedFirstContactAt(): static
+    {
+        $this->firstContactMemo = null;
+
+        return $this;
+    }
+
     private static function firstContactCacheKey(int $eventConfigurationId): string
     {
         return "event-configuration:{$eventConfigurationId}:first-contact-at";
