@@ -212,6 +212,33 @@ describe('home and site mode strip', function () {
         expect(app(EventContextService::class)->getContextEvent()->id)->toBe($this->entry->id);
     });
 
+    test('a member with a home session open is told to end it before switching to the site', function () {
+        $this->actingAs($this->member);
+        $station = $this->entry->eventConfiguration->stations()->first();
+        OperatingSession::factory()->create(['station_id' => $station->id, 'operator_user_id' => $this->member->id, 'end_time' => null]);
+
+        $component = Livewire::test(EventContextBanner::class)
+            ->call('switchToSite')
+            ->assertNoRedirect();
+
+        expect(json_encode($component->effects['xjs'] ?? []))->toContain('still logging as K3CPK')
+            ->and(app(EventContextService::class)->getContextEvent()->id)->toBe($this->entry->id);
+    });
+
+    test('a member with a site session open is told to end it before switching home', function () {
+        $this->actingAs($this->member);
+        app(EventContextService::class)->setViewingEvent($this->club->id);
+        $station = Station::factory()->create(['event_configuration_id' => $this->club->eventConfiguration->id]);
+        OperatingSession::factory()->create(['station_id' => $station->id, 'operator_user_id' => $this->member->id, 'end_time' => null]);
+
+        $component = Livewire::test(EventContextBanner::class)
+            ->call('switchToHome')
+            ->assertNoRedirect();
+
+        expect(json_encode($component->effects['xjs'] ?? []))->toContain('still logging as W1AW')
+            ->and(app(EventContextService::class)->getContextEvent()->id)->toBe($this->club->id);
+    });
+
     test('club operators without a home entry see no strip', function () {
         $this->actingAs(User::factory()->create());
 
