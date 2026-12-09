@@ -6,7 +6,7 @@
     The club aggregate score (ARRL Field Day): the club site plus members
     operating from home. Always its own block, never merged into the site score.
 --}}
-@props(['aggregate', 'highlight' => null])
+@props(['aggregate', 'highlight' => null, 'public' => false])
 
 @if($aggregate && $aggregate['home_count'] > 0)
     <section {{ $attributes->merge(['class' => 'card bg-base-100 border border-base-300 p-4 sm:p-6']) }} aria-labelledby="club-aggregate-heading">
@@ -16,7 +16,7 @@
                     <x-icon name="phosphor-users-three" class="w-5 h-5 text-primary shrink-0" />
                     Club aggregate
                 </h2>
-                <p class="text-sm text-base-content/70 break-words">{{ $aggregate['club_name'] }} · Site entries and {{ $aggregate['home_count'] }} approved member {{ str('entry')->plural($aggregate['home_count']) }}</p>
+                <p class="text-sm text-base-content/70 break-words">{{ $aggregate['club_name'] }} · Site entries and {{ $aggregate['home_count'] }} {{ $public ? '' : 'approved ' }}member {{ str('entry')->plural($aggregate['home_count']) }}</p>
             </div>
             <div class="text-right">
                 <p class="text-3xl font-black tabular-nums">{{ number_format($aggregate['total']) }}</p>
