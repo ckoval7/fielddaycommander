@@ -818,6 +818,8 @@ class Scoring extends Component
     protected function clearComputedCache(): void
     {
         unset(
+            $this->snapshot,
+            $this->breakdown,
             $this->qsoBasePoints,
             $this->powerMultiplier,
             $this->qsoScore,
