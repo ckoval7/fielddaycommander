@@ -57,11 +57,39 @@ stop, with arrow keys between contacts (see roving-focus.js).
             const alertBannerHeight = document.querySelector('[data-weather-alert-sticky]')?.offsetHeight ?? 0;
             const aboveCard = this.$el.getBoundingClientRect().top - content.getBoundingClientRect().top;
             const height = window.innerHeight - headerHeight - alertBannerHeight - stickyBarHeight - aboveCard;
-            this.$el.style.height = Math.max(320, height) + 'px';
+            this.$el.style.height = Math.max(320, height, this.minimumHeight()) + 'px';
 
             if (this.aligning) {
                 requestAnimationFrame(() => window.scrollBy(0, this.$el.getBoundingClientRect().bottom - window.innerHeight));
             }
+        },
+        {{-- A warning or alert grew the composer while typing: keep the Log button on screen,
+             without scrolling the top of the composer under the sticky bars. --}}
+        composerHeight: 0,
+        composerResized() {
+            const height = this.minimumHeight();
+            const grew = height > this.composerHeight;
+            this.composerHeight = height;
+            this.fitToViewport();
+            if (!grew || this.aligning || !this.$el.contains(document.activeElement) || !window.matchMedia('(max-width: 639px)').matches) {
+                return;
+            }
+            requestAnimationFrame(() => {
+                const overflow = this.$el.getBoundingClientRect().bottom - window.innerHeight;
+                const stickyBottom = document.querySelector('[data-log-sticky-bar]')?.getBoundingClientRect().bottom ?? 0;
+                const room = this.$el.querySelector(':scope > [data-log-history]').getBoundingClientRect().bottom - stickyBottom;
+                if (overflow > 1 && room > 0) {
+                    window.scrollBy(0, Math.min(overflow, room));
+                }
+            });
+        },
+        {{-- The heading, the history at its smallest, and the composer: never let the composer spill out of the card --}}
+        minimumHeight() {
+            const history = this.$el.querySelector(':scope > [data-log-history]');
+            const others = [...this.$el.children].filter((child) => !child.hasAttribute('data-log-history'))
+                .reduce((sum, child) => sum + child.offsetHeight, 0);
+
+            return others + (parseFloat(getComputedStyle(history).minHeight) || 0) + this.$el.offsetHeight - this.$el.clientHeight;
         },
     }"
     x-init="
@@ -69,6 +97,8 @@ stop, with arrow keys between contacts (see roving-focus.js).
         observer.observe(document.body);
         observer.observe(document.querySelector('header.sticky') ?? document.body);
         observer.observe(document.querySelector('[data-weather-alert-sticky]') ?? document.body);
+        const composerObserver = new ResizeObserver(() => composerResized());
+        [...$el.children].filter((child) => !child.hasAttribute('data-log-history')).forEach((child) => composerObserver.observe(child));
         setTimeout(() => aligning = false, 1500);
     "
     @resize.window.debounce.150ms="fitToViewport()"
@@ -83,6 +113,7 @@ stop, with arrow keys between contacts (see roving-focus.js).
     {{-- History: stays pinned to the bottom so the newest QSO sits right above the input.
          Its contacts are one Tab stop; arrow keys move between them. --}}
     <div
+        data-log-history
         x-roving-focus
         class="group/log max-sm:flex-1 max-sm:min-h-28 sm:h-80 overflow-y-auto overflow-x-auto"
         x-data="{
