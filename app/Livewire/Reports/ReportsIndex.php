@@ -15,6 +15,7 @@ use App\Services\EventContextService;
 use App\Services\GotaCertificateService;
 use App\Support\EventSections;
 use App\Support\VolunteerHours;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
@@ -155,7 +156,7 @@ class ReportsIndex extends Component
     /**
      * People who operated the GOTA station, for printing their certificates.
      *
-     * @return list<array{key: string, name: string, callsign: ?string, contact_count: int}>
+     * @return list<array{key: string, name: string, first_name: string, callsign: ?string, contact_count: int}>
      */
     #[Computed]
     public function gotaOperators(): array
@@ -165,6 +166,62 @@ class ReportsIndex extends Component
         }
 
         return app(GotaCertificateService::class)->operators($this->config());
+    }
+
+    /**
+     * What the share dialog needs for one GOTA operator's certificate, or
+     * null when that operator has none.
+     *
+     * @return array{url: string, operator: string, filename: string, name: string, subject: string, body: string, can_email: bool}|null
+     */
+    public function gotaCertificateShare(string $operatorKey): ?array
+    {
+        Gate::authorize('view-reports');
+
+        $operator = $this->gotaOperator($operatorKey);
+
+        if ($operator === null) {
+            return null;
+        }
+
+        return [
+            ...app(GotaCertificateService::class)->share(
+                $this->config(),
+                route('reports.gota-certificates', ['operator' => $operator['key']]),
+                $operator['name'],
+                $operator['first_name'],
+                $operator['contact_count'],
+            ),
+            // Tells the dialog to name the operator when it sends.
+            'operator' => $operator['key'],
+        ];
+    }
+
+    /**
+     * Emails one GOTA operator's certificate, PDF attached, from the app's
+     * mail server.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public function emailGotaCertificate(string $email, string $operatorKey): array
+    {
+        Gate::authorize('view-reports');
+
+        $operator = $this->gotaOperator($operatorKey);
+
+        if ($operator === null) {
+            return ['ok' => false, 'message' => 'This operator doesn’t have any contacts on a certificate yet.'];
+        }
+
+        return app(GotaCertificateService::class)->email($this->config(), $operator['key'], $operator['first_name'], $email);
+    }
+
+    /**
+     * @return array{key: string, name: string, first_name: string, callsign: ?string, contact_count: int}|null
+     */
+    private function gotaOperator(string $operatorKey): ?array
+    {
+        return collect($this->gotaOperators)->firstWhere('key', $operatorKey);
     }
 
     /**

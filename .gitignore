@@ -41,3 +41,6 @@ coverage.xml
 /build/windows-downloads/
 /build/windows-vc-runtime/
 /dist/
+
+# Browser-test screenshots (Pest $page->screenshot)
+tests/Browser/Screenshots/

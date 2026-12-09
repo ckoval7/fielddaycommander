@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 /**
- * GOTA Certificate - Alpine.js component for the share dialog on the GOTA
- * logging screen.
+ * GOTA Certificate - Alpine.js component for the certificate share dialog
+ * on the GOTA logging screen and on Reports.
  *
- * open(certificate) takes what LoggingInterface::gotaCertificateShare()
- * returns: { url, filename, name, subject, body }.
+ * open(certificate) takes what the page's gotaCertificateShare() returns:
+ * { url, filename, name, subject, body, can_email }, plus `operator` on
+ * Reports, where Send has to say whose certificate to email.
  *
  * The phone share sheet (Web Share with a file) only exists on HTTPS, and
  * Safari only allows navigator.share() straight from a tap, so the PDF is
@@ -89,7 +90,8 @@ export default function gotaCertificate() {
             this.notice = '';
 
             try {
-                const result = await this.$wire.emailGotaCertificate(this.email);
+                const operator = this.certificate.operator ? [this.certificate.operator] : [];
+                const result = await this.$wire.emailGotaCertificate(this.email, ...operator);
 
                 if (result.ok) {
                     this.notice = result.message;

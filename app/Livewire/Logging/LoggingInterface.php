@@ -17,9 +17,7 @@ use App\Models\Contact;
 use App\Models\Event;
 use App\Models\Mode;
 use App\Models\OperatingSession;
-use App\Models\Setting;
 use App\Models\User;
-use App\Notifications\GotaCertificateMail;
 use App\Services\BandModeSwitchService;
 use App\Services\BandResolverService;
 use App\Services\DuplicateCheckService;
@@ -36,17 +34,20 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Component;
-use Throwable;
 
 class LoggingInterface extends Component
 {
     use HasContactForm, HasDuplicateDetection, HasParticipantWarning, HasRecentContactNumbers;
+
+    /**
+     * How long a session can sit without a contact before an operator coming
+     * back to it is asked to check the radio is still on this band and mode.
+     */
+    public const int BAND_MODE_CHECK_AFTER_SECONDS = 30 * 60;
 
     public OperatingSession $operatingSession;
 
@@ -310,6 +311,22 @@ class LoggingInterface extends Component
             : (int) OperatingSession::query()->whereKey($earlierIds)->sum('qso_count');
 
         return $earlier + (int) $this->operatingSession->qso_count;
+    }
+
+    /**
+     * Seconds since this session last confirmed its band and mode: when it
+     * started (a switch starts a new session) or its latest contact,
+     * whichever is later.
+     */
+    public function bandModeIdleSeconds(): int
+    {
+        $lastContactAt = $this->operatingSession->contacts()->max('qso_time');
+
+        $confirmedAt = collect([$this->operatingSession->start_time, $lastContactAt ? Carbon::parse($lastContactAt) : null])
+            ->filter()
+            ->max();
+
+        return $confirmedAt === null ? 0 : max(0, (int) $confirmedAt->diffInSeconds(appNow()));
     }
 
     /**
@@ -693,16 +710,18 @@ class LoggingInterface extends Component
             return null;
         }
 
-        $service = app(GotaCertificateService::class);
         $name = trim($this->gotaOperatorFirstName.' '.$this->gotaOperatorLastName);
         $key = GotaCertificateService::operatorKey($this->gotaOperatorUserId, $this->gotaOperatorFirstName, $this->gotaOperatorLastName);
 
         return [
-            'url' => route('logging.gota-certificate', ['operatingSession' => $this->operatingSession, 'operator' => $key]),
-            'filename' => $service->filename($config, $name !== '' ? $name : $this->gotaOperatorCallsign),
+            ...app(GotaCertificateService::class)->share(
+                $config,
+                route('logging.gota-certificate', ['operatingSession' => $this->operatingSession, 'operator' => $key]),
+                $name !== '' ? $name : $this->gotaOperatorCallsign,
+                $this->gotaOperatorFirstName,
+                $count,
+            ),
             'name' => $name,
-            ...$service->shareMessage($config, $this->gotaOperatorFirstName, $count),
-            'can_email' => $service->canEmail(),
         ];
     }
 
@@ -722,45 +741,17 @@ class LoggingInterface extends Component
         }
 
         $config = $this->operatingSession->station->eventConfiguration;
-        $service = app(GotaCertificateService::class);
-        $email = trim($email);
 
-        if (! $this->isGotaStation || $config === null || ! $service->canEmail()) {
-            return ['ok' => false, 'message' => 'This server can’t send email. Use Write an email instead.'];
+        if (! $this->isGotaStation || $config === null) {
+            return ['ok' => false, 'message' => 'This station can’t send certificates.'];
         }
 
-        if (Validator::make(['email' => $email], ['email' => ['required', 'email:rfc', 'max:255']])->fails()) {
-            return ['ok' => false, 'message' => 'Enter a valid email address.'];
-        }
-
-        // Keeps a shared station from becoming a way to send bulk mail.
-        if (! RateLimiter::attempt('gota-certificate-mail:'.auth()->id(), 10, fn () => true, 600)) {
-            return ['ok' => false, 'message' => 'Too many emails sent. Wait a few minutes, then try again.'];
-        }
-
-        $key = GotaCertificateService::operatorKey($this->gotaOperatorUserId, $this->gotaOperatorFirstName, $this->gotaOperatorLastName);
-        $rendered = $service->pdf($config, $key);
-
-        if ($rendered === null) {
-            return ['ok' => false, 'message' => 'This operator doesn’t have any contacts on a certificate yet.'];
-        }
-
-        $message = $service->message($config, $this->gotaOperatorFirstName, $this->gotaOperatorContactCount);
-
-        try {
-            Notification::route('mail', $email)->notifyNow(new GotaCertificateMail(
-                $message,
-                $rendered['pdf']->output(),
-                $rendered['filename'],
-                Setting::get('contact_email') ?: null,
-            ));
-        } catch (Throwable $exception) {
-            report($exception);
-
-            return ['ok' => false, 'message' => 'Couldn’t send the email. Check the mail settings, or use Write an email instead.'];
-        }
-
-        return ['ok' => true, 'message' => "Certificate sent to {$email}."];
+        return app(GotaCertificateService::class)->email(
+            $config,
+            GotaCertificateService::operatorKey($this->gotaOperatorUserId, $this->gotaOperatorFirstName, $this->gotaOperatorLastName),
+            $this->gotaOperatorFirstName,
+            $email,
+        );
     }
 
     #[Computed]

@@ -8,10 +8,13 @@ namespace App\Livewire\Settings;
 use App\Enums\GotaCertificateDesign;
 use App\Models\AuditLog;
 use App\Models\Setting;
+use App\Services\EventContextService;
+use App\Services\GotaCertificateService;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
 class SiteBranding extends Component
@@ -124,7 +127,25 @@ class SiteBranding extends Component
     {
         return view('livewire.settings.site-branding', [
             'certificateDesigns' => GotaCertificateDesign::cases(),
+            'certificateLogoUrl' => $this->certificateLogoUrl(),
         ]);
+    }
+
+    /**
+     * The logo to lay over the certificate previews: a new upload once it
+     * passes validation, else whatever the certificates themselves would use.
+     */
+    protected function certificateLogoUrl(): ?string
+    {
+        if ($this->new_logo instanceof TemporaryUploadedFile
+            && ! $this->getErrorBag()->has('new_logo')
+            && in_array($this->new_logo->getMimeType(), ['image/png', 'image/jpeg'], true)) {
+            return $this->new_logo->temporaryUrl();
+        }
+
+        return app(GotaCertificateService::class)->logoUrl(
+            app(EventContextService::class)->getEventConfiguration(),
+        );
     }
 
     /**

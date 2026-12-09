@@ -236,3 +236,27 @@ test('rejects an unknown GOTA certificate design', function () {
         ->call('save')
         ->assertHasErrors(['certificate_design']);
 });
+
+test('lays the club logo over the GOTA certificate previews', function () {
+    $file = UploadedFile::fake()->image('club.png', 300, 200);
+    $path = $file->storeAs('branding', 'logo-1.png', 'public');
+    Setting::set('site_logo_path', $path);
+
+    Livewire::test(SiteBranding::class)
+        ->assertSeeHtml('data-certificate-logo')
+        ->assertSeeHtml(Storage::disk('public')->url($path))
+        ->assertSeeHtml('top: '.GotaCertificateDesign::Woodland->logoBox()['top'].'%');
+});
+
+test('previews a newly chosen logo on the certificates before saving', function () {
+    $component = Livewire::test(SiteBranding::class)
+        ->set('new_logo', UploadedFile::fake()->image('new.png', 300, 200));
+
+    expect($component->viewData('certificateLogoUrl'))->toContain('livewire');
+});
+
+test('falls back to the default logo on the certificate previews', function () {
+    Livewire::test(SiteBranding::class)
+        ->assertSeeHtml('data-certificate-logo')
+        ->assertSeeHtml(asset('images/logo.png'));
+});

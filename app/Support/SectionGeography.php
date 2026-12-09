@@ -65,7 +65,53 @@ final class SectionGeography
         'MX' => [21.0, -100.5],
     ];
 
+    /**
+     * The state or province of each section whose name doesn't say it, so a
+     * certificate reads "Santa Clara Valley, California" rather than leaving
+     * someone to guess.
+     *
+     * @var array<string, string>
+     */
+    private const STATES = [
+        'NLI' => 'New York',
+        'EB' => 'California', 'LAX' => 'California', 'ORG' => 'California', 'SB' => 'California',
+        'SCV' => 'California', 'SDG' => 'California', 'SF' => 'California', 'SJV' => 'California',
+        'SV' => 'California',
+        'PAC' => 'Hawaii',
+        'GH' => 'Ontario',
+    ];
+
     private function __construct() {}
+
+    /**
+     * The state or province to add to a section's name, or null when the
+     * name already says it or the section isn't tied to one.
+     */
+    public static function state(?string $sectionCode, ?string $sectionName): ?string
+    {
+        $state = self::STATES[strtoupper((string) $sectionCode)] ?? null;
+
+        if ($state === null || str_contains((string) $sectionName, $state)) {
+            return null;
+        }
+
+        return $state;
+    }
+
+    /**
+     * A section's name for people to read, with its state or province added
+     * when the name doesn't already include it.
+     */
+    public static function placeName(?string $sectionCode, ?string $sectionName): ?string
+    {
+        if ($sectionName === null || trim($sectionName) === '') {
+            return null;
+        }
+
+        $state = self::state($sectionCode, $sectionName);
+
+        return $state !== null ? "{$sectionName}, {$state}" : $sectionName;
+    }
 
     /**
      * Approximate [latitude, longitude] of a section, or null when unknown.

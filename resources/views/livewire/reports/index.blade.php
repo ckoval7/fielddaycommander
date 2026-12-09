@@ -6,6 +6,9 @@
      Reports Hub — Page-scoped color system
      Named --reports-* to avoid collisions with scoring tokens
      ============================================================ --}}
+{{-- The style block sits inside the root element: Livewire takes the
+     first element as the component, and $wire only works inside it. --}}
+<div class="min-h-dvh" style="background-color: var(--reports-bg); color: var(--reports-text);">
 <style>
     :root {
         --reports-bg:           hsl(215, 20%, 97%);
@@ -62,7 +65,7 @@
         --reports-csv-bg:      hsl(222, 14%, 16%);
         --reports-csv-icon:    hsl(215, 18%, 66%);
 
-        --reports-section-bar: hsl(217, 80%, 58%);
+        --reports-section-bar: hsl(217, 80%, 62%);
 
         --reports-row-active:  hsl(38, 30%, 14%);
         --reports-row-hover:   hsl(222, 14%, 17%);
@@ -71,7 +74,6 @@
     }
 </style>
 
-<div class="min-h-dvh" style="background-color: var(--reports-bg); color: var(--reports-text);">
     <h1 class="text-2xl font-bold mb-6">Reports</h1>
 
     <x-slot:title>Reports</x-slot:title>
@@ -101,14 +103,14 @@
             {{ $this->event->eventConfiguration->callsign }}
         </span>
 
-        <span style="color: var(--reports-border);">|</span>
+        <span style="color: var(--reports-text-muted);">|</span>
 
         <span class="text-sm font-semibold uppercase tracking-wide"
               style="color: var(--reports-text-muted);">
             {{ $this->event->eventConfiguration->operatingClass?->name ?? 'Unknown Class' }}
         </span>
 
-        <span style="color: var(--reports-border);">·</span>
+        <span style="color: var(--reports-text-muted);">·</span>
 
         <span class="text-sm font-semibold uppercase tracking-wide"
               style="color: var(--reports-text-muted);">
@@ -116,7 +118,7 @@
         </span>
 
         @if ($this->event->eventConfiguration->club_name)
-            <span style="color: var(--reports-border);">·</span>
+            <span style="color: var(--reports-text-muted);">·</span>
             <span class="text-sm" style="color: var(--reports-text-muted);">
                 {{ $this->event->eventConfiguration->club_name }}
             </span>
@@ -451,16 +453,20 @@
                             {{ trans_choice(':count contact|:count contacts', $operator['contact_count']) }}
                         </div>
                     </div>
-                    <a href="{{ route('reports.gota-certificates', ['operator' => $operator['key']]) }}"
-                       target="_blank" rel="noopener"
-                       class="btn btn-sm btn-ghost shrink-0"
-                       aria-label="Open certificate for {{ $operator['name'] }}">
+                    <button type="button"
+                            class="btn btn-sm btn-ghost shrink-0"
+                            wire:loading.attr="disabled"
+                            wire:target="gotaCertificateShare"
+                            x-on:click="$dispatch('gota-certificate-open', await $wire.gotaCertificateShare(@js($operator['key'])))"
+                            aria-label="Certificate options for {{ $operator['name'] }}">
                         <x-mary-icon name="phosphor-certificate" class="w-4 h-4" />
                         Certificate
-                    </a>
+                    </button>
                 </li>
             @endforeach
         </ul>
+
+        <x-gota-certificate-dialog />
     </div>
     @endif
 

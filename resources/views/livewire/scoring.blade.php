@@ -126,11 +126,11 @@
                                     @foreach ($loggedBands as $band)
                                         <td class="py-2 text-center px-1 tabular-nums">
                                             @if ($row['cells'][$band->id] > 0)
-                                                <span class="font-bold" style="color: var(--score-headline);">
+                                                <span class="font-bold" style="color: var(--score-headline-sm);">
                                                     {{ $row['cells'][$band->id] }}
                                                 </span>
                                             @else
-                                                <span style="color: var(--score-text-muted); opacity: 0.4;">—</span>
+                                                <span style="color: var(--score-text-muted);">—</span>
                                             @endif
                                         </td>
                                     @endforeach
@@ -270,7 +270,7 @@
                     </thead>
                     <tbody>
                         @foreach ($this->powerMultiplierRules as $rule)
-                            <tr style="@if($rule['active']) font-weight: 700; color: var(--score-headline); @else color: var(--score-text-muted); @endif">
+                            <tr style="@if($rule['active']) font-weight: 700; color: var(--score-headline-sm); @else color: var(--score-text-muted); @endif">
                                 <td class="py-1 pr-3">{{ $rule['condition'] }}@if($rule['active'])<span class="sr-only"> (applies)</span>@endif</td>
                                 <td class="py-1 text-right font-mono">{{ $rule['multiplier'] }}</td>
                             </tr>
@@ -296,7 +296,7 @@
                         <span class="text-xs uppercase tracking-wide" style="color: var(--score-text-muted);">
                             Objectives Completed
                         </span>
-                        <span class="text-sm font-bold tabular-nums" style="color: var(--score-headline);">
+                        <span class="text-sm font-bold tabular-nums" style="color: var(--score-headline-sm);">
                             {{ $this->objectiveProgress['achieved'] }}/{{ $this->objectiveProgress['available'] }}
                             ({{ $this->objectiveProgress['percent'] }}%)
                         </span>
@@ -367,7 +367,7 @@
                         </div>
                         <div class="flex items-center gap-2 shrink-0">
                             <span class="text-xs tabular-nums font-semibold"
-                                  style="color: {{ $item['status'] !== 'unclaimed' ? 'var(--score-headline)' : 'var(--score-text-muted)' }};">
+                                  style="color: {{ $item['status'] !== 'unclaimed' ? 'var(--score-headline-sm)' : 'var(--score-text-muted)' }};">
                                 @if ($item['type']->objective_multiplier !== null)
                                     OM ×{{ $item['type']->objective_multiplier }}
                                 @elseif ($item['status'] === 'claimed')
@@ -416,7 +416,7 @@
                                     {{ $this->gotaContactCount }} contacts × 5 <x-points-unit />
                                 </div>
                             </div>
-                            <span class="text-xs tabular-nums font-semibold" style="color: var(--score-headline);">
+                            <span class="text-xs tabular-nums font-semibold" style="color: var(--score-headline-sm);">
                                 +{{ $this->gotaBonus }}
                             </span>
                         </div>
@@ -430,7 +430,7 @@
                                 </div>
                             </div>
                             @if ($this->gotaCoachBonus > 0)
-                                <span class="text-xs tabular-nums font-semibold" style="color: var(--score-headline);">+100</span>
+                                <span class="text-xs tabular-nums font-semibold" style="color: var(--score-headline-sm);">+100</span>
                             @else
                                 <span class="text-xs tabular-nums" style="color: var(--score-text-muted);">0</span>
                             @endif

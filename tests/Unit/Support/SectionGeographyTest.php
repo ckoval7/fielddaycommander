@@ -31,3 +31,14 @@ it('measures great-circle distance in miles', function () {
     expect($miles)->toEqualWithDelta(2450, 25)
         ->and(SectionGeography::miles([41.71, -72.73], [41.71, -72.73]))->toEqual(0.0);
 });
+
+it('adds the state or province when the section name leaves it out', function () {
+    expect(SectionGeography::placeName('SCV', 'Santa Clara Valley'))->toBe('Santa Clara Valley, California')
+        ->and(SectionGeography::placeName('nli', 'New York City-Long Island'))->toBe('New York City-Long Island')
+        ->and(SectionGeography::placeName('PAC', 'Pacific'))->toBe('Pacific, Hawaii')
+        ->and(SectionGeography::placeName('GH', 'Golden Horseshoe'))->toBe('Golden Horseshoe, Ontario')
+        ->and(SectionGeography::placeName('WPA', 'Western Pennsylvania'))->toBe('Western Pennsylvania')
+        ->and(SectionGeography::placeName('OH', 'Ohio'))->toBe('Ohio')
+        ->and(SectionGeography::placeName('DX', 'DX (International)'))->toBe('DX (International)')
+        ->and(SectionGeography::placeName('SCV', null))->toBeNull();
+});

@@ -78,11 +78,19 @@
         <x-slot:title>GOTA Certificate</x-slot:title>
 
         <fieldset>
-            <legend class="text-sm text-base-content/70 mb-3">Choose the artwork for your Field Day GOTA certificates. Your logo appears in the top-left corner.</legend>
+            <legend class="text-sm text-base-content/70 mb-3">Choose a design for your Field Day GOTA certificates. Each preview shows the logo the certificate will use.</legend>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 @foreach ($certificateDesigns as $design)
                     <label class="block cursor-pointer rounded-lg border-2 p-2 transition-colors has-[:checked]:border-primary has-[:checked]:bg-primary/5 border-base-300 active:bg-base-200">
-                        <img src="{{ $design->previewUrl() }}" alt="" class="w-full rounded border border-base-300" loading="lazy" width="480" height="371">
+                        @php($box = $design->logoBox())
+                        <span class="relative block">
+                            <img src="{{ $design->previewUrl() }}" alt="Sample {{ $design->label() }} certificate" class="w-full rounded border border-base-300" loading="lazy" width="960" height="742">
+                            @if ($certificateLogoUrl)
+                                <span class="absolute flex items-center justify-center" style="top: {{ $box['top'] }}%; left: {{ $box['left'] }}%; width: {{ $box['width'] }}%; height: {{ $box['height'] }}%;" data-certificate-logo>
+                                    <img src="{{ $certificateLogoUrl }}" alt="" class="object-contain" style="max-width: {{ $box['image_width'] }}%; max-height: {{ $box['image_height'] }}%;">
+                                </span>
+                            @endif
+                        </span>
                         <span class="mt-2 flex items-center gap-2 min-h-11">
                             <input type="radio" class="radio radio-primary" wire:model="certificate_design" value="{{ $design->value }}">
                             <span class="font-medium">{{ $design->label() }}</span>

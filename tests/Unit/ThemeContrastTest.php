@@ -123,8 +123,9 @@ test('scoring chips meet WCAG AA on their fills', function (string $theme) {
 })->with(['light', 'dark']);
 
 test('scoring text meets WCAG AA on the scoring backgrounds', function (string $theme) {
-    // The amber headline and warning colors are held to the 3:1 large-text minimum.
-    foreach (['text-muted' => 4.5, 'headline' => 3.0, 'warning' => 3.0] as $text => $minimum) {
+    // The amber headline and warning colors are held to the 3:1 large-text minimum;
+    // headline-sm is the amber for body-size text.
+    foreach (['text-muted' => 4.5, 'headline' => 3.0, 'headline-sm' => 4.5, 'warning' => 3.0] as $text => $minimum) {
         foreach (['bg', 'surface'] as $background) {
             expect(contrastRatio(colorsCssToken($theme, "--score-{$text}"), colorsCssToken($theme, "--score-{$background}")))
                 ->toBeGreaterThanOrEqual($minimum, "{$theme} score {$text} on {$background}");

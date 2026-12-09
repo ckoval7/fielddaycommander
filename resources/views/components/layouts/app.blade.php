@@ -455,11 +455,11 @@
         <div class="flex flex-col sm:flex-row items-center justify-center gap-x-3 gap-y-1">
             {{-- Screen readers read "26.10.13" as a date --}}
             <span>Field Day Commander {{ spoken('v'.config('app.version'), 'version '.str_replace('.', ' point ', config('app.version'))) }}</span>
-            <span class="hidden sm:inline text-base-content/30" aria-hidden="true">&middot;</span>
+            <span class="hidden sm:inline text-base-content/60" aria-hidden="true">&middot;</span>
             <span>Powered by Laravel {{ app()->version() }}</span>
-            <span class="hidden sm:inline text-base-content/30" aria-hidden="true">&middot;</span>
+            <span class="hidden sm:inline text-base-content/60" aria-hidden="true">&middot;</span>
             <a href="https://fielddaycommander.org/" target="_blank" rel="noopener noreferrer" class="link link-hover">Website</a>
-            <span class="hidden sm:inline text-base-content/30" aria-hidden="true">&middot;</span>
+            <span class="hidden sm:inline text-base-content/60" aria-hidden="true">&middot;</span>
             <a href="https://github.com/ckoval7/fielddaycommander" target="_blank" rel="noopener noreferrer" class="link link-hover">GitHub</a>
         </div>
     </footer>

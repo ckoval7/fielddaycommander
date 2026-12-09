@@ -8,6 +8,8 @@
         mode_id: {{ $operatingSession->mode_id }},
         power_watts: {{ $operatingSession->power_watts }},
         server_time_ms: {{ appNow()->getTimestampMs() }},
+        band_mode_idle_ms: {{ $this->bandModeIdleSeconds() * 1000 }},
+        band_mode_check_after_ms: {{ \App\Livewire\Logging\LoggingInterface::BAND_MODE_CHECK_AFTER_SECONDS * 1000 }},
         get submode() { return document.querySelector('[data-submode-input]')?.value?.trim() || null },
         is_gota: {{ $operatingSession->station->is_gota ? 'true' : 'false' }},
         exchange_example: @js($this->exchangeExample),
@@ -43,9 +45,9 @@
                     :modes="$this->switchModes"
                     :shortcuts="true"
                 />
-                <span class="text-base-content/30" aria-hidden="true">|</span>
+                <span class="text-base-content/60" aria-hidden="true">|</span>
                 <span class="text-base-content/70">{{ spokenWatts($operatingSession->power_watts) }}</span>
-                <span class="text-base-content/30" aria-hidden="true">|</span>
+                <span class="text-base-content/60" aria-hidden="true">|</span>
                 {{-- Optional sub-mode (e.g. FT8, SSTV); stays set between contacts. Mirrored in the mobile row. --}}
                 <input
                     id="log-submode"
@@ -259,91 +261,7 @@
                 @endif
             </div>
 
-            {{-- Share dialog for the GOTA operator's certificate. Ignored by
-                 Livewire so a re-render can't close it while it's open. --}}
-            <div wire:ignore x-data="gotaCertificate" x-on:gota-certificate-open.window="$event.detail && open($event.detail)">
-                <dialog x-ref="dialog" class="modal modal-bottom sm:modal-middle" aria-labelledby="gota-certificate-title">
-                    <div class="modal-box max-h-[90dvh] overflow-y-auto overscroll-contain pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-                        <form method="dialog">
-                            <button class="btn btn-sm btn-circle btn-ghost absolute end-2 top-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11" aria-label="Close">
-                                <x-icon name="phosphor-x" class="w-5 h-5" />
-                            </button>
-                        </form>
-
-                        <h3 id="gota-certificate-title" class="text-lg font-bold pe-10">
-                            Certificate for <span x-text="certificate?.name"></span>
-                        </h3>
-
-                        <div class="mt-4 flex flex-col gap-2">
-                            <button
-                                type="button"
-                                x-show="canShare"
-                                class="btn btn-primary w-full"
-                                x-bind:disabled="preparing || !file"
-                                x-on:click="share()"
-                            >
-                                <x-icon name="phosphor-share-network" class="w-5 h-5" />
-                                <span x-text="preparing ? 'Preparing PDF…' : 'Share'"></span>
-                            </button>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                <a x-bind:href="certificate?.url" target="_blank" rel="noopener" class="btn w-full">
-                                    <x-icon name="phosphor-printer" class="w-5 h-5" />
-                                    Open to print
-                                </a>
-                                <a x-bind:href="certificate?.url" x-bind:download="certificate?.filename" class="btn w-full">
-                                    <x-icon name="phosphor-download-simple" class="w-5 h-5" />
-                                    Download
-                                </a>
-                            </div>
-                        </div>
-
-                        <div class="mt-5 border-t border-base-300 pt-4">
-                            <label for="gota-certificate-email" class="label text-sm font-semibold">Operator’s email (optional)</label>
-                            <input
-                                id="gota-certificate-email"
-                                type="email"
-                                autocomplete="off"
-                                inputmode="email"
-                                autocapitalize="off"
-                                spellcheck="false"
-                                class="input w-full mt-1"
-                                placeholder="name@example.com"
-                                x-model="email"
-                                enterkeyhint="send"
-                                x-on:keydown.enter.prevent="certificate?.can_email && send()"
-                            />
-                            <div class="grid grid-cols-1 gap-2 mt-2" x-bind:class="certificate?.can_email && 'sm:grid-cols-2'">
-                                <button
-                                    type="button"
-                                    x-show="certificate?.can_email"
-                                    class="btn btn-primary w-full"
-                                    x-bind:disabled="sending || email.trim() === ''"
-                                    x-on:click="send()"
-                                >
-                                    <x-icon name="phosphor-paper-plane-tilt" class="w-5 h-5" />
-                                    <span x-text="sending ? 'Sending…' : 'Send'"></span>
-                                </button>
-                                <a x-bind:href="mailtoUrl" class="btn btn-outline w-full">
-                                    <x-icon name="phosphor-envelope-simple" class="w-5 h-5" />
-                                    Write an email
-                                </a>
-                            </div>
-                            <p class="text-sm text-base-content/70 mt-2" x-show="certificate?.can_email">
-                                Send emails the PDF from this server. Write an email opens a draft in your mail app. Download and attach the PDF to the draft.
-                            </p>
-                            <p class="text-sm text-base-content/70 mt-2" x-show="!certificate?.can_email">
-                                Write an email opens a draft in your mail app. Download and attach the PDF to the draft.
-                            </p>
-                            <p x-show="notice" x-text="notice" class="text-sm text-success mt-2 flex items-center gap-1" role="status"></p>
-                        </div>
-
-                        <p x-show="message" x-text="message" class="text-sm text-error mt-3" role="alert"></p>
-                    </div>
-                    <form method="dialog" class="modal-backdrop">
-                        <button>close</button>
-                    </form>
-                </dialog>
-            </div>
+            <x-gota-certificate-dialog />
         @endif
 
         {{-- Log: QSO history (oldest → newest) with the exchange input docked underneath, chat-style --}}
@@ -515,6 +433,37 @@
         </x-logging.qso-log>
 
         <x-logging.keyboard-shortcuts :live="true" :example-band="$this->switchExampleBand" />
+    </div>
+
+    {{-- Asks a returning operator to check the radio is still on this band and mode. Opened by contactQueue. --}}
+    <div wire:ignore>
+        <dialog
+            x-ref="bandModeCheck"
+            class="modal modal-bottom sm:modal-middle"
+            aria-labelledby="band-mode-check-title"
+            aria-describedby="band-mode-check-body"
+            @cancel.prevent="dismissBandModeCheck()"
+            data-band-mode-check
+        >
+            <div class="modal-box text-center pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+                <x-icon name="phosphor-radio" class="w-12 h-12 mx-auto text-warning" />
+                <h3 id="band-mode-check-title" class="font-bold text-lg mt-2">
+                    Still on <span class="font-mono">{{ $operatingSession->band?->name }} {{ $operatingSession->mode?->name }}</span>?
+                </h3>
+                <p id="band-mode-check-body" class="mt-2 text-sm">
+                    This session has been idle for
+                    <span x-text="bandModeIdleMinutes >= 120 ? Math.floor(bandModeIdleMinutes / 60) + ' hours' : bandModeIdleMinutes + ' minutes'"></span>.
+                    Check your radio before logging.
+                    <span x-show="bandModeHeldInput" x-cloak data-band-mode-held>Choose Yes to log this contact.</span>
+                </p>
+                <div class="modal-action flex-col-reverse sm:flex-row sm:justify-center gap-2">
+                    <button type="button" class="btn btn-ghost max-sm:w-full max-sm:ms-0" @click="changeBandMode()" data-band-mode-change>Change band or mode</button>
+                    <button type="button" class="btn btn-primary max-sm:w-full max-sm:ms-0" x-ref="bandModeConfirm" @click="confirmBandMode()" data-band-mode-confirm>
+                        Yes, still on {{ $operatingSession->band?->name }} {{ $operatingSession->mode?->name }}
+                    </button>
+                </div>
+            </div>
+        </dialog>
     </div>
 </div>
 </div>

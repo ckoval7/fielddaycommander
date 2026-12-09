@@ -178,6 +178,8 @@ tests/Browser/run.sh --filter='manage schedule'   # one screen, all widths
 tests/Browser/run.sh --filter='rows_selected'     # one interaction test
 ```
 
+A test that calls `$page->screenshot(...)` writes into `tests/Browser/Screenshots/`, which is gitignored: never commit or `git add -f` anything there. To keep one or show it to the user, copy it into the session scratchpad.
+
 When you add a screen, add its path to the `screens` dataset. When a state only appears after an action, add an interaction test like the logbook one. When a page has an intentional overlay that isn't a layout bug (like the sidebar scroll arrows), mark it `data-layout-audit-ignore` rather than loosening a check. Keep the scene deterministic: Faker is seeded, so a new random field shifts every name after it.
 
 The Docker and Playwright audit below is still useful for screenshots, WebKit, and the side-by-side before/after comparison.
@@ -190,7 +192,7 @@ Run this after any layout or styling change that touches more than one screen, a
 - `score.py` audits 28 screens on 7 profiles (phone 360, 390 and 844 landscape; tablet 810 and 1080; desktop 1280 and 1440) for sideways overflow, tap targets (44px on touch, 24px for checkboxes and on desktop), field text under 16px and script errors, and saves viewport screenshots. Env: `BASE`, `OUT` (results go to `score-$OUT.json`), `ROLE` (dev role switcher label such as `Operator`), `DEV` (one profile). Pass page paths as arguments to limit it.
 - `gutter.py` measures the median side inset of fields and text at 360 and 390px, and for anything past 30px prints the padded ancestors that put it there.
 
-Setup, from the main checkout (work dir `~/.cache/fdc-mobile-test`, since Docker can't see the scratchpad):
+Screenshots go outside the repo, never into a checkout. Docker can't see the session scratchpad, so the containers work in `~/.cache/fdc-mobile-test`, and you copy the results into the scratchpad to look at them. Setup, from the main checkout:
 
 ```bash
 W=~/.cache/fdc-mobile-test; mkdir -p $W/db; cp .claude/skills/mobile-ui/scripts/* $W/; mv $W/setup.php $W/db/; touch $W/db/app.sqlite; chmod -R 777 $W
@@ -206,7 +208,13 @@ docker exec fdc-pw python3 /work/gutter.py            # side insets
 docker exec -e OUT=after fdc-pw python3 /work/score.py # full audit
 ```
 
-For a before/after comparison, check out `dev` in a second worktree, `npm run build` there, and run a second server (`fdc-before`) that mounts the main checkout's `vendor/` at `/var/www/html/vendor` (a symlinked `vendor` makes Composer load the branch's classes). Remove the containers, network and worktree when done.
+Then copy the screenshots and results into the scratchpad (`$SCRATCH` is this session's scratchpad directory) and read them from there:
+
+```bash
+mkdir -p $SCRATCH/mobile-audit && cp -r $W/shots-* $W/*.json $SCRATCH/mobile-audit/
+```
+
+For a before/after comparison, check out `dev` in a second worktree, `npm run build` there, and run a second server (`fdc-before`) that mounts the main checkout's `vendor/` at `/var/www/html/vendor` (a symlinked `vendor` makes Composer load the branch's classes). Remove the containers, network and worktree when done, and `rm -rf ~/.cache/fdc-mobile-test` once the screenshots are in the scratchpad.
 
 Gotchas this recipe already works around, so don't undo them:
 
