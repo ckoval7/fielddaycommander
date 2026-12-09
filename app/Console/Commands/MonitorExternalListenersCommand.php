@@ -18,6 +18,10 @@ class MonitorExternalListenersCommand extends Command
 
     public function handle(ExternalLoggerManager $manager): int
     {
+        if (! ExternalLoggerManager::listenersAllowed()) {
+            return self::SUCCESS;
+        }
+
         $enabledSettings = ExternalLoggerSetting::where('is_enabled', true)->get();
 
         if ($enabledSettings->isEmpty()) {

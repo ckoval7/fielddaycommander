@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- If you host Field Day Commander, set `EXTERNAL_LOGGERS_ENABLED=false` in your environment (`.env` for Docker) or `externalLoggers.enabled: false` in your Helm values to turn off the server's listeners. Logging programs then connect only through Field Day Commander Relay, and **Import ADIF** still works.
+
 ## 26.12.1 - 2026-12-05
 
 ### Added

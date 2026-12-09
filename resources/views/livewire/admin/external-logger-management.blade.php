@@ -20,9 +20,15 @@
                     <p class="text-yellow-800 dark:text-yellow-200">No active event configuration. External loggers require an active event.</p>
                 </div>
             @else
-                <div class="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-700 rounded-lg p-4">
-                    <p class="text-red-800 dark:text-red-200"><strong>Security Notice:</strong> Keep UDP logging and the N3FJP TCP server on your private, firewalled club LAN. UDP logging is unauthenticated. N3FJP doesn't have a password, so anyone who can reach its port can add, edit, and delete contacts. Never forward these ports from the internet.</p>
-                </div>
+                @if ($listenersOff)
+                    <div class="bg-amber-50 dark:bg-amber-900/20 border border-amber-300 dark:border-amber-700 rounded-lg p-4">
+                        <p class="text-amber-800 dark:text-amber-200"><strong>Listeners are off on this server.</strong> Connect your logging programs through @can('enroll-relays')<a href="{{ route('relays.index') }}" class="underline font-medium">Field Day Commander Relay</a>.@else Field Day Commander Relay.@endcan You can still import ADIF files.</p>
+                    </div>
+                @else
+                    <div class="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-700 rounded-lg p-4">
+                        <p class="text-red-800 dark:text-red-200"><strong>Security Notice:</strong> Keep UDP logging and the N3FJP TCP server on your private, firewalled club LAN. UDP logging is unauthenticated. N3FJP doesn't have a password, so anyone who can reach its port can add, edit, and delete contacts. Never forward these ports from the internet.</p>
+                    </div>
+                @endif
                 {{-- N1MM Logger+ Section --}}
                 <div class="bg-white dark:bg-gray-800 shadow sm:rounded-lg p-3 sm:p-6">
                     <div class="flex items-center justify-between mb-4">
@@ -33,7 +39,8 @@
                         <button
                             role="switch" aria-checked="{{ $n1mmEnabled ? 'true' : 'false' }}"
                             wire:click="toggleN1mm"
-                            class="relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 {{ $n1mmEnabled ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-600' }} pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                            @disabled($listenersOff)
+                            class="relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 {{ $listenersOff ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer' }} {{ $n1mmEnabled ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-600' }} pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                         >
                             <span class="sr-only">Toggle N1MM Logger+ listener</span>
                             <span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out {{ $n1mmEnabled ? 'translate-x-5' : 'translate-x-0' }}"></span>
@@ -136,7 +143,7 @@
                                 max="65535"
                                 inputmode="numeric"
                                 class="input w-32"
-                                {{ $n1mmEnabled ? 'disabled' : '' }}
+                                {{ ($n1mmEnabled || $listenersOff) ? 'disabled' : '' }}
                             >
                             <span class="text-sm text-gray-500 dark:text-gray-400">Default: 12060</span>
                         </div>
@@ -170,7 +177,8 @@
                         <button
                             role="switch" aria-checked="{{ $wsjtxEnabled ? 'true' : 'false' }}"
                             wire:click="toggleWsjtx"
-                            class="relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 {{ $wsjtxEnabled ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-600' }} pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                            @disabled($listenersOff)
+                            class="relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 {{ $listenersOff ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer' }} {{ $wsjtxEnabled ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-600' }} pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                         >
                             <span class="sr-only">Toggle WSJT-X / JTDX listener</span>
                             <span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out {{ $wsjtxEnabled ? 'translate-x-5' : 'translate-x-0' }}"></span>
@@ -279,7 +287,7 @@
                                 max="65535"
                                 inputmode="numeric"
                                 class="input w-32"
-                                {{ $wsjtxEnabled ? 'disabled' : '' }}
+                                {{ ($wsjtxEnabled || $listenersOff) ? 'disabled' : '' }}
                             >
                             <span class="text-sm text-gray-500 dark:text-gray-400">Default: 2237</span>
                         </div>
@@ -314,7 +322,8 @@
                         <button
                             role="switch" aria-checked="{{ $udpAdifEnabled ? 'true' : 'false' }}"
                             wire:click="toggleUdpAdif"
-                            class="relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 {{ $udpAdifEnabled ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-600' }} pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                            @disabled($listenersOff)
+                            class="relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 {{ $listenersOff ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer' }} {{ $udpAdifEnabled ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-600' }} pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                         >
                             <span class="sr-only">Toggle UDP ADIF listener</span>
                             <span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out {{ $udpAdifEnabled ? 'translate-x-5' : 'translate-x-0' }}"></span>
@@ -417,7 +426,7 @@
                                 max="65535"
                                 inputmode="numeric"
                                 class="input w-32"
-                                {{ $udpAdifEnabled ? 'disabled' : '' }}
+                                {{ ($udpAdifEnabled || $listenersOff) ? 'disabled' : '' }}
                             >
                             <span class="text-sm text-gray-500 dark:text-gray-400">Default: 2238</span>
                         </div>
@@ -451,7 +460,8 @@
                             role="switch" aria-checked="{{ $n3fjpEnabled ? 'true' : 'false' }}"
                             wire:click="toggleN3fjp"
                             wire:loading.attr="disabled"
-                            class="relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 {{ $n3fjpEnabled ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-600' }} pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                            @disabled($listenersOff)
+                            class="relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 {{ $listenersOff ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer' }} {{ $n3fjpEnabled ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-600' }} pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                         >
                             <span class="sr-only">Toggle N3FJP listener</span>
                             <span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out {{ $n3fjpEnabled ? 'translate-x-5' : 'translate-x-0' }}"></span>
@@ -564,7 +574,7 @@
                                 max="65535"
                                 inputmode="numeric"
                                 class="input w-32"
-                                {{ $n3fjpEnabled ? 'disabled' : '' }}
+                                {{ ($n3fjpEnabled || $listenersOff) ? 'disabled' : '' }}
                             >
                             <span class="text-sm text-gray-500 dark:text-gray-400">Default: 1000</span>
                         </div>

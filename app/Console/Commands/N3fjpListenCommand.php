@@ -91,6 +91,12 @@ class N3fjpListenCommand extends Command implements ExternalLoggerListener
 
     public function handle(ExternalLoggerManager $manager, ExternalContactHandler $handler, N3fjpContactMapper $mapper): int
     {
+        if (! ExternalLoggerManager::listenersAllowed()) {
+            $this->error('External logger listeners are turned off on this server (EXTERNAL_LOGGERS_ENABLED=false).');
+
+            return self::FAILURE;
+        }
+
         $config = $this->option('event')
             ? EventConfiguration::find($this->option('event'))
             : EventConfiguration::where('is_active', true)->first();
