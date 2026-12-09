@@ -141,6 +141,7 @@ it('exposes section details without pointer tooltips', function () {
 });
 
 it('provides scoped headers in the landing band and mode grid', function () {
+    Livewire::withoutLazyLoading();
     Contact::factory()->create(['event_configuration_id' => $this->eventConfiguration->id]);
 
     $html = $this->get(route('public.landing'))->assertOk()->getContent();

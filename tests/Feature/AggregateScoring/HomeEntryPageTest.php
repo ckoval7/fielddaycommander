@@ -18,6 +18,7 @@ use App\Services\ClubAggregateService;
 use App\Services\EventContextService;
 use App\Services\LoggingWarningService;
 use App\Services\ParticipantCountService;
+use App\Services\SubmissionReportService;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -238,4 +239,22 @@ test('nobody is invited to a club event that is not taking home entries', functi
     app(AggregateEntryService::class)->configure($this->club, false, false);
 
     expect(app(AggregateEntryService::class)->joinableClubsFor($this->stranger))->toBeEmpty();
+});
+
+test('my field day shows the score without building the submission sheet', function () {
+    $this->mock(SubmissionReportService::class)->shouldNotReceive('getData');
+    $configuration = $this->entry->eventConfiguration;
+
+    $summary = Livewire::actingAs($this->member)
+        ->test(HomeEntryPage::class, ['event' => $this->entry])
+        ->instance()
+        ->summary;
+
+    expect($summary)->toBe([
+        'final_score' => $configuration->calculateFinalScore(),
+        'power_multiplier' => (int) $configuration->calculatePowerMultiplier(),
+        'entry_class' => $configuration->transmitter_count.$configuration->operatingClass->code,
+        'section' => $configuration->section->code,
+        'participant_count' => app(ParticipantCountService::class)->forConfiguration($configuration),
+    ]);
 });

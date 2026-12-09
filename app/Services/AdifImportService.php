@@ -260,6 +260,9 @@ class AdifImportService
             array_map(fn (Contact $contact) => $this->dupes->keyFor($contact), $created),
             quietly: true,
         );
+
+        // Inserted, merged and settled quietly, so the observer didn't clear the score.
+        ScoreCache::forget($import->event_configuration_id);
     }
 
     /**

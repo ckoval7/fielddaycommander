@@ -17,10 +17,12 @@ use App\Models\Station;
 use App\Scoring\Contracts\ImpliesObjectives;
 use App\Scoring\Dto\Nomenclature;
 use App\Scoring\Dto\ScoreBreakdown;
+use App\Scoring\Dto\ScoreSnapshot;
 use App\Scoring\Dto\ScoreTerm;
 use App\Scoring\RuleSetFactory;
 use App\Services\ClubAggregateService;
 use App\Services\EventContextService;
+use App\Services\ScoreCache;
 use App\Support\BroadcastChannels;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -108,25 +110,25 @@ class Scoring extends Component
     #[Computed]
     public function powerMultiplier(): int
     {
-        return $this->config()?->calculatePowerMultiplier() ?? 1;
+        return $this->snapshot?->powerMultiplier ?? 1;
     }
 
     #[Computed]
     public function qsoScore(): int
     {
-        return $this->config()?->calculateQsoScore() ?? 0;
+        return $this->snapshot?->qsoScore ?? 0;
     }
 
     #[Computed]
     public function gotaBonus(): int
     {
-        return $this->config()?->calculateGotaBonus() ?? 0;
+        return $this->snapshot?->gotaBonus ?? 0;
     }
 
     #[Computed]
     public function gotaCoachBonus(): int
     {
-        return $this->config()?->calculateGotaCoachBonus() ?? 0;
+        return $this->snapshot?->gotaCoachBonus ?? 0;
     }
 
     #[Computed]
@@ -152,13 +154,25 @@ class Scoring extends Component
     #[Computed]
     public function bonusScore(): int
     {
-        return $this->config()?->calculateBonusScore() ?? 0;
+        return $this->snapshot?->bonusScore ?? 0;
     }
 
     #[Computed]
     public function finalScore(): int
     {
-        return $this->config()?->calculateFinalScore() ?? 0;
+        return $this->snapshot?->total() ?? 0;
+    }
+
+    /**
+     * The score worked out once and shared with the dashboard widgets and My
+     * Field Day, or null with no config.
+     */
+    #[Computed]
+    public function snapshot(): ?ScoreSnapshot
+    {
+        $config = $this->config();
+
+        return $config === null ? null : app(ScoreCache::class)->forConfiguration($config);
     }
 
     /**
@@ -167,7 +181,7 @@ class Scoring extends Component
     #[Computed]
     public function breakdown(): ?ScoreBreakdown
     {
-        return $this->config()?->scoreBreakdown();
+        return $this->snapshot?->breakdown;
     }
 
     /**
@@ -390,9 +404,9 @@ class Scoring extends Component
             ? $this->config()->bonuses->keyBy('bonus_type_id')
             : collect();
 
-        $youthPoints = $this->config()?->calculateYouthBonus() ?? 0;
-        $emergencyPowerPoints = $this->config()?->calculateEmergencyPowerBonus() ?? 0;
-        $satellitePoints = $this->config()?->calculateSatelliteBonus() ?? 0;
+        $youthPoints = $this->snapshot?->youthBonus ?? 0;
+        $emergencyPowerPoints = $this->snapshot?->emergencyPowerBonus ?? 0;
+        $satellitePoints = $this->snapshot?->satelliteBonus ?? 0;
 
         $list = [];
 

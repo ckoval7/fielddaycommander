@@ -7,9 +7,9 @@ namespace App\Livewire\Components;
 
 use App\Models\Contact;
 use App\Models\Event;
+use App\Services\ScoreCache;
 use App\Support\StationMode;
 use Illuminate\Contracts\View\View;
-use Illuminate\Support\Facades\Cache;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -17,16 +17,11 @@ use Livewire\Component;
 /**
  * Every callsign at a linked site as a tab with its own QSO count and score,
  * over a panel with the picked callsign's live stats, for the public page.
- * One grouped count query per refresh; scores are cached briefly so a page
+ * One grouped count query per refresh; scores come from ScoreCache, so a page
  * left open on a Pi doesn't rescore on every poll.
  */
 class SiteCallsignStats extends Component
 {
-    /**
-     * Seconds a callsign's score is reused before it is worked out again.
-     */
-    private const int SCORE_CACHE_SECONDS = 30;
-
     #[Locked]
     public int $eventId;
 
@@ -129,11 +124,7 @@ class SiteCallsignStats extends Component
                 'event_id' => $sibling->id,
                 'callsign' => $configuration->callsign,
                 'qsos' => (int) ($qsoCounts[$configuration->id] ?? 0),
-                'score' => (int) Cache::remember(
-                    "public:site-callsign-score:{$configuration->id}",
-                    now()->addSeconds(self::SCORE_CACHE_SECONDS),
-                    fn (): int => $configuration->calculateFinalScore(),
-                ),
+                'score' => app(ScoreCache::class)->forConfiguration($configuration)->total(),
             ];
         })->values()->all();
     }

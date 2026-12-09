@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Scoring\DomainEvents\QsoLogged;
 use App\Scoring\Exceptions\UnknownRuleSet;
 use App\Services\NotificationService;
+use App\Services\ScoreCache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -111,14 +112,35 @@ class ContactObserver
             $this->forgetFirstContactAt($contact);
         }
 
+        $this->forgetScore($contact);
+
         event(new QsoLogged($contact, $contact->event_configuration_id));
     }
 
     public function deleted(Contact $contact): void
     {
         $this->forgetFirstContactAt($contact);
+        $this->forgetScore($contact);
 
         event(new QsoLogged($contact, $contact->event_configuration_id));
+    }
+
+    /**
+     * Clear the cached score for the contact's configuration and, when it
+     * moved, the one it left.
+     */
+    protected function forgetScore(Contact $contact): void
+    {
+        $previousId = $contact->getPrevious()['event_configuration_id'] ?? null;
+
+        ScoreCache::forget(
+            $contact->event_configuration_id,
+            $contact->relationLoaded('eventConfiguration') ? $contact->eventConfiguration?->event_id : null,
+        );
+
+        if ($previousId !== null && (int) $previousId !== (int) $contact->event_configuration_id) {
+            ScoreCache::forget((int) $previousId);
+        }
     }
 
     /**
