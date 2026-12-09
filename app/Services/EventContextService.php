@@ -108,11 +108,16 @@ class EventContextService extends ActiveEventService
         }
 
         if (! array_key_exists($club->id, $this->homeEntries)) {
+            $site = $club->siteEvent();
+
+            // The entry's club event is the site event in hand, so pages that
+            // show the club don't load it again.
             $this->homeEntries[$club->id] = Event::query()
-                ->where('club_event_id', $club->siteEvent()->id)
+                ->where('club_event_id', $site->id)
                 ->whereHas('eventConfiguration', fn ($query) => $query->where('owner_user_id', $userId))
                 ->with('eventConfiguration')
-                ->first();
+                ->first()
+                ?->setRelation('clubEvent', $site);
         }
 
         return $this->homeEntries[$club->id];

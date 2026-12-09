@@ -67,6 +67,11 @@ class EventContextSelector extends Component
 
         $homeEntry = $contextEvent->isHomeEntry() ? $contextEvent : $service->homeEntryUnder($site);
 
+        // A site with one call and no home entry has nothing to switch to.
+        if ($homeEntry === null && ! $site->hasSiteSiblings()) {
+            return new Collection;
+        }
+
         $siblings = $site->siblingEvents()
             ->when($homeEntry !== null, fn (Collection $events) => $events->push($homeEntry))
             ->filter(fn (Event $event): bool => $event->eventConfiguration !== null

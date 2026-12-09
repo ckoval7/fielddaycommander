@@ -5,6 +5,7 @@
 
 namespace App\View\Components;
 
+use App\Models\Event;
 use App\Models\EventConfiguration;
 use App\Models\Setting;
 use App\Services\EventContextService;
@@ -27,20 +28,37 @@ class AppBrand extends Component
 
     public ?string $tagline;
 
+    /**
+     * The event that owns $activeEvent, kept so its name is read without
+     * loading it back through the configuration.
+     */
+    protected ?Event $brandEvent;
+
     public function __construct()
     {
         $siteName = Setting::get('site_name');
         $siteTagline = Setting::get('site_tagline');
         $siteLogoPath = Setting::get('site_logo_path');
 
-        $contextConfiguration = app(EventContextService::class)->getContextEvent()?->eventConfiguration
-            ?? EventConfiguration::where('is_active', true)->latest('id')->first();
+        // Start from the context event already in memory, so its event and
+        // configuration aren't loaded again through each other.
+        $contextEvent = app(EventContextService::class)->getContextEvent();
+        $contextConfiguration = $contextEvent?->eventConfiguration;
+        $event = $contextConfiguration !== null ? $contextEvent : null;
+
+        if ($contextConfiguration === null) {
+            $contextConfiguration = EventConfiguration::where('is_active', true)->latest('id')->first();
+            $event = $contextConfiguration?->event;
+        }
 
         // The brand is the site's: every callsign at a linked site shows the
         // main event's callsign, logo and tagline. The countdown names the
         // callsign being worked.
-        $this->activeEvent = $contextConfiguration?->event?->siteEvent()->eventConfiguration
-            ?? $contextConfiguration;
+        $siteEvent = $event?->siteEvent();
+        $siteConfiguration = $siteEvent?->eventConfiguration;
+
+        $this->activeEvent = $siteConfiguration ?? $contextConfiguration;
+        $this->brandEvent = $siteConfiguration !== null ? $siteEvent : $event;
 
         $this->logoPath = $this->resolveLogoPath($siteLogoPath);
         $this->callsign = $this->resolveCallsign($siteName);
@@ -89,10 +107,8 @@ class AppBrand extends Component
      */
     protected function resolveEventName(?string $siteName): string
     {
-        $event = $this->activeEvent?->event;
-
-        if ($event !== null) {
-            return $event->siteDisplayName();
+        if ($this->brandEvent !== null) {
+            return $this->brandEvent->siteDisplayName();
         }
 
         if ($this->activeEvent) {

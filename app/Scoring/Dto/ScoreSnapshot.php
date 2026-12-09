@@ -33,19 +33,23 @@ final class ScoreSnapshot
      */
     public static function compute(EventConfiguration $config): self
     {
-        $breakdown = $config->scoreBreakdown();
+        // The breakdown's bonus total already works out the youth, emergency
+        // power and satellite bonuses, so the figures below reuse them.
+        return $config->withBonusesWorkedOutOnce(function () use ($config): self {
+            $breakdown = $config->scoreBreakdown();
 
-        return new self(
-            breakdown: $breakdown,
-            powerMultiplier: $breakdown->line('power_multiplier')?->value ?? (int) $config->calculatePowerMultiplier(),
-            qsoScore: $breakdown->line('qso_score')?->value ?? $config->calculateQsoScore(),
-            gotaBonus: $breakdown->line('gota_qso')?->value ?? $config->calculateGotaBonus(),
-            gotaCoachBonus: $breakdown->line('gota_coach')?->value ?? $config->calculateGotaCoachBonus(),
-            bonusScore: $breakdown->line('bonus_points')?->value ?? $config->calculateBonusScore(),
-            youthBonus: $config->calculateYouthBonus(),
-            emergencyPowerBonus: $config->calculateEmergencyPowerBonus(),
-            satelliteBonus: $config->calculateSatelliteBonus(),
-        );
+            return new self(
+                breakdown: $breakdown,
+                powerMultiplier: $breakdown->line('power_multiplier')?->value ?? (int) $config->calculatePowerMultiplier(),
+                qsoScore: $breakdown->line('qso_score')?->value ?? $config->calculateQsoScore(),
+                gotaBonus: $breakdown->line('gota_qso')?->value ?? $config->calculateGotaBonus(),
+                gotaCoachBonus: $breakdown->line('gota_coach')?->value ?? $config->calculateGotaCoachBonus(),
+                bonusScore: $breakdown->line('bonus_points')?->value ?? $config->calculateBonusScore(),
+                youthBonus: $config->calculateYouthBonus(),
+                emergencyPowerBonus: $config->calculateEmergencyPowerBonus(),
+                satelliteBonus: $config->calculateSatelliteBonus(),
+            );
+        });
     }
 
     public function total(): int

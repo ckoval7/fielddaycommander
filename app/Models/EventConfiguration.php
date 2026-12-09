@@ -33,6 +33,14 @@ class EventConfiguration extends Model
     /** Memoized RuleSet — resolved once per instance. */
     protected ?RuleSet $resolvedRuleSet = null;
 
+    /**
+     * Computed bonus points kept while withBonusesWorkedOutOnce() runs, by
+     * bonus code. Null outside it, so nothing is kept between scorings.
+     *
+     * @var array<string, int>|null
+     */
+    private ?array $bonusMemo = null;
+
     protected $fillable = [
         'event_id',
         'created_by_user_id',
@@ -861,6 +869,11 @@ class EventConfiguration extends Model
      */
     public function calculateYouthBonus(): int
     {
+        return $this->rememberBonus('youth_participation', fn (): int => $this->workOutYouthBonus());
+    }
+
+    private function workOutYouthBonus(): int
+    {
         $rules = $this->fieldDayRules();
 
         if (! $rules) {
@@ -895,6 +908,11 @@ class EventConfiguration extends Model
      * set to CommercialMains, or any contact was made while its station was.
      */
     public function calculateEmergencyPowerBonus(): int
+    {
+        return $this->rememberBonus('emergency_power', fn (): int => $this->workOutEmergencyPowerBonus());
+    }
+
+    private function workOutEmergencyPowerBonus(): int
     {
         $rules = $this->fieldDayRules();
         $bonusType = $rules?->bonus('emergency_power');
@@ -941,6 +959,11 @@ class EventConfiguration extends Model
      */
     public function calculateSatelliteBonus(): int
     {
+        return $this->rememberBonus('satellite_qso', fn (): int => $this->workOutSatelliteBonus());
+    }
+
+    private function workOutSatelliteBonus(): int
+    {
         $bonusType = $this->ruleSet()->bonus('satellite_qso');
 
         if (! $bonusType || ! $bonusType->is_active) {
@@ -965,6 +988,41 @@ class EventConfiguration extends Model
             ->exists();
 
         return $hasSatelliteContact ? (int) $bonusType->base_points : 0;
+    }
+
+    /**
+     * Run a scoring that asks for the computed bonuses more than once (the
+     * breakdown, then the snapshot's own figures) and work each out only
+     * once. The kept values are dropped when the callback returns, so a
+     * contact logged afterwards is always counted.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $callback
+     * @return T
+     */
+    public function withBonusesWorkedOutOnce(callable $callback): mixed
+    {
+        $outer = $this->bonusMemo;
+        $this->bonusMemo ??= [];
+
+        try {
+            return $callback();
+        } finally {
+            $this->bonusMemo = $outer;
+        }
+    }
+
+    /**
+     * @param  callable(): int  $workOut
+     */
+    private function rememberBonus(string $code, callable $workOut): int
+    {
+        if ($this->bonusMemo === null) {
+            return $workOut();
+        }
+
+        return $this->bonusMemo[$code] ??= $workOut();
     }
 
     /**

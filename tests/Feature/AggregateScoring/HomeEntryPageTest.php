@@ -23,6 +23,7 @@ use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Tests\Support\AggregateClub;
+use Tests\Support\RepeatedQueries;
 
 beforeEach(function () {
     foreach (['log-contacts', 'edit-events', 'enroll-relays', 'view-events'] as $permission) {
@@ -49,6 +50,28 @@ test('my field day shows the member their entry and the exact club name', functi
         ->assertSee('K1XYZ')
         ->assertSee('value="Podunk Hollow Radio Club"', false)
         ->assertSee(route('home-entry.cabrillo', $this->entry));
+});
+
+test('my field day loads each row once', function () {
+    $station = Station::factory()->create(['event_configuration_id' => $this->entry->eventConfiguration->id]);
+    $session = OperatingSession::factory()->create(['station_id' => $station->id, 'operator_user_id' => $this->member->id]);
+    Contact::factory()->count(3)->create([
+        'event_configuration_id' => $this->entry->eventConfiguration->id,
+        'operating_session_id' => $session->id,
+        'logger_user_id' => $this->member->id,
+    ]);
+
+    $this->actingAs($this->member);
+
+    // The header, the event switcher and its list of calls at the site each
+    // eager-load configurations for a different list of events, and the
+    // entry and the club event each load their (shared) event type.
+    $repeats = RepeatedQueries::during(fn () => $this->get(route('home-entry.show'))->assertOk(), [
+        'select * from "event_configurations" where "event_configurations"."event_id" in' => 3,
+        'select * from "event_types" where "event_types"."id" in' => 2,
+    ]);
+
+    expect($repeats)->toBe([]);
 });
 
 test('someone else cannot open a member entry', function () {
