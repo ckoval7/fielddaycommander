@@ -29,23 +29,6 @@
             }
         </style>
 
-        <details class="mb-6 rounded-lg border border-base-300 p-3">
-            <summary class="cursor-pointer font-semibold min-h-11 flex items-center">Section details</summary>
-            <ul class="mt-3 space-y-3" aria-label="Section details">
-                @foreach ($sectionData as $code => $section)
-                    <li wire:key="section-details-{{ $code }}" class="break-words">
-                        <span class="font-semibold">{{ $code }}: {{ $section['name'] }}</span>
-                        <span>{{ $section['count'] > 0 ? 'Worked' : 'Not worked' }} · {{ $section['count'] }} QSOs</span>
-                        <div class="text-sm text-base-content/70">
-                            Bands: {{ implode(', ', $section['bands']) ?: 'None' }}.
-                            Modes: {{ implode(', ', $section['modes']) ?: 'None' }}.
-                            Last worked: {{ ! empty($section['latestQsoTime']) ? toLocalTime(\Carbon\Carbon::createFromTimestamp($section['latestQsoTime']))->format('M j, Y H:i T') : 'Never' }}.
-                        </div>
-                    </li>
-                @endforeach
-            </ul>
-        </details>
-
         <x-card class="shadow-md">
             <div class="text-center mb-4">
                 <h2 class="text-xl font-bold">Section Map</h2>
