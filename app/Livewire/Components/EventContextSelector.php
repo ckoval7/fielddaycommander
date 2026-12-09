@@ -95,6 +95,13 @@ class EventContextSelector extends Component
             ->orderByDesc('start_time')
             ->get();
 
+        // Fill linkedEvents from this list so pickerName() needs no extra query.
+        $linkedByPrimary = $events->whereNotNull('linked_event_id')->groupBy('linked_event_id');
+        $events->each(fn (Event $event) => $event->setRelation(
+            'linkedEvents',
+            $linkedByPrimary->get($event->id, new Collection),
+        ));
+
         // Group events by status
         $grouped = [
             'active' => collect(),
