@@ -69,7 +69,7 @@ at an existing server through `externalDatabase` or `externalRedis`.
 | `signInLinks.keySecret` | Secret with a `SIGN_IN_LINK_KEY` for links signed by an outside service. | `""` |
 | `callsignLookup.hamdbUrl` | Base URL for call sign lookups (`HAMDB_URL`). Leave empty to use the Field Day Commander mirror (callsign.fieldday.tools). | `""` |
 | `reverb.enabled` | Run the Reverb WebSocket server for live updates. | `true` |
-| `externalLoggers.enabled` | Expose the UDP and N3FJP TCP ports for radio logging software. | `true` |
+| `externalLoggers.enabled` | Controls whether the chart exposes the UDP and N3FJP TCP ports and the app allows listeners to run. Set to `false` to connect logging programs only through Field Day Commander Relay. You can still import ADIF files. | `true` |
 | `externalLoggers.n3fjp.enabled` | Publish the N3FJP TCP port as a hostPort. | `true` |
 | `externalLoggers.n3fjp.port` | N3FJP TCP port. Must match the port in the admin UI. | `1000` |
 

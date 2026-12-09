@@ -66,6 +66,8 @@ class ExternalLoggerManagement extends Component
 
     private const NO_ACTIVE_EVENT_MESSAGE = 'No active event configuration.';
 
+    private const LISTENERS_OFF_MESSAGE = 'Listeners are off on this server. Connect your logging programs through Field Day Commander Relay.';
+
     public function mount(): void
     {
         $this->isDemoMode = (bool) config('demo.enabled');
@@ -76,6 +78,12 @@ class ExternalLoggerManagement extends Component
         }
 
         $this->eventConfigId = $config->id;
+
+        if (! $this->listenersAllowed()) {
+            $this->refreshStatus();
+
+            return;
+        }
 
         $setting = ExternalLoggerSetting::where('event_configuration_id', $config->id)
             ->where('listener_type', 'n1mm')
@@ -118,9 +126,7 @@ class ExternalLoggerManagement extends Component
 
     public function toggleN1mm(): void
     {
-        if ($this->isDemoMode) {
-            session()->flash('error', 'UDP listeners cannot be modified in demo mode.');
-
+        if ($this->refuseWhenListenersOff()) {
             return;
         }
 
@@ -159,7 +165,7 @@ class ExternalLoggerManagement extends Component
 
     public function restartProcess(): void
     {
-        if ($this->isDemoMode) {
+        if ($this->refuseWhenListenersOff()) {
             return;
         }
 
@@ -183,7 +189,7 @@ class ExternalLoggerManagement extends Component
     {
         $this->refreshStatus();
 
-        if ($this->isDemoMode || $this->eventConfigId === null) {
+        if ($this->eventConfigId === null || ! $this->listenersAllowed()) {
             return;
         }
 
@@ -230,7 +236,7 @@ class ExternalLoggerManagement extends Component
 
     public function updatePort(): void
     {
-        if ($this->isDemoMode) {
+        if ($this->refuseWhenListenersOff()) {
             return;
         }
 
@@ -263,9 +269,7 @@ class ExternalLoggerManagement extends Component
 
     public function toggleWsjtx(): void
     {
-        if ($this->isDemoMode) {
-            session()->flash('error', 'UDP listeners cannot be modified in demo mode.');
-
+        if ($this->refuseWhenListenersOff()) {
             return;
         }
 
@@ -304,7 +308,7 @@ class ExternalLoggerManagement extends Component
 
     public function restartWsjtxProcess(): void
     {
-        if ($this->isDemoMode) {
+        if ($this->refuseWhenListenersOff()) {
             return;
         }
 
@@ -326,7 +330,7 @@ class ExternalLoggerManagement extends Component
 
     public function updateWsjtxPort(): void
     {
-        if ($this->isDemoMode) {
+        if ($this->refuseWhenListenersOff()) {
             return;
         }
 
@@ -359,9 +363,7 @@ class ExternalLoggerManagement extends Component
 
     public function toggleUdpAdif(): void
     {
-        if ($this->isDemoMode) {
-            session()->flash('error', 'UDP listeners cannot be modified in demo mode.');
-
+        if ($this->refuseWhenListenersOff()) {
             return;
         }
 
@@ -400,7 +402,7 @@ class ExternalLoggerManagement extends Component
 
     public function restartUdpAdifProcess(): void
     {
-        if ($this->isDemoMode) {
+        if ($this->refuseWhenListenersOff()) {
             return;
         }
 
@@ -422,7 +424,7 @@ class ExternalLoggerManagement extends Component
 
     public function updateUdpAdifPort(): void
     {
-        if ($this->isDemoMode) {
+        if ($this->refuseWhenListenersOff()) {
             return;
         }
 
@@ -455,9 +457,7 @@ class ExternalLoggerManagement extends Component
 
     public function toggleN3fjp(): void
     {
-        if ($this->isDemoMode) {
-            session()->flash('error', 'The N3FJP server cannot be modified in demo mode.');
-
+        if ($this->refuseWhenListenersOff()) {
             return;
         }
 
@@ -494,7 +494,7 @@ class ExternalLoggerManagement extends Component
 
     public function restartN3fjpProcess(): void
     {
-        if ($this->isDemoMode) {
+        if ($this->refuseWhenListenersOff()) {
             return;
         }
 
@@ -519,7 +519,7 @@ class ExternalLoggerManagement extends Component
 
     public function updateN3fjpPort(): void
     {
-        if ($this->isDemoMode) {
+        if ($this->refuseWhenListenersOff()) {
             return;
         }
 
@@ -556,6 +556,7 @@ class ExternalLoggerManagement extends Component
 
         return view('livewire.admin.external-logger-management', [
             'hasActiveEvent' => $config !== null,
+            'listenersOff' => ! $this->listenersAllowed(),
             // Why the rulebook gives WSJT-X contacts no credit, if it does. Asks about a
             // representative FT8 contact, so the notice follows whichever rulebook bans
             // WSJT modes (e.g. WFD 2027).
@@ -563,9 +564,29 @@ class ExternalLoggerManagement extends Component
         ])->layout('components.layouts.app', ['title' => 'External Loggers']);
     }
 
+    private function listenersAllowed(): bool
+    {
+        return ExternalLoggerManager::listenersAllowed();
+    }
+
+    /**
+     * Stop an action when this server doesn't run listeners. Checked on the
+     * server because the grayed-out controls can still be called by hand.
+     */
+    private function refuseWhenListenersOff(): bool
+    {
+        if ($this->listenersAllowed()) {
+            return false;
+        }
+
+        session()->flash('error', self::LISTENERS_OFF_MESSAGE);
+
+        return true;
+    }
+
     private function refreshStatus(): void
     {
-        if ($this->eventConfigId === null) {
+        if ($this->eventConfigId === null || ! $this->listenersAllowed()) {
             $this->processStatus = 'stopped';
             $this->heartbeat = null;
             $this->wsjtxProcessStatus = 'stopped';
