@@ -76,7 +76,7 @@
             @endif
         </div>
 
-        <span class="text-2xl text-base-content/30 max-xl:hidden" aria-hidden="true">|</span>
+        <span class="text-2xl text-base-content/50 max-xl:hidden" aria-hidden="true">|</span>
 
         {{-- Countdown Label and Time --}}
         <div class="flex items-center gap-2 whitespace-nowrap">
@@ -88,7 +88,7 @@
             </span><span class="sr-only" @if($live) x-text="window.fdcSpokenDuration?.(countdown) ?? countdown" @endif>{{ spokenDuration($formattedCountdown.($state === 'ended' ? ' ago' : '')) }}</span>
         </div>
 
-        <span class="text-2xl text-base-content/30" aria-hidden="true">|</span>
+        <span class="text-2xl text-base-content/50" aria-hidden="true">|</span>
 
         {{-- Clocks --}}
         <div class="flex items-center gap-4 max-[1399px]:flex-col max-[1399px]:items-start max-[1399px]:gap-1 text-lg">

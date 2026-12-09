@@ -143,6 +143,7 @@
   /* Headline amber — the score number color */
   --score-headline:    hsl(38, 80%, 38%);   /* 3:1+ on newsprint, for large text */
   --score-headline-lg: hsl(38, 85%, 34%);   /* final score (largest text) */
+  --score-headline-sm: hsl(38, 80%, 30%);   /* amber at body size: 4.5:1+ on bg and surface */
 
   /* Status chips */
   --score-verified:    hsl(162, 55%, 30%);  /* teal — "verified" bonus */
@@ -245,6 +246,7 @@
 
   --score-headline:    hsl(40, 88%, 56%);   /* amber glows on charcoal */
   --score-headline-lg: hsl(40, 92%, 60%);   /* final score */
+  --score-headline-sm: hsl(40, 88%, 56%);   /* amber at body size */
 
   --score-verified:    hsl(162, 58%, 48%);  /* teal glow */
 

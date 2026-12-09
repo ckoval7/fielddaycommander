@@ -65,7 +65,7 @@
         --reports-csv-bg:      hsl(222, 14%, 16%);
         --reports-csv-icon:    hsl(215, 18%, 66%);
 
-        --reports-section-bar: hsl(217, 80%, 58%);
+        --reports-section-bar: hsl(217, 80%, 62%);
 
         --reports-row-active:  hsl(38, 30%, 14%);
         --reports-row-hover:   hsl(222, 14%, 17%);
@@ -103,14 +103,14 @@
             {{ $this->event->eventConfiguration->callsign }}
         </span>
 
-        <span style="color: var(--reports-border);">|</span>
+        <span style="color: var(--reports-text-muted);">|</span>
 
         <span class="text-sm font-semibold uppercase tracking-wide"
               style="color: var(--reports-text-muted);">
             {{ $this->event->eventConfiguration->operatingClass?->name ?? 'Unknown Class' }}
         </span>
 
-        <span style="color: var(--reports-border);">·</span>
+        <span style="color: var(--reports-text-muted);">·</span>
 
         <span class="text-sm font-semibold uppercase tracking-wide"
               style="color: var(--reports-text-muted);">
@@ -118,7 +118,7 @@
         </span>
 
         @if ($this->event->eventConfiguration->club_name)
-            <span style="color: var(--reports-border);">·</span>
+            <span style="color: var(--reports-text-muted);">·</span>
             <span class="text-sm" style="color: var(--reports-text-muted);">
                 {{ $this->event->eventConfiguration->club_name }}
             </span>

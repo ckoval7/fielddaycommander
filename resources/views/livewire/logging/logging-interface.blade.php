@@ -45,9 +45,9 @@
                     :modes="$this->switchModes"
                     :shortcuts="true"
                 />
-                <span class="text-base-content/30" aria-hidden="true">|</span>
+                <span class="text-base-content/60" aria-hidden="true">|</span>
                 <span class="text-base-content/70">{{ spokenWatts($operatingSession->power_watts) }}</span>
-                <span class="text-base-content/30" aria-hidden="true">|</span>
+                <span class="text-base-content/60" aria-hidden="true">|</span>
                 {{-- Optional sub-mode (e.g. FT8, SSTV); stays set between contacts. Mirrored in the mobile row. --}}
                 <input
                     id="log-submode"
