@@ -12,6 +12,8 @@ use App\Livewire\Hooks\ReportValidationFailures;
 use App\Models\Contact;
 use App\Models\EquipmentEvent;
 use App\Models\Event;
+use App\Models\EventBonus;
+use App\Models\EventConfiguration;
 use App\Models\GuestbookEntry;
 use App\Models\Image;
 use App\Models\Message;
@@ -27,6 +29,7 @@ use App\Observers\GuestbookEntryObserver;
 use App\Observers\ImageObserver;
 use App\Observers\MessageObserver;
 use App\Observers\OperatingSessionObserver;
+use App\Observers\ScoreInputObserver;
 use App\Observers\ShiftAssignmentObserver;
 use App\Observers\StationObserver;
 use App\Observers\W1awBulletinObserver;
@@ -218,6 +221,9 @@ class AppServiceProvider extends ServiceProvider
         OperatingSession::observe(OperatingSessionObserver::class);
         ShiftAssignment::observe(ShiftAssignmentObserver::class);
         Station::observe(StationObserver::class);
+        Station::observe(ScoreInputObserver::class);
+        EventBonus::observe(ScoreInputObserver::class);
+        EventConfiguration::observe(ScoreInputObserver::class);
         W1awBulletin::observe(W1awBulletinObserver::class);
     }
 

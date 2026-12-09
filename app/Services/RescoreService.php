@@ -85,6 +85,7 @@ class RescoreService
         });
 
         $config->forgetResolvedRuleSet();
+        ScoreCache::forget($config->id, $event->id);
 
         return [
             'rescored' => $rescored,

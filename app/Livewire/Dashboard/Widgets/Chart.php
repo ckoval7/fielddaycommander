@@ -29,6 +29,14 @@ class Chart extends Component
     use IsWidget;
 
     /**
+     * Every data source counts contacts.
+     */
+    protected function dataFollowsLog(): bool
+    {
+        return true;
+    }
+
+    /**
      * Supported chart types.
      *
      * @var array<string>
@@ -66,11 +74,6 @@ class Chart extends Component
         'last_12_hours' => 'Last 12 Hours',
         'event' => 'Entire Event',
     ];
-
-    /**
-     * Cache duration in seconds for chart data.
-     */
-    protected const CACHE_TTL = 5;
 
     /**
      * Chart.js payload mirrored to the client on every render.
@@ -125,13 +128,13 @@ class Chart extends Component
      * Fetch chart data from the active event's contacts.
      *
      * Returns Chart.js-ready data structure with labels and datasets.
-     * Results are cached for CACHE_TTL seconds using the widget cache key.
+     * Results are cached for cacheSeconds() using the widget cache key.
      *
      * @return array{labels: array<string>, datasets: array<array<string, mixed>>, chart_type: string, title: string, description: string}
      */
     public function getData(): array
     {
-        return Cache::remember($this->cacheKey(), self::CACHE_TTL, function () {
+        return Cache::remember($this->cacheKey(), $this->cacheSeconds(), function () {
             $dataSource = $this->config['data_source'] ?? 'qsos_per_hour';
             $chartType = $this->config['chart_type'] ?? 'bar';
             $timeRange = $this->config['time_range'] ?? 'event';

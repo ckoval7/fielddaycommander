@@ -672,27 +672,31 @@ describe('Caching', function () {
 
         $data1 = $component->instance()->getData();
 
-        // Create another contact after first data fetch
-        Contact::factory()->create([
+        // A contact written without model events doesn't clear the cache
+        Contact::withoutEvents(fn () => Contact::factory()->create([
             'event_configuration_id' => $this->eventConfig->id,
             'operating_session_id' => $session->id,
             'band_id' => $band->id,
             'mode_id' => $mode->id,
             'callsign' => 'K3CPK',
-        ]);
+        ]));
 
         $data2 = $component->instance()->getData();
 
-        // Should still return cached data (1 contact)
         expect($data1['items'])->toHaveCount(1)
             ->and($data2['items'])->toHaveCount(1);
 
-        // Move past the 3-second cache TTL and fetch again
-        $this->travel(4)->seconds();
+        // Logging a contact moves the event's data version on
+        Contact::factory()->create([
+            'event_configuration_id' => $this->eventConfig->id,
+            'operating_session_id' => $session->id,
+            'band_id' => $band->id,
+            'mode_id' => $mode->id,
+            'callsign' => 'N3FJP',
+        ]);
         $data3 = $component->instance()->getData();
 
-        // Now should return fresh data (2 contacts)
-        expect($data3['items'])->toHaveCount(2);
+        expect($data3['items'])->toHaveCount(3);
     });
 });
 

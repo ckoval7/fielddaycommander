@@ -336,8 +336,8 @@ test('chart caches results for 5 seconds', function () {
     $total1 = array_sum($data1['datasets'][0]['data'] ?? []);
     expect($total1)->toBe(3);
 
-    // Add more contacts
-    Contact::factory()->count(2)->create([
+    // Add more contacts without model events: nothing clears the cache
+    Contact::withoutEvents(fn () => Contact::factory()->count(2)->create([
         'event_configuration_id' => $eventConfig->id,
         'operating_session_id' => $session->id,
         'logger_user_id' => $user->id,
@@ -345,7 +345,7 @@ test('chart caches results for 5 seconds', function () {
         'mode_id' => $mode->id,
         'section_id' => $section->id,
         'is_duplicate' => false,
-    ]);
+    ]));
 
     // Second call - should return cached value
     $component2 = Livewire::test(Chart::class, [
@@ -359,6 +359,26 @@ test('chart caches results for 5 seconds', function () {
     $data2 = $component2->viewData('chartData');
     $total2 = array_sum($data2['datasets'][0]['data'] ?? []);
     expect($total2)->toBe(3); // Still cached value
+
+    // Logging a contact moves the event's data version on
+    Contact::factory()->create([
+        'event_configuration_id' => $eventConfig->id,
+        'operating_session_id' => $session->id,
+        'logger_user_id' => $user->id,
+        'band_id' => $band->id,
+        'mode_id' => $mode->id,
+        'section_id' => $section->id,
+        'is_duplicate' => false,
+    ]);
+
+    $data3 = Livewire::test(Chart::class, [
+        'config' => [
+            'chart_type' => 'bar',
+            'data_source' => 'qsos_per_band',
+        ],
+        'size' => 'normal',
+    ])->viewData('chartData');
+    expect(array_sum($data3['datasets'][0]['data'] ?? []))->toBe(6);
 });
 
 test('chart uses IsWidget trait', function () {

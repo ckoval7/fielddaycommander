@@ -13,6 +13,7 @@ use App\Models\Event;
 use App\Models\Mode;
 use App\Services\EventContextService;
 use App\Support\BroadcastChannels;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
@@ -38,6 +39,14 @@ class BandModeGrid extends Component
         $this->event = $forEventId !== null
             ? Event::with('eventConfiguration')->find($forEventId)
             : app(EventContextService::class)->getContextEvent();
+    }
+
+    /**
+     * Shown while the grid lazy-loads, at the grid's size.
+     */
+    public function placeholder(): View
+    {
+        return view('components.dashboard.widget-placeholder', ['type' => 'band-mode-grid']);
     }
 
     /**

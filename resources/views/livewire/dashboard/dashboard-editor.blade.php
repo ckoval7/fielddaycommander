@@ -308,7 +308,7 @@
                             @if($isVisible || $editMode)
                             @switch($widget['type'])
                                 @case('stat_card')
-                                    <livewire:dashboard.widgets.stat-card
+                                    <livewire:dashboard.widgets.stat-card lazy.bundle
                                         :config="$widget['config']"
                                         :widget-id="$widget['id']"
                                         size="normal"
@@ -317,7 +317,7 @@
                                     @break
 
                                 @case('chart')
-                                    <livewire:dashboard.widgets.chart
+                                    <livewire:dashboard.widgets.chart lazy.bundle
                                         :config="$widget['config']"
                                         :widget-id="$widget['id']"
                                         size="normal"
@@ -326,7 +326,7 @@
                                     @break
 
                                 @case('progress_bar')
-                                    <livewire:dashboard.widgets.progress-bar
+                                    <livewire:dashboard.widgets.progress-bar lazy.bundle
                                         :config="$widget['config']"
                                         :widget-id="$widget['id']"
                                         size="normal"
@@ -335,7 +335,7 @@
                                     @break
 
                                 @case('list_widget')
-                                    <livewire:dashboard.widgets.list-widget
+                                    <livewire:dashboard.widgets.list-widget lazy.bundle
                                         :config="$widget['config']"
                                         :widget-id="$widget['id']"
                                         size="normal"
@@ -353,7 +353,7 @@
                                     @break
 
                                 @case('info_card')
-                                    <livewire:dashboard.widgets.info-card
+                                    <livewire:dashboard.widgets.info-card lazy.bundle
                                         :config="$widget['config']"
                                         :widget-id="$widget['id']"
                                         size="normal"
@@ -362,7 +362,7 @@
                                     @break
 
                                 @case('feed')
-                                    <livewire:dashboard.widgets.feed
+                                    <livewire:dashboard.widgets.feed lazy.bundle
                                         :config="$widget['config']"
                                         :widget-id="$widget['id']"
                                         size="normal"
@@ -371,7 +371,7 @@
                                     @break
 
                                 @case('sections_worked')
-                                    <livewire:dashboard.widgets.sections-worked
+                                    <livewire:dashboard.widgets.sections-worked lazy.bundle
                                         :config="$widget['config']"
                                         :widget-id="$widget['id']"
                                         size="normal"
