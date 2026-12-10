@@ -154,6 +154,39 @@ test('reports page shows no warning when every contact is complete', function ()
         ->assertDontSee('needsAttention=only', false);
 });
 
+test('contacts a WFD 2027 rulebook gives no credit need attention', function () {
+    $winterFieldDay = EventType::firstOrCreate(['code' => 'WFD'], ['name' => 'Winter Field Day']);
+    $this->event->updateQuietly(['event_type_id' => $winterFieldDay->id, 'rules_version' => '2027']);
+    $satellite = Band::factory()->create(['name' => 'Satellite', 'is_satellite' => true]);
+
+    $ft8 = ($this->makeContact)(['callsign' => 'K1FT8', 'submode' => 'FT8', 'points' => 0]);
+    $relayed = ($this->makeContact)(['callsign' => 'K1SAT', 'band_id' => $satellite->id, 'points' => 0]);
+    ($this->makeContact)(['callsign' => 'K1OK', 'submode' => 'RTTY']);
+
+    $ids = Contact::query()->needsAttention($this->event->fresh())->pluck('id')->sort()->values()->all();
+    expect($ids)->toBe(collect([$ft8->id, $relayed->id])->sort()->values()->all());
+
+    Livewire::test(ReportsIndex::class)
+        ->assertSee('2 contacts need attention.');
+
+    Livewire::test(LogbookBrowser::class)
+        ->set('eventConfigurationId', $this->config->id)
+        ->set('needsAttention', 'only')
+        ->assertSee('K1FT8')
+        ->assertSee('K1SAT')
+        ->assertSee('no credit')
+        ->assertDontSee('K1OK');
+});
+
+test('a WSJT contact does not need attention under Field Day rules', function () {
+    ($this->makeContact)(['callsign' => 'K1FT8', 'submode' => 'FT8']);
+
+    expect(Contact::query()->needsAttention($this->event)->count())->toBe(0);
+
+    Livewire::test(ReportsIndex::class)
+        ->assertDontSee('need attention');
+});
+
 test('fixing band and mode in the contact editor removes it from the pool and prices it', function () {
     $contact = ($this->makeContact)(['callsign' => 'K1FIX', 'band_id' => null, 'mode_id' => null, 'points' => 0]);
 

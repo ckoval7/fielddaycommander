@@ -148,7 +148,7 @@
                     <span class="font-semibold">
                         {{ $this->contactsNeedingAttentionCount }} {{ str('contact')->plural($this->contactsNeedingAttentionCount) }} {{ $this->contactsNeedingAttentionCount === 1 ? 'needs' : 'need' }} attention.
                     </span>
-                    They're missing a band or mode, or were logged outside the event window. They earn no points and won't be in the Cabrillo log until you fix them.
+                    These contacts are missing a band or mode, fall outside the event window, or earn no credit under the event rules. They score 0 and are left out of the Cabrillo log.
                 </div>
                 <x-slot:actions class="flex-wrap max-sm:w-full">
                     <a href="{{ route('logbook.index', ['needsAttention' => 'only', 'event' => $event?->id]) }}" class="btn btn-sm">Review in logbook</a>

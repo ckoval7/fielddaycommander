@@ -6,6 +6,8 @@
 namespace App\Models;
 
 use App\Enums\PowerSource;
+use App\Scoring\Contracts\DeterminesContactCredit;
+use App\Scoring\RuleSetFactory;
 use Database\Factories\ContactFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -195,6 +197,11 @@ class Contact extends Model
      * band or mode (typically from an external logger), or logged outside
      * their event's start/end window. Cabrillo export skips both kinds.
      *
+     * With an event whose rulebook withholds credit from some contacts (WFD
+     * 2027 WSJT-mode and satellite contacts), those contacts are included too:
+     * they score 0 and stay out of the submitted log. The logbook flags them
+     * with its "no credit" badge rather than an attention reason.
+     *
      * A contact with no QSO time, or whose event has no window set, counts as
      * in the window, matching DuplicateCheckService.
      *
@@ -209,10 +216,15 @@ class Contact extends Model
     public function scopeNeedsAttention(Builder $query, ?Event $event = null): Builder
     {
         $operatingEndsAt = $event?->operatingEndsAt();
+        $creditRules = $event === null ? null : app(RuleSetFactory::class)->forEvent($event);
 
         return $query->withoutTrashed()->where(fn (Builder $problem) => $problem
             ->whereNull('band_id')
             ->orWhereNull('mode_id')
+            ->when(
+                $creditRules instanceof DeterminesContactCredit,
+                fn (Builder $noCredit) => $noCredit->orWhereNot(fn (Builder $creditable) => $creditRules->constrainToCreditable($creditable)),
+            )
             ->orWhere(fn (Builder $outOfWindow) => $event !== null
                 ? $outOfWindow
                     ->whereNotNull('qso_time')
