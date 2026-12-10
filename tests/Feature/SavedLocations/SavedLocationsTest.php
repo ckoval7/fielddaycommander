@@ -153,7 +153,7 @@ test('changing a picked location can save it as a new one', function () {
 
     $new = SavedLocation::where('name', 'Wethersfield')->firstOrFail();
     expect($this->location->fresh()->city)->toBe('Newington')
-        ->and($new->grid_square)->toBe('FN31PR')
+        ->and($new->grid_square)->toBe('FN31pr')
         ->and($this->config->fresh()->saved_location_id)->toBe($new->id);
 });
 
@@ -272,7 +272,7 @@ test('the save offer sits in the Event Location card, not at the end of the form
 
     expect($offer)->toBeGreaterThan(strpos($html, 'Event Location'))
         ->and($offer)->toBeGreaterThan(strpos($html, 'Talk-in Frequency'))
-        ->and($offer)->toBeLessThan(strpos($html, 'Station Configuration'));
+        ->and($offer)->toBeLessThan(strpos($html, 'data-step="visitors"'));
 });
 
 test('an existing event whose location is already saved shows no offer on load', function () {
@@ -362,4 +362,12 @@ test('a failed save does not make an untouched location look edited', function (
         ->call('save')
         ->assertHasErrors('name')
         ->assertSet('locationEdited', false);
+});
+
+test('a grid square is shown and saved with a lower-case subsquare', function () {
+    $form = editEvent($this->event)->set('gridSquare', 'fn31PR')->assertSet('gridSquare', 'FN31pr');
+    expect(collect($form->instance()->setupReview)->firstWhere('key', 'location')['lines'])->toContain('Grid FN31pr');
+
+    $form->call('save')->assertHasNoErrors();
+    expect($this->config->fresh()->grid_square)->toBe('FN31pr');
 });

@@ -29,7 +29,60 @@
         </x-alert>
     @endif
 
-    <form wire:submit="save" novalidate>
+    @php
+        $stepKeys = array_keys($this->setupSteps);
+        $nextStepLabel = $this->setupSteps[$stepKeys[$this->stepIndex + 1] ?? ''] ?? null;
+    @endphp
+    <nav aria-label="Setup steps">
+        <ul class="steps w-full" data-testid="setup-steps">
+            @foreach($this->setupSteps as $key => $label)
+                <li
+                    wire:key="setup-step-{{ $key }}"
+                    @class(['step relative max-sm:min-w-0', 'step-primary' => $loop->index <= $this->stepIndex])
+                    data-content="{{ $loop->index < $this->stepIndex ? '✓' : $loop->iteration }}"
+                    @if($key === $step) aria-current="step" @endif
+                >
+                    @if($key !== $step && $loop->index <= $furthestStep)
+                        {{-- On phones the labels are hidden and the button covers the whole step, circle included. --}}
+                        <button type="button" wire:click="goToStep('{{ $key }}')" class="link link-hover text-sm px-1 pointer-coarse:min-h-11 max-sm:absolute max-sm:inset-0 max-sm:z-10">
+                            <span class="max-sm:sr-only">{{ $label }}</span>
+                        </button>
+                    @else
+                        <span @class(['text-sm px-1 max-sm:sr-only', 'font-semibold' => $key === $step, 'text-base-content/70' => $key !== $step])>{{ $label }}</span>
+                    @endif
+                </li>
+            @endforeach
+        </ul>
+    </nav>
+
+    <div>
+        <h2 id="setup-step-heading" tabindex="-1" class="text-xl font-bold focus:outline-none">
+            Step {{ $this->stepIndex + 1 }} of {{ count($stepKeys) }}: {{ $this->setupSteps[$step] }}
+        </h2>
+        <p class="text-base-content/70 mt-1">
+            @switch($step)
+                @case('event')
+                    Choose an event type, then check the dates and scoring rules.
+                    @break
+                @case('station')
+                    Set up your entry and check your exchange.
+                    @break
+                @case('power')
+                    {{ $this->isWinterFieldDay ? 'Your power choices can count toward objectives. Winter Field Day doesn\'t use a power multiplier.' : 'Your power level and sources affect your multiplier and power bonuses.' }}
+                    @break
+                @case('location')
+                    Optional. Add coordinates for guestbook location checks. Weather alerts also need a state.
+                    @break
+                @case('visitors')
+                    Optional. Set your public event details and guestbook options.
+                    @break
+                @default
+                    Check your setup before saving.
+            @endswitch
+        </p>
+    </div>
+
+    <form wire:submit="submitStep" novalidate>
         @if($this->isSiteEntry && $this->siteMainEvent)
             <x-alert icon="phosphor-link" class="alert-info mb-6" data-testid="site-entry-note">
                 <div class="text-sm">
@@ -41,7 +94,31 @@
         @endif
 
         @unless($this->isSiteEntry)
-        <!-- Section 1: Event Information -->
+        <div @class(['hidden' => $step !== 'event']) data-step="event">
+        <fieldset class="mb-6" data-testid="event-type-choices">
+            <legend class="text-sm font-semibold mb-2">Event type <span class="text-error">*</span></legend>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                @foreach($this->eventTypeChoices as $type)
+                    <label wire:key="event-type-{{ $type['id'] }}" @class([
+                        'flex items-start gap-3 rounded-box border border-base-300 bg-base-100 p-4 has-[:checked]:border-primary has-[:checked]:bg-primary/5',
+                        'cursor-pointer' => ! $isLocked,
+                        'opacity-60 cursor-not-allowed' => $isLocked,
+                    ])>
+                        <input type="radio" class="radio radio-primary mt-0.5" wire:model.live="event_type_id" value="{{ $type['id'] }}" @disabled($isLocked) />
+                        <span class="min-w-0">
+                            <span class="block font-semibold">{{ $type['name'] }}</span>
+                            @if($type['hint'])
+                                <span class="block text-sm text-base-content/70 mt-1">{{ $type['hint'] }}</span>
+                            @endif
+                        </span>
+                    </label>
+                @endforeach
+            </div>
+            @error('event_type_id')
+                <p class="text-error text-sm mt-2">{{ $message }}</p>
+            @enderror
+        </fieldset>
+
         <x-card class="mb-6">
             <x-slot:title>Event Information</x-slot:title>
 
@@ -58,20 +135,6 @@
                     />
                 </div>
 
-                <div class="md:col-span-2">
-                    <x-select
-                        label="Event Type"
-                        wire:model.live="event_type_id"
-                        :options="$this->eventTypes"
-                        option-label="name"
-                        option-value="id"
-                        required
-                        icon="phosphor-tag"
-                        placeholder="Select event type"
-                        hint="Field Day, Winter Field Day, etc."
-                        :disabled="$isLocked"
-                    />
-                </div>
 
                 <div class="md:col-span-2">
                     <x-select
@@ -130,166 +193,13 @@
                     </div>
                 @endif
 
-                @if($this->offersEarlySetupChoice)
-                    <div class="col-span-full">
-                        <x-toggle
-                            label="Setup began before 1800 UTC Saturday"
-                            wire:model="setup_started_early"
-                            hint="Turn on for a 24-hour operating limit from the event's first contact, including GOTA. The event end may shorten this."
-                        />
-                    </div>
-                @elseif($this->hasFixedTwentyFourHourLimit)
-                    <div class="col-span-full flex items-start gap-2 text-sm text-base-content/70">
-                        <x-icon name="phosphor-clock" class="w-4 h-4 mt-0.5 shrink-0" />
-                        <span>Class {{ $this->selectedOperatingClass->code }} stations have 24 consecutive hours from the event's first contact, including GOTA. The event end may shorten this.</span>
-                    </div>
-                @endif
 
             </div>
         </x-card>
-
-        <!-- Section 2: Event Location -->
-        <x-card class="mb-6">
-            <x-slot:title>Event Location</x-slot:title>
-
-            <div class="space-y-4">
-                <p class="text-sm text-base-content/60">Location details are optional. Add the details that apply to your site.</p>
-
-                @can('viewAny', \App\Models\SavedLocation::class)
-                    <div data-testid="saved-location-picker">
-                        <x-select
-                            label="Saved location"
-                            wire:model.live="saved_location_id"
-                            :options="$this->savedLocations"
-                            option-label="name"
-                            option-value="id"
-                            icon="phosphor-map-pin"
-                            placeholder="None, type it in below"
-                            hint="Fills in the fields below. You can still change them for this event."
-                        />
-                        <a href="{{ route('saved-locations.index') }}" wire:navigate class="link text-sm inline-flex items-center min-h-11">Manage saved locations</a>
-                    </div>
-                @endcan
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <x-input
-                        label="Grid Square"
-                        wire:model.blur.live="gridSquare"
-                        autocomplete="off"
-                        autocapitalize="characters"
-                        autocorrect="off"
-                        spellcheck="false"
-                        icon="phosphor-map-trifold"
-                        placeholder="DM79"
-                        hint="Maidenhead locator, such as DM79 or DM79ab."
-                        maxlength="6"
-                    />
-
-                    <div></div>{{-- spacer --}}
-
-                    <x-input
-                        label="Latitude"
-                        wire:model.blur.live="latitude"
-                        type="number"
-                        step="0.0000001"
-                        min="-90"
-                        max="90"
-                        icon="phosphor-map-pin"
-                        placeholder="39.7392"
-                        hint="Decimal degrees (e.g. 39.7392). Used for weather forecasts, NWS alerts, and guestbook proximity check-in."
-                    />
-
-                    <x-input
-                        label="Longitude"
-                        wire:model.blur.live="longitude"
-                        type="number"
-                        step="0.0000001"
-                        min="-180"
-                        max="180"
-                        icon="phosphor-map-pin"
-                        placeholder="-104.9903"
-                        hint="Decimal degrees (e.g. -104.9903). Used for weather forecasts, NWS alerts, and guestbook proximity check-in."
-                    />
-
-                    <x-input
-                        label="City / Town"
-                        wire:model.blur.live="city"
-                        autocapitalize="words"
-                        icon="phosphor-buildings"
-                        placeholder="Denver"
-                        hint="Shown in auto-filled Section Manager messages as your place of origin."
-                    />
-
-                    <x-input
-                        label="State / Province"
-                        wire:model.blur.live="state"
-                        autocapitalize="characters"
-                        icon="phosphor-flag"
-                        placeholder="CO"
-                        hint="2-letter abbreviation. Shown in auto-filled Section Manager messages."
-                    />
-
-                    <x-input
-                        label="Talk-in Frequency"
-                        wire:model.blur.live="talk_in_frequency"
-                        icon="phosphor-broadcast"
-                        placeholder="146.52 MHz FM"
-                        hint="Frequency visitors can tune to for directions to your site."
-                        maxlength="50"
-                    />
-                </div>
-
-                {{-- Offered here, next to the fields it saves, so it isn't missed at the end of a long form. --}}
-                @if($this->locationOffer)
-                    <div class="border-t border-base-content/10 pt-4 space-y-3" data-testid="saved-location-offer">
-                        <h3 class="font-semibold">Saved Location</h3>
-
-                        @if($this->locationOffer === 'new')
-                            <x-checkbox
-                                label="Save this location for next time"
-                                wire:model.live="saveNewLocation"
-                                hint="Next year's event, or a second callsign at this site, can pick it instead of typing it again."
-                            />
-                        @else
-                            <fieldset>
-                                <legend class="text-sm font-medium mb-1">You changed the location from {{ $this->selectedSavedLocation?->name }}.</legend>
-                                <div class="flex flex-col">
-                                    <label class="flex items-center gap-3 cursor-pointer min-h-11">
-                                        <input type="radio" class="radio radio-sm" wire:model.live="changedLocationChoice" value="none" />
-                                        <span class="text-sm">Use the changes for this event only</span>
-                                    </label>
-                                    <label class="flex items-center gap-3 cursor-pointer min-h-11">
-                                        <input type="radio" class="radio radio-sm" wire:model.live="changedLocationChoice" value="update" />
-                                        <span class="text-sm">Also update {{ $this->selectedSavedLocation?->name }}</span>
-                                    </label>
-                                    <label class="flex items-center gap-3 cursor-pointer min-h-11">
-                                        <input type="radio" class="radio radio-sm" wire:model.live="changedLocationChoice" value="new" />
-                                        <span class="text-sm">Save as a new location</span>
-                                    </label>
-                                </div>
-                            </fieldset>
-                        @endif
-
-                        @if(($this->locationOffer === 'new' && $saveNewLocation) || ($this->locationOffer === 'changed' && $changedLocationChoice === 'new'))
-                            <x-input
-                                label="Location name"
-                                wire:model="newLocationName"
-                                autocapitalize="words"
-                                icon="phosphor-map-pin"
-                                placeholder="Riverside Park"
-                                maxlength="100"
-                                required
-                            />
-                        @endif
-
-                        <p class="text-sm text-base-content/70">Events that already used a saved location keep their own copy if it changes later.</p>
-                    </div>
-                @endif
-            </div>
-        </x-card>
+        </div>
         @endunless
 
-        <!-- Section 3: Station Configuration -->
+        <div @class(['hidden' => $step !== 'station']) data-step="station">
         <x-card class="mb-6">
             <x-slot:title>Station Configuration</x-slot:title>
 
@@ -316,7 +226,7 @@
                 @unless($this->isSiteEntry)
                 <x-select
                     label="ARRL/RAC Section"
-                    wire:model="section_id"
+                    wire:model.live="section_id"
                     :options="$this->sections"
                     option-label="name"
                     option-value="id"
@@ -327,31 +237,83 @@
                 />
                 @endunless
 
-                <x-select
-                    label="Operating Class"
-                    wire:model.live="operating_class_id"
-                    :options="$this->operatingClasses"
-                    option-label="name"
-                    option-value="id"
-                    required
-                    icon="phosphor-flag"
-                    placeholder="Select operating class"
-                    hint="{{ $event_type_id ? 'Choose your operating class' : 'Select event type first' }}"
-                    :disabled="!$event_type_id || $isLocked"
-                />
 
+
+            </div>
+
+            <fieldset class="mt-6" data-testid="operating-class-choices">
+                <legend class="text-sm font-semibold mb-1">Operating class <span class="text-error">*</span></legend>
+                @if($event_type_id)
+                    <p class="text-sm text-base-content/70 mb-3">Pick the class that fits where and how you set up.</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                        @foreach($this->operatingClassChoices as $class)
+                            <label wire:key="operating-class-{{ $class['id'] }}" @class([
+                                'flex items-start gap-3 rounded-box border border-base-300 bg-base-100 p-4 has-[:checked]:border-primary has-[:checked]:bg-primary/5',
+                                'cursor-pointer' => ! $isLocked,
+                                'opacity-60 cursor-not-allowed' => $isLocked,
+                            ])>
+                                <input type="radio" class="radio radio-primary mt-0.5" wire:model.live="operating_class_id" value="{{ $class['id'] }}" @disabled($isLocked) />
+                                <span class="min-w-0">
+                                    <span class="block font-semibold"><span class="font-mono">{{ $class['code'] }}</span>: {{ $class['title'] }}</span>
+                                    @if($class['hint'])
+                                        <span class="block text-sm text-base-content/70 mt-1">{{ $class['hint'] }}</span>
+                                    @endif
+                                    @if($class['allows_gota'])
+                                        <span class="block text-sm text-base-content/70 mt-1">GOTA station allowed.</span>
+                                    @endif
+                                </span>
+                            </label>
+                        @endforeach
+                    </div>
+                @else
+                    <p class="text-sm text-base-content/70">Go to Event and choose an event type.</p>
+                @endif
+                @error('operating_class_id')
+                    <p class="text-error text-sm mt-2">{{ $message }}</p>
+                @enderror
+            </fieldset>
+
+            <div class="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
                 <x-input
-                    label="Number of Transmitters"
-                    wire:model="transmitter_count"
+                    label="Simultaneous transmitters"
+                    wire:model.live.debounce.300ms="transmitter_count"
                     type="number"
+                    inputmode="numeric"
                     min="1"
                     max="99"
                     required
                     icon="phosphor-cell-signal-high"
-                    hint="Simultaneous transmitters (e.g., 2A = 2)"
+                    :hint="$this->isWinterFieldDay
+                        ? 'Count the rigs you can staff and transmit on at the same time.'
+                        : 'Count rigs that can transmit at the same time. In Class A, three rigs make 3A. GOTA and free VHF don\'t count.'"
                     :disabled="$isLocked"
                 />
+
+                @if($this->entryExchange)
+                    <div class="rounded-box border border-dashed border-base-300 p-3" data-testid="entry-exchange">
+                        <div class="text-sm text-base-content/70">Exchange preview</div>
+                        <div class="font-mono text-2xl font-bold break-all">{{ $this->entryExchange }}</div>
+                        <div class="text-sm text-base-content/70">Send this in each contact.</div>
+                    </div>
+                @endif
             </div>
+
+            @unless($this->isSiteEntry)
+                @if($this->offersEarlySetupChoice)
+                    <div class="mt-4">
+                        <x-toggle
+                            label="Setup began before 1800 UTC Saturday"
+                            wire:model="setup_started_early"
+                            hint="Turn on for a 24-hour operating limit from the event's first contact, including GOTA. The event end may shorten this."
+                        />
+                    </div>
+                @elseif($this->hasFixedTwentyFourHourLimit)
+                    <div class="mt-4 flex items-start gap-2 text-sm text-base-content/70">
+                        <x-icon name="phosphor-clock" class="w-4 h-4 mt-0.5 shrink-0" />
+                        <span>Class {{ $this->selectedOperatingClass->code }} stations have 24 consecutive hours from the event's first contact, including GOTA. The event end may shorten this.</span>
+                    </div>
+                @endif
+            @endunless
 
             @if($this->isWinterFieldDay)
                 <div class="collapse collapse-arrow bg-base-200 mt-4" data-testid="wfd-rules-guidance">
@@ -414,7 +376,7 @@
                     @if($mode === 'edit' && $eventId)
                         <p class="text-sm">
                             After saving, share the join link and approve members on
-                            <a href="{{ route('events.home-members', $eventId) }}" wire:navigate class="link">Members at home</a>.
+                            <a href="{{ route('events.home-members', $eventId) }}" target="_blank" rel="noopener" class="link">Members at home<span class="sr-only"> (opens in a new tab)</span></a>.
                         </p>
                     @else
                         <p class="text-sm">
@@ -425,8 +387,9 @@
             </div>
         </x-card>
         @endif
+        </div>
 
-        <!-- Section 4: Power Configuration -->
+        <div @class(['hidden' => $step !== 'power']) data-step="power">
         <x-card class="mb-6">
             <x-slot:title>
                 <div class="flex items-center justify-between">
@@ -557,7 +520,6 @@
             </div>
         </x-card>
 
-        <!-- Section 5: GOTA Station -->
         @if($this->allowsGota || $has_gota_station)
             <div id="gota-station" class="scroll-mt-20">
             <x-card class="mb-6">
@@ -602,23 +564,164 @@
                 The selected operating class does not permit a GOTA station.
             </x-alert>
         @endif
+        </div>
 
         @unless($this->isSiteEntry)
-        <!-- Public Visitors -->
+        <div @class(['hidden' => $step !== 'location']) data-step="location">
+        <x-card class="mb-6">
+            <x-slot:title>Event Location</x-slot:title>
+
+            <div class="space-y-4">
+                <p class="text-sm text-base-content/60">Location details are optional. Add the details that apply to your site.</p>
+
+                @can('viewAny', \App\Models\SavedLocation::class)
+                    {{-- Saved locations open in a new tab so the setup isn't lost; the list refreshes on return. --}}
+                    <div data-testid="saved-location-picker" x-data x-on:visibilitychange.document="if (! document.hidden) $wire.$refresh()">
+                        <x-select
+                            label="Saved location"
+                            wire:model.live="saved_location_id"
+                            :options="$this->savedLocations"
+                            option-label="name"
+                            option-value="id"
+                            icon="phosphor-map-pin"
+                            placeholder="None, type it in below"
+                            hint="Fills in the fields below. You can still change them for this event."
+                        />
+                        <a href="{{ route('saved-locations.index') }}" target="_blank" rel="noopener" class="link text-sm inline-flex items-center gap-1 min-h-11">Manage saved locations <x-icon name="phosphor-arrow-square-out" class="w-4 h-4" /><span class="sr-only">(opens in a new tab)</span></a>
+                    </div>
+                @endcan
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <x-input
+                        label="Grid Square"
+                        wire:model.blur.live="gridSquare"
+                        autocomplete="off"
+                        autocapitalize="none"
+                        autocorrect="off"
+                        spellcheck="false"
+                        icon="phosphor-map-trifold"
+                        placeholder="DM79"
+                        hint="Maidenhead locator, such as DM79 or DM79ab."
+                        maxlength="6"
+                    />
+
+                    <div></div>{{-- spacer --}}
+
+                    <x-input
+                        label="Latitude"
+                        wire:model.blur.live="latitude"
+                        type="number"
+                        step="0.0000001"
+                        min="-90"
+                        max="90"
+                        icon="phosphor-map-pin"
+                        placeholder="39.7392"
+                        hint="Decimal degrees (e.g. 39.7392). Used for weather forecasts, NWS alerts, and guestbook proximity check-in."
+                    />
+
+                    <x-input
+                        label="Longitude"
+                        wire:model.blur.live="longitude"
+                        type="number"
+                        step="0.0000001"
+                        min="-180"
+                        max="180"
+                        icon="phosphor-map-pin"
+                        placeholder="-104.9903"
+                        hint="Decimal degrees (e.g. -104.9903). Used for weather forecasts, NWS alerts, and guestbook proximity check-in."
+                    />
+
+                    <x-input
+                        label="City / Town"
+                        wire:model.blur.live="city"
+                        autocapitalize="words"
+                        icon="phosphor-buildings"
+                        placeholder="Denver"
+                        hint="Shown in auto-filled Section Manager messages as your place of origin."
+                    />
+
+                    <x-input
+                        label="State / Province"
+                        wire:model.blur.live="state"
+                        autocapitalize="characters"
+                        icon="phosphor-flag"
+                        placeholder="CO"
+                        hint="2-letter abbreviation. Shown in auto-filled Section Manager messages."
+                    />
+
+                    <x-input
+                        label="Talk-in Frequency"
+                        wire:model.blur.live="talk_in_frequency"
+                        icon="phosphor-broadcast"
+                        placeholder="146.52 MHz FM"
+                        hint="Frequency visitors can tune to for directions to your site."
+                        maxlength="50"
+                    />
+                </div>
+
+                {{-- Offered here, next to the fields it saves, so it isn't missed at the end of a long form. --}}
+                @if($this->locationOffer)
+                    <div class="border-t border-base-content/10 pt-4 space-y-3" data-testid="saved-location-offer">
+                        <h3 class="font-semibold">Saved Location</h3>
+
+                        @if($this->locationOffer === 'new')
+                            <x-checkbox
+                                label="Save this location for next time"
+                                wire:model.live="saveNewLocation"
+                                hint="Next year's event, or a second callsign at this site, can pick it instead of typing it again."
+                            />
+                        @else
+                            <fieldset>
+                                <legend class="text-sm font-medium mb-1">You changed the location from {{ $this->selectedSavedLocation?->name }}.</legend>
+                                <div class="flex flex-col">
+                                    <label class="flex items-center gap-3 cursor-pointer min-h-11">
+                                        <input type="radio" class="radio radio-sm" wire:model.live="changedLocationChoice" value="none" />
+                                        <span class="text-sm">Use the changes for this event only</span>
+                                    </label>
+                                    <label class="flex items-center gap-3 cursor-pointer min-h-11">
+                                        <input type="radio" class="radio radio-sm" wire:model.live="changedLocationChoice" value="update" />
+                                        <span class="text-sm">Also update {{ $this->selectedSavedLocation?->name }}</span>
+                                    </label>
+                                    <label class="flex items-center gap-3 cursor-pointer min-h-11">
+                                        <input type="radio" class="radio radio-sm" wire:model.live="changedLocationChoice" value="new" />
+                                        <span class="text-sm">Save as a new location</span>
+                                    </label>
+                                </div>
+                            </fieldset>
+                        @endif
+
+                        @if(($this->locationOffer === 'new' && $saveNewLocation) || ($this->locationOffer === 'changed' && $changedLocationChoice === 'new'))
+                            <x-input
+                                label="Location name"
+                                wire:model="newLocationName"
+                                autocapitalize="words"
+                                icon="phosphor-map-pin"
+                                placeholder="Riverside Park"
+                                maxlength="100"
+                                required
+                            />
+                        @endif
+
+                        <p class="text-sm text-base-content/70">Events that already used a saved location keep their own copy if it changes later.</p>
+                    </div>
+                @endif
+            </div>
+        </x-card>
+        </div>
+
+        <div @class(['hidden' => $step !== 'visitors']) data-step="visitors">
         <x-card class="mb-6">
             <x-slot:title>Public Visitors</x-slot:title>
 
-            <div class="collapse collapse-arrow bg-base-200" data-testid="public-visitors-section">
-                <input type="checkbox" aria-label="Toggle public visitor details" @checked($is_open_to_public) />
-                <div class="collapse-title text-sm font-medium">
-                    Optional details for visitors (shown on the public landing page)
-                </div>
-                <div class="collapse-content space-y-4">
-                    <x-toggle
-                        label="Open to the public"
-                        wire:model.live="is_open_to_public"
-                        hint="Visitors are welcome. Details below are published only when this is on."
-                    />
+            <div class="space-y-4" data-testid="public-visitors-section">
+                <x-toggle
+                    label="Open to the public"
+                    wire:model.live="is_open_to_public"
+                    hint="Visitors are welcome. Details below are published only when this is on."
+                />
+
+                {{-- The details only matter once the site is open, so they appear with the toggle. --}}
+                <div @class(['space-y-4', 'hidden' => ! $is_open_to_public]) data-testid="public-visitor-details">
 
                     <x-textarea
                         label="Directions / how to find us"
@@ -677,7 +780,6 @@
             </div>
         </x-card>
 
-        <!-- Section 6: Guestbook Settings -->
         <x-card class="mb-6">
             <x-slot:title>Guestbook Settings</x-slot:title>
 
@@ -724,35 +826,72 @@
                         </div>
                     </div>
 
-                    <x-textarea
-                        label="Local Subnets (Optional)"
-                        wire:model.blur.live="guestbook_local_subnets"
-                        rows="4"
-                        icon="phosphor-globe"
-                        :placeholder="'192.168.1.0/24'.PHP_EOL.'10.0.0.0/8'"
-                        hint="Enter one network per line in CIDR notation, such as 192.168.1.0/24 or fd00::/64. Visitors on these networks start on In Person without sharing their location."
-                    />
+                    <div class="collapse collapse-arrow bg-base-200">
+                        <input type="checkbox" aria-label="Toggle local network settings" />
+                        <div class="collapse-title text-sm font-medium">Guestbook local networks</div>
+                        <div class="collapse-content">
+                            <x-textarea
+                                label="Local Subnets (Optional)"
+                                wire:model.blur.live="guestbook_local_subnets"
+                                rows="4"
+                                icon="phosphor-globe"
+                                :placeholder="'192.168.1.0/24'.PHP_EOL.'10.0.0.0/8'"
+                                hint="Enter one network per line in CIDR notation, such as 192.168.1.0/24 or fd00::/64. Visitors on these networks start on In Person without sharing their location."
+                            />
+                        </div>
+                    </div>
                 @endif
             </div>
         </x-card>
+        </div>
         @endunless
 
-        <!-- Submit Actions -->
-        <div class="flex justify-end gap-3">
-            <x-button
-                label="Cancel"
-                icon="phosphor-x"
-                class="btn-ghost"
-                link="{{ route('events.index') }}"
-                wire:navigate
-            />
-            <x-button
-                type="submit"
-                label="{{ $mode === 'edit' ? 'Update Event' : 'Create Event' }}"
-                icon="phosphor-check"
-                class="btn-primary"
-                spinner="save"
-            />
+        <div @class(['hidden' => $step !== 'review']) data-step="review">
+        <x-card class="mb-6" data-testid="setup-review">
+            <x-slot:title>Review</x-slot:title>
+            <dl class="divide-y divide-base-300">
+                @foreach($this->setupReview as $row)
+                    <div wire:key="review-{{ $row['key'] }}" class="flex items-start gap-3 py-3" data-review-row="{{ $row['key'] }}">
+                        <dt class="w-20 sm:w-28 shrink-0 text-sm font-semibold text-base-content/70 pt-0.5">{{ $row['label'] }}</dt>
+                        <dd class="flex-1 min-w-0 break-words">
+                            @foreach($row['lines'] as $line)
+                                <div>{{ $line }}</div>
+                            @endforeach
+                        </dd>
+                        <x-button label="Edit" class="btn-ghost btn-sm shrink-0" wire:click="goToStep('{{ $row['step'] }}')" aria-label="Edit {{ strtolower($row['label']) }}" />
+                    </div>
+                @endforeach
+            </dl>
+            @if($mode !== 'edit')
+                <p class="text-sm text-base-content/70 mt-4">The event type, callsign, class, and power lock when the event starts or you log your first contact, whichever comes first. You can still edit the name, section, and end time.</p>
+            @endif
+        </x-card>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-base-300 pt-4">
+            @if($this->stepIndex > 0)
+                <x-button label="Back" icon="phosphor-arrow-left" class="btn-ghost" wire:click="previousStep" />
+            @else
+                <span></span>
+            @endif
+            <div class="flex flex-wrap justify-end gap-3">
+                @if($mode === 'edit')
+                    @if($nextStepLabel)
+                        <x-button
+                            label="Next: {{ $nextStepLabel }}"
+                            icon-right="phosphor-arrow-right"
+                            class="btn-outline"
+                            wire:click="nextStep"
+                            spinner="nextStep"
+                        />
+                    @endif
+                    <x-button type="submit" label="Update Event" icon="phosphor-check" class="btn-primary" spinner="submitStep" />
+                @elseif($nextStepLabel)
+                    <x-button type="submit" label="Next: {{ $nextStepLabel }}" icon-right="phosphor-arrow-right" class="btn-primary" spinner="submitStep" />
+                @else
+                    <x-button type="submit" label="Create Event" icon="phosphor-check" class="btn-primary" spinner="submitStep" />
+                @endif
+            </div>
         </div>
     </form>
 

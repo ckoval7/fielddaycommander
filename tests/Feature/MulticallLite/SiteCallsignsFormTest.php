@@ -12,6 +12,7 @@ use App\Models\EventConfiguration;
 use App\Models\EventType;
 use App\Models\GuestbookEntry;
 use App\Models\OperatingClass;
+use App\Models\Section;
 use App\Models\Shift;
 use App\Models\ShiftRole;
 use App\Models\User;
@@ -326,6 +327,12 @@ describe('a linked callsign\'s own form', function () {
             ->assertDontSeeHtml('data-testid="site-callsigns"');
     });
 
+    test('has only the Station, Power and Review steps', function () {
+        $form = siteForm($this->entry)->assertSet('step', 'station');
+
+        expect(array_keys($form->instance()->setupSteps))->toBe(['station', 'power', 'review']);
+    });
+
     test('saves its own settings but always keeps the main event\'s shared ones', function () {
         siteForm($this->entry)
             ->set('max_power_watts', 5)
@@ -439,4 +446,25 @@ test('the events list shows every callsign on its site\'s row', function () {
     expect($events->pluck('id')->all())->toContain($this->primary->id)->not->toContain($entry->id);
 
     Livewire::test(EventsList::class)->assertSee('W1AW, K1ABC');
+});
+
+test('the Review step lists the other callsigns at the site after Station', function () {
+    linkedEntry($this->primary, 'K1ABC', ['operating_class_id' => $this->classD->id, 'transmitter_count' => 1]);
+    $form = withSiteRow(siteForm($this->primary), 'n1trd', $this->classA->id, 'n1gta');
+    $section = Section::find($form->get('section_id'))->code;
+
+    $review = collect($form->instance()->setupReview);
+    $siteRow = $review->firstWhere('key', 'site-callsigns');
+
+    expect($review->pluck('key')->all())->toBe(['event', 'station', 'site-callsigns', 'power', 'location', 'visitors'])
+        ->and($siteRow['step'])->toBe('station')
+        ->and($siteRow['lines'])->toBe(["K1ABC 1D {$section}", "N1TRD 2A {$section}, GOTA N1GTA"]);
+
+    $form->call('goToStep', 'review')->assertSee('More callsigns')->assertSee("N1TRD 2A {$section}, GOTA N1GTA");
+});
+
+test('the Review step has no other callsigns row for a single callsign', function () {
+    $review = collect(siteForm($this->primary)->instance()->setupReview);
+
+    expect($review->pluck('key'))->not->toContain('site-callsigns');
 });

@@ -7,6 +7,7 @@ namespace App\Livewire\SavedLocations;
 
 use App\Models\SavedLocation;
 use App\Models\Section;
+use App\Support\AdvancedContactFields;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -115,6 +116,7 @@ class SavedLocationsList extends Component
         $this->name = SavedLocation::tidyName($this->name);
 
         $validated = $this->validate();
+        $validated['grid_square'] = filled($validated['grid_square'] ?? null) ? AdvancedContactFields::formatGrid(trim($validated['grid_square'])) : null;
         $validated['guestbook_local_subnets'] = SavedLocation::subnetsFromText($validated['guestbook_local_subnets'] ?? null);
         $validated['guestbook_detection_radius'] ??= 500;
 
