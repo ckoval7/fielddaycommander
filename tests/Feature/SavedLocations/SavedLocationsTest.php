@@ -401,6 +401,18 @@ test('a typed grid square fills in blank coordinates and keeps them in step', fu
         ->assertSet('longitude', null);
 });
 
+test('filled-in values are sent to the page for the field that has focus', function () {
+    editEvent($this->event)
+        ->set('gridSquare', 'FN31')
+        ->assertDispatched('location-suggested', fn (string $event, array $params) => $params['values'] == ['latitude' => 41.5, 'longitude' => -73]);
+
+    editEvent($this->event)
+        ->set('latitude', 41.714775)
+        ->assertNotDispatched('location-suggested')
+        ->set('longitude', -72.727260)
+        ->assertDispatched('location-suggested', values: ['gridSquare' => 'FN31pr']);
+});
+
 test('a suggestion never replaces a value someone typed', function () {
     editEvent($this->event)
         ->set('gridSquare', 'EM12')
