@@ -19,6 +19,7 @@ Set these values in `.env`:
 | `DEMO_RECLAIM_IDLE_MINUTES`     | `10`    | When the demo is full, how long a sandbox must sit untouched before a newcomer can take its seat |
 | `DEMO_MAX_USERS_PER_SESSION`    | `5`     | People one sandbox's invite link may ever admit, including the visitor who provisioned it (`1` turns invites off) |
 | `DEMO_ANALYTICS_RETENTION_DAYS` | `90`    | Days to keep analytics data (sessions, events and participants) before pruning |
+| `DEMO_ANALYTICS_MCP_TOKEN`      | —       | Bearer token for the analytics MCP server; the endpoint returns 404 until this is at least 32 characters (see [Analytics MCP server](#analytics-mcp-server)) |
 | `DEMO_WEATHER_LAT`              | `41.8781`  | Latitude used for the shared demo weather location |
 | `DEMO_WEATHER_LON`              | `-87.6298` | Longitude used for the shared demo weather location |
 | `DEMO_WEATHER_STATE`            | `IL`    | State abbreviation paired with the weather coordinates |
@@ -156,6 +157,32 @@ Drop expired demo databases whose `demo_provisioned_at` timestamp exceeds the co
 php artisan demo:cleanup
 ```
 
+## Analytics MCP server
+
+`/mcp/demo-analytics` serves the demo analytics to an MCP client such as Claude Code over streamable HTTP. It is read-only and reads only the central analytics tables (`demo_sessions`, `demo_events`, `demo_participants`). It sits outside the `web` middleware group, so it needs no demo cookie and its own requests are never counted as page views.
+
+Generate a token, set it on the server and clear the config cache:
+
+```bash
+openssl rand -hex 32   # put this in .env as DEMO_ANALYTICS_MCP_TOKEN
+php artisan config:clear
+```
+
+Then add the server to Claude Code:
+
+```bash
+claude mcp add --transport http fdc-demo-analytics https://<demo host>/mcp/demo-analytics --header "Authorization: Bearer <token>"
+```
+
+| Tool                   | What it returns |
+|------------------------|-----------------|
+| `get-analytics-report` | Everything the signed dashboard shows for a range (`today`, `7d`, `30d`, `90d`, `all`) |
+| `list-sessions`        | Sessions newest first, filtered by role, event type, device, visitor or minimum page views, with paging |
+| `get-session-timeline` | One session's summary, participants and every event in order |
+| `query-events`         | Raw events filtered by type, name, route or session, either listed or grouped by `name`, `route_name`, `type` or `day` |
+
+Requests are limited to 60 a minute per address. claude.ai web connectors can't send a custom header, so they can't use this endpoint.
+
 ## Routes
 
 | Method | URI                        | Name                        | Auth       |
@@ -169,6 +196,7 @@ php artisan demo:cleanup
 | POST   | `/demo/analytics/beacon`   | `demo.analytics.beacon`     | Throttled  |
 | GET    | `/demo/analytics`          | `demo.analytics.dashboard`  | Signed URL |
 | GET    | `/demo/analytics/api`      | `demo.analytics.api`        | Signed URL |
+| POST   | `/mcp/demo-analytics`      | —                           | Bearer token, throttled |
 
 `POST /demo/provision` requires both a `role` (`operator`, `station_captain`, `event_manager`, `system_admin`) and an `event_type` (`FD` or `WFD`). Either one missing or unrecognised is a validation error.
 
