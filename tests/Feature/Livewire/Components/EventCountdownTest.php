@@ -8,6 +8,7 @@ use App\Models\Event;
 use App\Models\EventType;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\EventContextService;
 use Illuminate\Support\Facades\Blade;
 use Livewire\Livewire;
 
@@ -352,4 +353,49 @@ test('the desktop header hides the event name until it fits on one line', functi
     // repeated name wrapped onto three lines.
     Livewire::test(EventCountdown::class)
         ->assertSeeHtml('whitespace-nowrap max-xl:hidden');
+});
+
+test('the countdown follows an upcoming event picked while nothing is running', function () {
+    Event::factory()->create([
+        'name' => 'Just Ended Event',
+        'event_type_id' => $this->eventType->id,
+        'start_time' => now()->subDays(3),
+        'end_time' => now()->subDays(2),
+    ]);
+    $picked = Event::factory()->create([
+        'name' => 'Picked Future Event',
+        'event_type_id' => $this->eventType->id,
+        'start_time' => now()->addDays(60),
+        'end_time' => now()->addDays(61),
+    ]);
+
+    Livewire::test(EventCountdown::class)->assertSee('Just Ended Event');
+
+    session(['viewing_event_id' => $picked->id]);
+    app(EventContextService::class)->clearCache();
+
+    Livewire::test(EventCountdown::class)
+        ->assertSee('Picked Future Event')
+        ->assertDontSee('Just Ended Event');
+});
+
+test('the countdown ignores a picked past event', function () {
+    $past = Event::factory()->create([
+        'name' => 'Last Year Event',
+        'event_type_id' => $this->eventType->id,
+        'start_time' => now()->subYear(),
+        'end_time' => now()->subYear()->addDay(),
+    ]);
+    Event::factory()->create([
+        'name' => 'Next Event',
+        'event_type_id' => $this->eventType->id,
+        'start_time' => now()->addDays(10),
+        'end_time' => now()->addDays(11),
+    ]);
+
+    session(['viewing_event_id' => $past->id]);
+
+    Livewire::test(EventCountdown::class)
+        ->assertSee('Next Event')
+        ->assertDontSee('Last Year Event');
 });

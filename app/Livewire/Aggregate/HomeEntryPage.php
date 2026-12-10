@@ -51,7 +51,7 @@ class HomeEntryPage extends Component
             abort_unless(app(HomeEntryPolicy::class)->use($user, $event), 403);
             $this->mountedEntry = $event;
         } else {
-            $this->mountedEntry = $this->myEntries->first();
+            $this->mountedEntry = $this->entryForContext();
         }
 
         $this->entryId = $this->mountedEntry?->id;
@@ -59,6 +59,29 @@ class HomeEntryPage extends Component
         if ($this->entry?->eventConfiguration !== null) {
             $this->fillFromEntry($this->entry->eventConfiguration);
         }
+    }
+
+    /**
+     * The member's entry for the event picked in the sidebar: the entry
+     * itself, or their entry under the picked club event. With nothing
+     * picked, the default event's entry, else their newest. A picked event
+     * they have no entry in shows the join options instead of another
+     * event's entry.
+     */
+    private function entryForContext(): ?Event
+    {
+        $service = app(EventContextService::class);
+        $context = $service->getContextEvent();
+
+        $entry = $context?->isHomeEntry() && $context->eventConfiguration?->owner_user_id === Auth::id()
+            ? $context
+            : $service->homeEntryUnder($context?->isHomeEntry() ? $context->clubEvent : $context);
+
+        if ($entry !== null || $service->hasPickedEvent()) {
+            return $entry;
+        }
+
+        return $this->myEntries->first();
     }
 
     #[Computed]
