@@ -492,7 +492,7 @@
 
     @if ($event?->resolved_rules_version)
         <div class="mt-8 text-center text-xs text-base-content/70 border-t border-base-200 pt-3">
-            Scored per {{ $event->eventType->name ?? 'Field Day' }}
+            Scored per {{ $event->eventType->name ?? 'ARRL Field Day' }}
             rules version <span class="font-mono">{{ $event->resolved_rules_version }}</span>@if ($event->effective_rules_version !== $event->resolved_rules_version)
                 <span class="text-warning"> (event pinned to {{ $event->effective_rules_version }}, which is not yet available)</span>@endif.
         </div>

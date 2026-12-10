@@ -188,7 +188,7 @@
                             <div>
                                 <div class="text-sm text-base-content/60">Scoring Rules</div>
                                 <div class="font-semibold">
-                                    {{ $event->eventType->name ?? 'Field Day' }}
+                                    {{ $event->eventType->name ?? 'ARRL Field Day' }}
                                     <span class="font-mono">{{ $event->resolved_rules_version }}</span>
                                     @if ($event->effective_rules_version !== $event->resolved_rules_version)
                                         <span class="text-xs text-warning" title="Rules version {{ $event->effective_rules_version }} is unavailable. Scoring uses {{ $event->resolved_rules_version }}.">
