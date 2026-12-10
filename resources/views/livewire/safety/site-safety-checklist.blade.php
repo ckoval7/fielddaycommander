@@ -15,33 +15,44 @@
                 @endif
             </div>
 
-            @if($eventConfig && $this->items->isNotEmpty())
-                @php $summary = $this->completionSummary; @endphp
-                <div class="flex flex-wrap items-center gap-2">
-                    <x-badge :value="$summary['completed'] . ' of ' . $summary['total'] . ' complete'" class="badge-info" />
-                    @if($summary['required_total'] > 0)
-                        <x-badge :value="$summary['required_completed'] . ' of ' . $summary['required_total'] . ' required'" class="badge-warning" />
-                    @endif
-                    {{-- wire:ignore keeps Livewire from morphing the Alpine scope away after each save (#20). --}}
-                    <output
-                        wire:key="autosave-indicator"
-                        wire:ignore
-                        x-data="{ show: false }"
-                        x-on:autosaved.window="show = true; setTimeout(() => show = false, 1500)"
-                        x-show="show"
-                        x-transition:enter="transition ease-out duration-200"
-                        x-transition:enter-start="opacity-0"
-                        x-transition:enter-end="opacity-100"
-                        x-transition:leave="transition ease-in duration-300"
-                        x-transition:leave-start="opacity-100"
-                        x-transition:leave-end="opacity-0"
-                        class="text-xs text-success font-medium"
-                        style="display: none;"
-                    >
-                        <x-icon name="phosphor-check" class="w-3.5 h-3.5 inline" /> Saved
-                    </output>
-                </div>
-            @endif
+            <div class="flex flex-wrap items-center gap-2 md:justify-end">
+                @if($eventConfig && $this->items->isNotEmpty())
+                    @php $summary = $this->completionSummary; @endphp
+                    <div class="flex flex-wrap items-center gap-2">
+                        <x-badge :value="$summary['completed'] . ' of ' . $summary['total'] . ' complete'" class="badge-info" />
+                        @if($summary['required_total'] > 0)
+                            <x-badge :value="$summary['required_completed'] . ' of ' . $summary['required_total'] . ' required'" class="badge-warning" />
+                        @endif
+                        {{-- wire:ignore keeps Livewire from morphing the Alpine scope away after each save (#20). --}}
+                        <output
+                            wire:key="autosave-indicator"
+                            wire:ignore
+                            x-data="{ show: false }"
+                            x-on:autosaved.window="show = true; setTimeout(() => show = false, 1500)"
+                            x-show="show"
+                            x-transition:enter="transition ease-out duration-200"
+                            x-transition:enter-start="opacity-0"
+                            x-transition:enter-end="opacity-100"
+                            x-transition:leave="transition ease-in duration-300"
+                            x-transition:leave-start="opacity-100"
+                            x-transition:leave-end="opacity-0"
+                            class="text-xs text-success font-medium"
+                            style="display: none;"
+                        >
+                            <x-icon name="phosphor-check" class="w-3.5 h-3.5 inline" /> Saved
+                        </output>
+                    </div>
+                @endif
+
+                @can('manage-shifts')
+                    <x-button
+                        label="Manage Checklist"
+                        icon="phosphor-gear-six"
+                        class="btn-outline"
+                        link="{{ route('site-safety.manage') }}"
+                    />
+                @endcan
+            </div>
         </div>
 
         @if(!$eventConfig)

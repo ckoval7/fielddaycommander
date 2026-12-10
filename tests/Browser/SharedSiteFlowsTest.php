@@ -296,12 +296,14 @@ it('shares one guestbook and its visitor bonuses across linked events', function
     $entry = GuestbookEntry::where('first_name', 'Jane')->sole();
     expect($entry->event_configuration_id)->toBe($primary->config->id);
 
-    // An admin working K1ABC opens Manage Guestbook from the menu.
+    // An admin working K1ABC opens Manage Guestbook from the guestbook page.
     $this->actingAs($primary->admin);
     $page->navigate('/');
     sharedSwitchCallsign($page, 'K1ABC');
-    $page->click('[aria-label="Navigation menu"]');
-    $page->click('#main-drawer-panel a:has-text("Manage Guestbook")');
+    $page->navigate('/guestbook');
+    $page->click('a:has-text("Manage Guestbook")');
+    // The public guestbook already lists Jane, so wait for the manager's controls.
+    sharedWaitForText($page, 'Edit or Verify');
     sharedWaitForText($page, 'Jane Mayor');
     expect($page->url())->toEndWith('/events/'.$primary->event->id.'/guestbook');
 
