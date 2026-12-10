@@ -11,8 +11,10 @@ use App\Models\Setting;
 use App\Models\Station;
 use App\Models\StationDevice;
 use App\Models\User;
+use App\Services\CallsignLookupService;
 use App\Support\StationMode;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
@@ -94,6 +96,41 @@ test('new callsign asks for a name then creates a ghost account', function () {
         ->and(auth()->id())->toBe($user->id)
         ->and(session(StationMode::SESSION_KEY))->toBe($this->device->id)
         ->and(AuditLog::where('action', 'station_mode.session_started')->exists())->toBeTrue();
+});
+
+test('the name step suggests the name from the callbook without changing the form', function () {
+    config(['services.hamdb.url' => 'https://api.hamdb.org']);
+    Http::fake(['api.hamdb.org/*' => Http::response(['hamdb' => [
+        'callsign' => ['call' => 'KD2ABC', 'class' => 'G', 'fname' => 'PAT', 'name' => 'JONES'],
+        'messages' => ['status' => 'OK'],
+    ]])]);
+
+    landing()
+        ->set('callSign', 'kd2abc')
+        ->call('start')
+        ->assertSet('needsName', true)
+        ->assertSeeHtml('x-data="callsignPrefill(')
+        ->assertSeeHtml('x-init="lookup($wire.callSign)"')
+        ->assertSeeHtml("isPrefilled('firstName')")
+        ->call('lookupCallsign', 'KD2ABC')
+        ->assertReturned(['firstName' => 'Pat', 'lastName' => 'Jones'])
+        ->assertSet('firstName', '');
+});
+
+test('the name step suggests nothing when the callbook has no record', function () {
+    config(['services.hamdb.url' => 'https://api.hamdb.org']);
+    Http::fake(['api.hamdb.org/*' => Http::response(['hamdb' => [
+        'callsign' => ['call' => 'NOT_FOUND', 'fname' => 'NOT_FOUND', 'name' => 'NOT_FOUND', 'class' => 'NOT_FOUND'],
+        'messages' => ['status' => 'NOT_FOUND'],
+    ]])]);
+
+    landing()->call('lookupCallsign', 'KD2ABC')->assertReturned([]);
+});
+
+test('the landing page passes the lookup setting to the browser', function () {
+    Setting::set(CallsignLookupService::SETTING_KEY, '0');
+
+    landing()->assertSeeHtml('callsignPrefill({ enabled: false })');
 });
 
 test('new ghost account can be flagged as youth at sign-in', function () {

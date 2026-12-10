@@ -3,6 +3,10 @@
 // SPDX-FileCopyrightText: 2026 Corey Koval <support@fielddaycommander.org>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use App\Models\StationDevice;
+use App\Models\User;
+use App\Support\StationMode;
+use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Support\Facades\Http;
 use Tests\Browser\Support\FieldDayScene;
 use Tests\Browser\Support\LayoutAudit;
@@ -101,4 +105,38 @@ it('fills in a new user in the admin modal', function () {
         ->assertNoJavaScriptErrors();
 
     LayoutAudit::assertClean($page, skip: ['gutter']);
+});
+
+it('fills in a walk-up operator\'s name on an enrolled station browser', function () {
+    $token = str_repeat('c', 64);
+    StationDevice::create([
+        'station_id' => $this->scene->station->id,
+        'token_hash' => StationDevice::hashToken($token),
+        'enrolled_by_user_id' => $this->scene->admin->id,
+    ]);
+    $cookie = encrypt(CookieValuePrefix::create(StationMode::COOKIE, app('encrypter')->getKey()).$token, false);
+
+    $page = visit('/login')->on()->mobile()->resize(390, 844);
+    $page->script("() => { document.cookie = 'station_device={$cookie}; path=/'; location.href = '/station-mode'; }");
+    $page->wait(1.5);
+
+    $page->assertPathIs('/station-mode')
+        ->type('[wire\\:model\\.live\\.debounce\\.400ms="callSign"]', 'k1abc')
+        ->wait(0.6)
+        ->click('form[wire\\:submit="start"] button[type="submit"]')
+        ->wait(3)
+        ->assertValue('[wire\\:model="firstName"]', 'Paul')
+        ->assertValue('[wire\\:model="lastName"]', 'Macdonald')
+        ->assertSee('From your license')
+        ->assertNoJavaScriptErrors();
+
+    LayoutAudit::assertClean($page);
+
+    $page->click('form[wire\\:submit="start"] button[type="submit"]')
+        ->wait(1.5)
+        ->assertPathIs('/logging');
+
+    expect(User::where('call_sign', 'K1ABC')->sole())
+        ->first_name->toBe('Paul')
+        ->last_name->toBe('Macdonald');
 });
