@@ -92,7 +92,7 @@
                     label="Grid Square"
                     wire:model="grid_square"
                     autocomplete="off"
-                    autocapitalize="characters"
+                    autocapitalize="none"
                     autocorrect="off"
                     spellcheck="false"
                     placeholder="DM79"

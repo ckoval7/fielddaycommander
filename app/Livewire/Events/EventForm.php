@@ -5,6 +5,7 @@
 
 namespace App\Livewire\Events;
 
+use App\Livewire\Events\Concerns\HasSetupSteps;
 use App\Models\AuditLog;
 use App\Models\Event;
 use App\Models\EventConfiguration;
@@ -23,7 +24,9 @@ use App\Scoring\RuleSetFactory;
 use App\Services\AggregateEntryService;
 use App\Services\ClubAggregateService;
 use App\Services\SiteEntryService;
+use App\Support\AdvancedContactFields;
 use App\Support\EventSections;
+use App\Support\EventSetupHints;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -37,6 +40,7 @@ use Livewire\Component;
 class EventForm extends Component
 {
     use AuthorizesRequests;
+    use HasSetupSteps;
 
     private const DATETIME_FORMAT = 'Y-m-d H:i:s';
 
@@ -52,6 +56,8 @@ class EventForm extends Component
     private const OPERATING_CLASS_LABEL = 'operating class';
 
     private const GOTA_CALLSIGN_LABEL = 'GOTA callsign';
+
+    private const REVIEW_NOT_SET = 'Not set';
 
     /**
      * Form properties copied from and to a saved location, keyed by the
@@ -331,6 +337,7 @@ class EventForm extends Component
         $this->resolveMode($eventId, $mode);
         $this->authorizeMode();
         $this->initializeEventData();
+        $this->startSetupSteps();
     }
 
     /**
@@ -926,6 +933,194 @@ class EventForm extends Component
     }
 
     /**
+     * The active event types, each with a line of help for the type cards.
+     *
+     * @return list<array{id: int, name: string, hint: ?string}>
+     */
+    #[Computed]
+    public function eventTypeChoices(): array
+    {
+        return $this->eventTypes
+            ->map(fn (EventType $type): array => [
+                'id' => $type->id,
+                'name' => $type->name,
+                'hint' => EventSetupHints::eventType($type->code),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * The selected event type's operating classes, each with a short title
+     * and a "pick this if" line for the class cards.
+     *
+     * @return list<array{id: int, code: string, title: string, hint: ?string, allows_gota: bool}>
+     */
+    #[Computed]
+    public function operatingClassChoices(): array
+    {
+        $typeCode = $this->selectedEventTypeCode();
+
+        return $this->operatingClasses
+            ->map(function (OperatingClass $class) use ($typeCode): array {
+                $help = EventSetupHints::operatingClass($typeCode, $class->code);
+
+                return [
+                    'id' => $class->id,
+                    'code' => $class->code,
+                    'title' => $help['title'] ?? $class->name,
+                    'hint' => $help['hint'] ?? $class->description,
+                    'allows_gota' => (bool) $class->allows_gota,
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /**
+     * The class and section operators send in every contact, such as "3A CT",
+     * or null until the class and section are chosen.
+     */
+    #[Computed]
+    public function entryExchange(): ?string
+    {
+        $classCode = $this->selectedOperatingClass?->code;
+        $sectionCode = $this->section_id ? Section::query()->whereKey($this->section_id)->value('code') : null;
+
+        if ($classCode === null || $sectionCode === null || ! $this->transmitter_count) {
+            return null;
+        }
+
+        return $this->transmitter_count.$classCode.' '.$sectionCode;
+    }
+
+    /**
+     * One summary row per step for the Review step, in step order.
+     *
+     * @return list<array{key: string, step: string, label: string, lines: list<string>}>
+     */
+    #[Computed]
+    public function setupReview(): array
+    {
+        $rows = [
+            'event' => $this->eventReviewLines(),
+            'station' => $this->reviewLines([
+                trim($this->callsign.' '.$this->entryExchange),
+                $this->club_name,
+                $this->offersHomeEntries && $this->aggregate_enabled ? 'Members can score from home' : null,
+            ]),
+            'power' => $this->powerReviewLines(),
+            'location' => $this->reviewLines([
+                implode(', ', array_filter([$this->city, $this->state])),
+                $this->gridSquare ? 'Grid '.AdvancedContactFields::formatGrid($this->gridSquare) : null,
+                $this->talk_in_frequency ? 'Talk-in '.$this->talk_in_frequency : null,
+            ]),
+            'visitors' => [
+                $this->is_open_to_public ? 'Open to the public' : 'Not open to the public',
+                $this->guestbook_enabled ? 'Guestbook on' : 'Guestbook off',
+            ],
+        ];
+
+        $review = [];
+
+        foreach ($this->setupSteps as $step => $label) {
+            if (isset($rows[$step])) {
+                $review[] = ['key' => $step, 'step' => $step, 'label' => $label, 'lines' => $rows[$step]];
+            }
+
+            // The other callsigns at the site are set up on the Station step, so they follow it.
+            if ($step === 'station' && ($siteLines = $this->siteCallsignReviewLines()) !== []) {
+                $review[] = ['key' => 'site-callsigns', 'step' => 'station', 'label' => 'More callsigns', 'lines' => $siteLines];
+            }
+        }
+
+        return $review;
+    }
+
+    /**
+     * One line per other callsign at the site, such as "K1ABC 2A CT, GOTA K1GTA".
+     *
+     * @return list<string>
+     */
+    private function siteCallsignReviewLines(): array
+    {
+        $rows = collect($this->siteCallsigns)->filter(fn (array $row): bool => filled($row['callsign'] ?? null));
+
+        if ($this->isSiteEntry || $rows->isEmpty()) {
+            return [];
+        }
+
+        $classCodes = OperatingClass::query()->whereIn('id', $rows->pluck('operating_class_id')->filter())->pluck('code', 'id');
+        $sectionCode = $this->section_id ? Section::query()->whereKey($this->section_id)->value('code') : null;
+
+        return $rows->map(function (array $row) use ($classCodes, $sectionCode): string {
+            $classCode = $classCodes[$row['operating_class_id']] ?? null;
+            $exchange = $classCode !== null && $sectionCode !== null ? ' '.$row['transmitter_count'].$classCode.' '.$sectionCode : '';
+            $gota = filled($row['gota_callsign'] ?? null) ? ', GOTA '.strtoupper($row['gota_callsign']) : '';
+
+            return strtoupper($row['callsign']).$exchange.$gota;
+        })->values()->all();
+    }
+
+    /**
+     * The non-empty lines of a Review row, or "Not set" when there are none.
+     *
+     * @param  array<int, ?string>  $lines
+     * @return list<string>
+     */
+    private function reviewLines(array $lines): array
+    {
+        return array_values(array_filter($lines)) ?: [self::REVIEW_NOT_SET];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function eventReviewLines(): array
+    {
+        $lines = [
+            $this->name,
+            $this->event_type_id ? EventType::query()->whereKey($this->event_type_id)->value('name') : null,
+        ];
+
+        if ($this->start_time && $this->end_time) {
+            $lines[] = Carbon::parse($this->start_time)->format('D M j, H:i').' to '.Carbon::parse($this->end_time)->format('D M j, H:i').' UTC';
+        }
+
+        return $this->reviewLines($lines);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function powerReviewLines(): array
+    {
+        $lines = [];
+
+        if ($this->max_power_watts) {
+            $lines[] = $this->max_power_watts.' W'.($this->usesPowerMultiplier ? ', '.$this->powerMultiplier.'× multiplier' : '');
+        }
+
+        $sources = array_keys(array_filter([
+            'commercial power' => $this->uses_commercial_power,
+            'generator' => $this->uses_generator,
+            'battery' => $this->uses_battery,
+            'alternate power' => $this->uses_alternate_power || $this->uses_solar || $this->uses_wind || $this->uses_water || $this->uses_methane,
+            (string) $this->uses_other_power => filled($this->uses_other_power),
+        ]));
+
+        if ($sources !== []) {
+            $lines[] = ucfirst(implode(', ', $sources));
+        }
+
+        if ($this->has_gota_station && $this->gota_callsign) {
+            $lines[] = 'GOTA station '.$this->gota_callsign;
+        }
+
+        return $lines ?: [self::REVIEW_NOT_SET];
+    }
+
+    /**
      * Most power the selected operating class allows under the rulebook the
      * form's event type and rules version resolve to, or null when the class
      * has no limit or no class or rulebook is chosen yet.
@@ -1391,6 +1586,16 @@ class EventForm extends Component
      * and are copied, not referenced, so the event keeps them if the saved
      * location changes later.
      */
+    /**
+     * Shows a typed grid the usual way, such as "FN31pr".
+     */
+    public function updatedGridSquare(): void
+    {
+        if (filled($this->gridSquare)) {
+            $this->gridSquare = AdvancedContactFields::formatGrid(trim($this->gridSquare));
+        }
+    }
+
     public function updatedSavedLocationId(mixed $value): void
     {
         $this->saveNewLocation = false;
@@ -1526,7 +1731,8 @@ class EventForm extends Component
                 $value === null, $value === '', $value === [] => null,
                 in_array($column, ['latitude', 'longitude'], true) => round((float) $value, 7),
                 in_array($column, ['section_id', 'guestbook_detection_radius'], true) => (int) $value,
-                $column === 'grid_square', $column === 'state' => strtoupper(trim((string) $value)),
+                $column === 'grid_square' => AdvancedContactFields::formatGrid(trim((string) $value)),
+                $column === 'state' => strtoupper(trim((string) $value)),
                 is_string($value) => trim($value),
                 default => $value,
             };
@@ -1601,7 +1807,7 @@ class EventForm extends Component
 
     public function save(): void
     {
-        if (! $this->persist()) {
+        if (! $this->persistFromAnyStep()) {
             return;
         }
 
@@ -1616,7 +1822,7 @@ class EventForm extends Component
      */
     public function configureSiteCallsign(string $key): void
     {
-        if (collect($this->siteCallsigns)->firstWhere('key', $key) === null || ! $this->persist()) {
+        if (collect($this->siteCallsigns)->firstWhere('key', $key) === null || ! $this->persistFromAnyStep()) {
             return;
         }
 
@@ -1634,19 +1840,10 @@ class EventForm extends Component
      * Validate and save the form. Returns false when it stays on the form,
      * either with an error or a warning about fields that locked mid-edit.
      */
-    private function persist(): bool
+    protected function persist(): bool
     {
         $this->authorizeMode();
-
-        if ($this->linked_event_id !== null) {
-            $this->loadSharedFromSiteMain();
-        }
-
-        $this->callsign = strtoupper(trim((string) $this->callsign));
-        $this->gota_callsign = filled($this->gota_callsign) ? strtoupper(trim($this->gota_callsign)) : null;
-        $this->state = filled($this->state) ? strtoupper(trim($this->state)) : null;
-        $this->tidySiteCallsigns();
-        $this->newLocationName = SavedLocation::tidyName($this->newLocationName);
+        $this->normalizeFormInput();
 
         $validated = $this->validate();
 
@@ -1686,6 +1883,24 @@ class EventForm extends Component
         }
 
         return true;
+    }
+
+    /**
+     * Tidy typed values before they are validated, and pull the shared site
+     * settings into a callsign that runs at another event's site.
+     */
+    private function normalizeFormInput(): void
+    {
+        if ($this->linked_event_id !== null) {
+            $this->loadSharedFromSiteMain();
+        }
+
+        $this->callsign = strtoupper(trim((string) $this->callsign));
+        $this->gota_callsign = filled($this->gota_callsign) ? strtoupper(trim($this->gota_callsign)) : null;
+        $this->state = filled($this->state) ? strtoupper(trim($this->state)) : null;
+        $this->gridSquare = filled($this->gridSquare) ? AdvancedContactFields::formatGrid(trim($this->gridSquare)) : null;
+        $this->tidySiteCallsigns();
+        $this->newLocationName = SavedLocation::tidyName($this->newLocationName);
     }
 
     private function createEvent(array $validated): void

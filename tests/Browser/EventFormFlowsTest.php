@@ -27,10 +27,11 @@ use Tests\Browser\Support\LayoutAudit;
 
 const EVENT_NAME = '[wire\\:model\\.live\\.debounce\\.500ms="name"]';
 const EVENT_YEAR = '[wire\\:model\\.live\\.blur="year"]';
-const EVENT_TYPE = 'select[wire\\:model\\.live="event_type_id"]';
+const EVENT_TYPE = 'input[wire\\:model\\.live="event_type_id"]';
 const EVENT_RULES = 'select[wire\\:model\\.live="rules_version"]';
 const EVENT_START = 'input[wire\\:model\\.live="start_time"]';
 const EVENT_END = 'input[wire\\:model="end_time"]';
+const SUBMIT = 'button[type="submit"][wire\\:target="submitStep"]';
 
 /**
  * Opens a path at a viewport size, as a touch device or with a mouse.
@@ -41,6 +42,35 @@ function openFormAt(string $path, int $width, int $height, bool $touch): object
     $page = $touch ? $page->on()->mobile() : $page->on()->desktop();
 
     return $page->resize($width, $height);
+}
+
+/**
+ * Picks an event type card.
+ */
+function pickEventType(object $page, int|string $eventTypeId): void
+{
+    $page->click(EVENT_TYPE."[value=\"{$eventTypeId}\"]");
+}
+
+/**
+ * Presses the form's main button (Next, Create Event or Update Event) and
+ * waits for the step to change or the page to leave.
+ */
+function submitStep(object $page): void
+{
+    // Tap outside any open date picker first, as a person would.
+    $page->click('#setup-step-heading');
+    $page->click(SUBMIT);
+    $page->wait(0.8);
+}
+
+/**
+ * Opens a step from the step list.
+ */
+function openStep(object $page, string $step): void
+{
+    $page->click("[data-testid=\"setup-steps\"] button[wire\\:click=\"goToStep('{$step}')\"]");
+    waitForScript($page, "!document.querySelector('[data-step=\"{$step}\"]').classList.contains('hidden')");
 }
 
 /**
@@ -79,7 +109,7 @@ it('follows the name for the year while typing, and keeps a typed year', functio
     $fieldDay = EventType::where('code', 'FD')->value('id');
 
     $page = openFormAt('/events/create', 360, 740, true);
-    $page->select(EVENT_TYPE, (string) $fieldDay);
+    pickEventType($page, $fieldDay);
     waitForValue($page, EVENT_RULES, '2026');
 
     // The year changes while the name is still being typed, before the field loses focus.
@@ -118,15 +148,9 @@ it('follows the name for the year while typing, and keeps a typed year', functio
     waitForValue($page, EVENT_YEAR, '2027');
     $page->screenshot(true, 'year-from-start-date');
 
-    // Fill in the rest and save.
-    $page->type('[wire\\:model="callsign"]', 'N1RIV')
-        ->select('select[wire\\:model="section_id"]', (string) Section::where('code', 'CT')->value('id'))
-        ->select('select[wire\\:model\\.live="operating_class_id"]', (string) OperatingClass::where('event_type_id', $fieldDay)->where('code', 'A')->value('id'))
-        ->type('[wire\\:model="transmitter_count"]', '2')
-        ->type('[wire\\:model\\.blur\\.live="max_power_watts"]', '100')
-        ->check('[wire\\:model\\.live="uses_commercial_power"]');
-    $page->wait(0.8);
-    $page->click('button[wire\\:target="save"]');
+    // Fill in the rest, step by step, and save.
+    submitStep($page);
+    fillFieldDayStation($page, 'N1RIV');
     $page->assertPathIs('/events')->assertNoJavaScriptErrors();
 
     $event = Event::where('name', 'Riverside Club Field Day')->firstOrFail();
@@ -148,13 +172,28 @@ it('follows the name for the year while typing, and keeps a typed year', functio
 function fillFieldDayStation(object $page, string $callsign): void
 {
     $fieldDay = EventType::where('code', 'FD')->value('id');
+    $classA = OperatingClass::where('event_type_id', $fieldDay)->where('code', 'A')->value('id');
+
     $page->type('[wire\\:model="callsign"]', $callsign)
-        ->select('select[wire\\:model="section_id"]', (string) Section::where('code', 'CT')->value('id'))
-        ->select('select[wire\\:model\\.live="operating_class_id"]', (string) OperatingClass::where('event_type_id', $fieldDay)->where('code', 'A')->value('id'))
-        ->type('[wire\\:model="transmitter_count"]', '2')
-        ->type('[wire\\:model\\.blur\\.live="max_power_watts"]', '100')
+        ->select('select[wire\\:model\\.live="section_id"]', (string) Section::where('code', 'CT')->value('id'))
+        ->click("input[wire\\:model\\.live=\"operating_class_id\"][value=\"{$classA}\"]");
+    $page->wait(0.5);
+    $count = '[wire\\:model\\.live\\.debounce\\.300ms="transmitter_count"]';
+    $page->clear($count)->type($count, '1');
+
+    // The spinner arrows change the count without leaving the field; the exchange follows.
+    $page->keys($count, 'ArrowUp');
+    waitForScript($page, "document.querySelector('[data-testid=\"entry-exchange\"]').textContent.includes('2A CT')");
+    submitStep($page);
+
+    $page->type('[wire\\:model\\.blur\\.live="max_power_watts"]', '100')
         ->check('[wire\\:model\\.live="uses_commercial_power"]');
     $page->wait(0.8);
+
+    // Power, then the optional Location and Visitors steps, then Create Event on Review.
+    foreach (range(1, 4) as $step) {
+        submitStep($page);
+    }
 }
 
 it('keeps a typed year that differs from the name after saving and editing the name', function () {
@@ -162,15 +201,15 @@ it('keeps a typed year that differs from the name after saving and editing the n
     $this->actingAs($scene->admin);
 
     $page = openFormAt('/events/create', 360, 740, true);
-    $page->select(EVENT_TYPE, (string) EventType::where('code', 'FD')->value('id'));
+    pickEventType($page, EventType::where('code', 'FD')->value('id'));
     waitForValue($page, EVENT_RULES, '2026');
     $page->typeSlowly(EVENT_NAME, 'Field Day 2025 Encore', 40);
     waitForValue($page, EVENT_YEAR, '2025');
     $page->type(EVENT_YEAR, '2026');
     leaveField($page, EVENT_YEAR);
     waitForValue($page, EVENT_RULES, '2026');
+    submitStep($page);
     fillFieldDayStation($page, 'N1ENC');
-    $page->click('button[wire\\:target="save"]');
     $page->assertPathIs('/events');
 
     $event = Event::where('name', 'Field Day 2025 Encore')->firstOrFail();
@@ -182,7 +221,7 @@ it('keeps a typed year that differs from the name after saving and editing the n
     $page->clear(EVENT_NAME)->typeSlowly(EVENT_NAME, 'Field Day 2025 Encore Night', 40);
     $page->wait(1.5);
     $page->assertValue(EVENT_YEAR, '2026')->assertValue(EVENT_RULES, '2026');
-    $page->click('button[wire\\:target="save"]');
+    $page->click(SUBMIT);
     $page->assertPathIs('/events');
 
     expect($event->fresh()->year)->toBe(2026)
@@ -194,7 +233,7 @@ it('keeps a scoring rules version picked by hand when the year changes', functio
     $this->actingAs($scene->admin);
 
     $page = openFormAt('/events/create', 1280, 800, false);
-    $page->select(EVENT_TYPE, (string) EventType::where('code', 'FD')->value('id'));
+    pickEventType($page, EventType::where('code', 'FD')->value('id'));
     waitForValue($page, EVENT_RULES, '2026');
 
     $page->select(EVENT_RULES, '2025');
@@ -209,6 +248,28 @@ it('keeps a scoring rules version picked by hand when the year changes', functio
     $page->assertValue(EVENT_RULES, '2025')->assertNoJavaScriptErrors();
     LayoutAudit::assertClean($page);
 });
+
+it('lays out every setup step cleanly', function (int $width, int $height, bool $touch) {
+    $scene = FieldDayScene::create();
+    $this->actingAs($scene->admin);
+
+    $page = openFormAt("/events/{$scene->event->id}/edit", $width, $height, $touch);
+
+    foreach (['event', 'station', 'power', 'location', 'visitors', 'review'] as $step) {
+        if ($step !== 'event') {
+            openStep($page, $step);
+        }
+
+        $page->wait(0.3)->screenshot(true, "setup-step-{$step}-{$width}");
+        LayoutAudit::assertClean($page);
+    }
+
+    $page->assertNoJavaScriptErrors();
+})->with([
+    'phone 360' => [360, 740, true],
+    'tablet 810' => [810, 1080, true],
+    'desktop 1280' => [1280, 800, false],
+]);
 
 /**
  * Moves a linked site to next week and clears the second call's log, so its
@@ -238,7 +299,7 @@ it('refuses a callsign the other event at the site already uses', function (int 
     $page = openFormAt("/events/{$second->event->id}/edit", $width, $height, $touch);
     $page->assertEnabled('[wire\\:model="callsign"]');
     $page->clear('[wire\\:model="callsign"]')->type('[wire\\:model="callsign"]', 'W1AW');
-    $page->click('button[wire\\:target="save"]');
+    $page->click(SUBMIT);
     $page->assertSee('This callsign is already in use at this site');
     $page->assertPathIs("/events/{$second->event->id}/edit");
 
@@ -262,6 +323,7 @@ it('lists the other callsigns at the site in Station Configuration', function (i
     $this->actingAs($second->admin);
 
     $page = openFormAt("/events/{$second->event->linked_event_id}/edit", $width, $height, $touch);
+    openStep($page, 'station');
     $page->assertValue('[data-testid="site-callsign-row"] [wire\\:model="siteCallsigns.0.callsign"]', 'K1ABC');
     $page->script("() => document.querySelector('[data-testid=\"site-callsigns\"]').scrollIntoView({ block: 'center' })");
     $page->wait(0.3)->screenshot(false, "site-callsigns-{$width}");
@@ -283,6 +345,7 @@ it('opens a newly added callsign\'s settings from its row before the form is sav
     $this->actingAs($second->admin);
 
     $page = openFormAt("/events/{$primaryId}/edit", $width, $height, $touch);
+    openStep($page, 'station');
     $page->click('[data-testid="add-site-callsign"]');
     $page->wait(0.8)->type('[wire\\:model="siteCallsigns.1.callsign"]', 'N1TRD');
     $page->select('select[wire\\:model\\.live="siteCallsigns.1.operating_class_id"]', (string) $second->config->operating_class_id);
@@ -324,10 +387,11 @@ it('refuses a GOTA callsign the other event at the site already uses', function 
     $this->actingAs($second->admin);
 
     $page = openFormAt("/events/{$second->event->id}/edit", 360, 740, true);
+    openStep($page, 'power');
     $page->check('[wire\\:model\\.live="has_gota_station"]');
     $page->assertVisible('[wire\\:model="gota_callsign"]');
     $page->type('[wire\\:model="gota_callsign"]', 'W1AW');
-    $page->click('button[wire\\:target="save"]');
+    $page->click(SUBMIT);
     $page->assertSee('This callsign is already in use at this site');
 
     $error = $page->script(<<<'JS'
@@ -355,10 +419,11 @@ it('offers to save an existing event location and lists it once saved', function
 
     // The offer is there on load, before any field is touched.
     $page = openFormAt("/events/{$scene->event->id}/edit", $width, $height, $touch);
+    openStep($page, 'location');
     $page->assertVisible('[data-testid="saved-location-offer"]')
         ->assertSee('Save this location for next time');
 
-    // It sits in the Event Location card, not at the end of the long form.
+    // It sits in the Event Location card on the Location step, next to the fields it saves.
     $placement = $page->script(<<<'JS'
         () => {
             const offer = document.querySelector('[data-testid="saved-location-offer"]');
@@ -366,18 +431,18 @@ it('offers to save an existing event location and lists it once saved', function
 
             return {
                 card: card?.querySelector('.card-title, [class*="text-xl"], h2')?.textContent.trim() ?? card?.textContent.trim().slice(0, 30),
-                beforeStation: Boolean(offer.compareDocumentPosition(document.querySelector('[wire\\:model="callsign"]')) & Node.DOCUMENT_POSITION_FOLLOWING),
+                step: offer.closest('[data-step]')?.dataset.step,
             };
         }
         JS);
     expect($placement['card'])->toStartWith('Event Location')
-        ->and($placement['beforeStation'])->toBeTrue();
+        ->and($placement['step'])->toBe('location');
 
     $page->check('[data-testid="saved-location-offer"] input[type="checkbox"]');
     waitForValue($page, '[wire\\:model="newLocationName"]', 'Newington');
     $page->clear('[wire\\:model="newLocationName"]')->type('[wire\\:model="newLocationName"]', 'Newington HQ');
     $page->screenshot(false, "location-offer-{$width}");
-    $page->click('button[wire\\:target="save"]');
+    $page->click(SUBMIT);
     $page->assertPathIs('/events')->assertNoJavaScriptErrors();
 
     $saved = SavedLocation::where('name', 'Newington HQ')->firstOrFail();
@@ -401,6 +466,24 @@ it('offers to save an existing event location and lists it once saved', function
     'phone 360' => [360, 740, true],
     'desktop 1280' => [1280, 800, false],
 ]);
+
+it('keeps the setup when saved locations are managed in another tab', function () {
+    $scene = FieldDayScene::create();
+    $this->actingAs($scene->admin);
+
+    $page = openFormAt("/events/{$scene->event->id}/edit", 360, 740, true);
+    openStep($page, 'location');
+    $link = $page->script(<<<'JS'
+        () => document.querySelector('[data-testid="saved-location-picker"] a').target
+        JS);
+    expect($link)->toBe('_blank');
+
+    // A location added in the other tab shows up when this tab comes back, still on Location.
+    SavedLocation::factory()->create(['name' => 'Riverside Park']);
+    $page->script("() => document.dispatchEvent(new Event('visibilitychange'))");
+    waitForScript($page, "[...document.querySelectorAll('[data-testid=\"saved-location-picker\"] option')].some((o) => o.textContent.includes('Riverside Park'))");
+    $page->assertVisible('[data-step="location"]')->assertNoJavaScriptErrors();
+});
 
 function enrollBrowserTo(Station $station, User $by, int $width, int $height, bool $touch): object
 {
@@ -655,11 +738,12 @@ it('adds a third callsign in Station Configuration and switches to it', function
     $this->actingAs($primary->admin);
 
     $page = openFormAt("/events/{$primary->event->id}/edit", 360, 740, true);
+    openStep($page, 'station');
     $page->click('[data-testid="add-site-callsign"]');
     $page->wait(0.8)->type('[wire\\:model="siteCallsigns.1.callsign"]', 'N1TRD');
     $page->select('select[wire\\:model\\.live="siteCallsigns.1.operating_class_id"]', (string) $primary->config->operating_class_id);
     $page->wait(0.8);
-    $page->click('button[wire\\:target="save"]');
+    $page->click(SUBMIT);
     $page->assertPathIs('/events')->assertNoJavaScriptErrors();
 
     $third = EventConfiguration::where('callsign', 'N1TRD')->firstOrFail()->event;

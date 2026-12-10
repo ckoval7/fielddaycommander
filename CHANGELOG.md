@@ -20,6 +20,7 @@
 
 ### Changed
 
+- Create or edit an event step by step, with plain-language hints for choosing the event type and operating class, a live preview of your exchange, and a Review step. When editing, you can jump to any step and save from there.
 - In **System Settings > Site Branding**, each text field now shows a character count like "42 / 500" as you type. The limits are 100 for **Site Name**, 200 for **Site Tagline**, 500 for **Footer Text**, and 2,000 for **Welcome Message**. The count turns red if you go over, and you still can't save until the text is within the limit.
 - **Logbook Browser** and **Section Map** show the callsign after the page title, such as "Logbook Browser · W1AW". When the club has more than one call, anyone who opens either page can use **Station** to choose which call's log or map to see.
 - The Gallery lists a single album under the site's main event, with a combined photo count and ZIP download. All calls at the site and members operating from home open and upload to that album, which also shows photos from earlier uploads to linked calls. **New Photo Uploaded** notifications open the shared album and omit the album's callsign.
