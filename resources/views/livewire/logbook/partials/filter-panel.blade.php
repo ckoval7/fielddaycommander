@@ -51,7 +51,7 @@
 
     {{-- Expanded filter controls --}}
     <template x-if="open">
-        <div id="logbook-filters" class="p-3 sm:p-4 rounded-lg bg-base-200/50 border border-base-300">
+        <div id="logbook-filters" class="p-3 sm:p-4 rounded-lg bg-base-100 border border-base-300 shadow-md">
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
 
                 {{-- Band Filter --}}
