@@ -282,3 +282,30 @@ test('my field day shows the score without building the submission sheet', funct
         'participant_count' => app(ParticipantCountService::class)->forConfiguration($configuration),
     ]);
 });
+
+test('my field day follows the event picked in the sidebar', function () {
+    $this->entry->update(['start_time' => now()->subDays(3), 'end_time' => now()->subDays(2)]);
+    $this->club->update(['start_time' => now()->subDays(3), 'end_time' => now()->subDays(2)]);
+    $next = AggregateClub::create(['name' => 'Winter Field Day 2027', 'start_time' => now()->addDays(60), 'end_time' => now()->addDays(61)]);
+
+    $this->actingAs($this->member);
+
+    // Nothing picked: the just-ended entry.
+    $this->get(route('home-entry.show'))->assertSee(route('home-entry.cabrillo', $this->entry));
+
+    // Picking the next club event, not yet joined, offers to join it rather
+    // than showing last event's entry.
+    session(['viewing_event_id' => $next->id]);
+    app(EventContextService::class)->clearCache();
+    $this->get(route('home-entry.show'))
+        ->assertOk()
+        ->assertDontSee(route('home-entry.cabrillo', $this->entry))
+        ->assertSee('Join from home');
+
+    // Once joined, the picked event's entry.
+    $nextEntry = AggregateClub::join($next, $this->member);
+    app(EventContextService::class)->clearCache();
+    $this->get(route('home-entry.show'))
+        ->assertSee(route('home-entry.cabrillo', $nextEntry))
+        ->assertDontSee(route('home-entry.cabrillo', $this->entry));
+});
