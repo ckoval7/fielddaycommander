@@ -5,8 +5,11 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 class DemoSession extends Model
@@ -52,6 +55,10 @@ class DemoSession extends Model
         ];
     }
 
+    private ?int $pageViewCountCache = null;
+
+    private ?string $lastActiveAtCache = null;
+
     public function getVisitorIdAttribute(): string
     {
         return substr($this->visitor_hash, 0, 8);
@@ -65,6 +72,86 @@ class DemoSession extends Model
     public function participants(): HasMany
     {
         return $this->hasMany(DemoParticipant::class)->orderBy('id');
+    }
+
+    /**
+     * Load each session's real page views and last activity in the same query,
+     * so reports don't count Echo sign-ins or idle tabs.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeWithActivity(Builder $query): void
+    {
+        $query->withCount(['events as page_view_count' => fn (Builder $q) => $q->realPageViews()])
+            ->withMax(['events as last_active_at' => fn (Builder $q) => $q->visitorActivity()], 'created_at');
+    }
+
+    /**
+     * Leave out sessions from the owner's own visitors: any visitor id in
+     * demo.analytics_excluded_visitors, and every session from an address
+     * that ever signed in with a call sign in demo.analytics_excluded_call_signs.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeExcludingOwnTraffic(Builder $query): void
+    {
+        foreach ((array) config('demo.analytics_excluded_visitors', []) as $visitorId) {
+            $query->where('visitor_hash', 'not like', strtolower($visitorId).'%');
+        }
+
+        $callSigns = array_map(strtoupper(...), (array) config('demo.analytics_excluded_call_signs', []));
+
+        if ($callSigns !== []) {
+            $query->whereNotIn('visitor_hash', self::query()
+                ->select('visitor_hash')
+                ->whereHas('participants', fn (Builder $q) => $q->whereIn('call_sign', $callSigns)));
+        }
+    }
+
+    /**
+     * Pages the visitor opened, not counting Livewire updates or Echo sign-ins.
+     */
+    public function pageViewCount(): int
+    {
+        if (array_key_exists('page_view_count', $this->getAttributes())) {
+            return (int) $this->getAttributes()['page_view_count'];
+        }
+
+        return $this->pageViewCountCache ??= $this->events()->realPageViews()->count();
+    }
+
+    /**
+     * When the visitor last opened a page, did something or left a page.
+     * Unlike last_seen_at, an idle tab's Echo reconnects don't move it.
+     */
+    public function lastActiveAt(): Carbon
+    {
+        if (array_key_exists('last_active_at', $this->getAttributes())) {
+            $value = $this->getAttributes()['last_active_at'];
+        } else {
+            $value = $this->lastActiveAtCache ??= $this->events()->visitorActivity()->max('created_at');
+        }
+
+        if ($value === null) {
+            return $this->provisioned_at;
+        }
+
+        $active = $this->asDateTime($value);
+
+        return $active->greaterThan($this->provisioned_at) ? $active : $this->provisioned_at;
+    }
+
+    /**
+     * The visitor's country from Cloudflare's CF-IPCountry header, when the
+     * demo sits behind Cloudflare. Unknown and Tor visitors get null.
+     */
+    public static function countryFromRequest(Request $request): ?string
+    {
+        $country = strtoupper((string) $request->header('CF-IPCountry'));
+
+        return preg_match('/^[A-Z]{2}$/', $country) === 1 && ! in_array($country, ['XX', 'T1'], true)
+            ? $country
+            : null;
     }
 
     /**

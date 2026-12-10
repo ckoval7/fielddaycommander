@@ -17,7 +17,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
-#[Description('Count or list raw demo analytics events. Filter by type (page_view, action, client), name, route name or session, then either group them (by name, route_name, type or day) for counts and distinct sessions, or leave group_by empty to list events newest first. Livewire update requests are left out.')]
+#[Description('Count or list raw demo analytics events. Filter by type (page_view, action, client), name, route name or session, then either group them (by name, route_name, type or day) for counts and distinct sessions, or leave group_by empty to list events newest first. Livewire update requests and Echo channel sign-ins are left out.')]
 #[IsReadOnly]
 class QueryEvents extends Tool
 {
@@ -112,7 +112,9 @@ class QueryEvents extends Tool
 
         return DemoEvent::query()
             ->when($startDate, fn (Builder $q) => $q->whereHas('demoSession', fn (Builder $s) => $s->where('provisioned_at', '>=', $startDate)))
-            ->where(fn (Builder $q) => $q->whereNull('route_name')->orWhereNotIn('route_name', DemoAnalyticsService::PLUMBING_ROUTES))
+            ->where(fn (Builder $q) => $q->whereNull('route_name')->orWhere(fn (Builder $named) => $named
+                ->whereNotIn('route_name', DemoAnalyticsService::PLUMBING_ROUTES)
+                ->where('route_name', 'not like', DemoAnalyticsService::GENERATED_ROUTE_PREFIX.'%')))
             ->when($filters['type'] ?? null, fn (Builder $q, string $type) => $q->where('type', $type))
             ->when($filters['name'] ?? null, fn (Builder $q, string $name) => $q->where('name', $name))
             ->when($filters['route_name'] ?? null, fn (Builder $q, string $route) => $q->where('route_name', $route))

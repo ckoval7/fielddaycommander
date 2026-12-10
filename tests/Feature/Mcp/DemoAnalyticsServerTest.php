@@ -115,6 +115,7 @@ describe('tools', function () {
         $session = makeDemoSession(['total_page_views' => 5]);
         makeDemoSession(['provisioned_at' => now()->subDays(20), 'last_seen_at' => now()->subDays(20)]);
         DemoParticipant::record($session, ['role' => 'operator', 'call_sign' => 'w1aw'], false);
+        DemoEvent::create(['demo_session_id' => $session->id, 'type' => 'page_view', 'name' => 'dashboard', 'route_name' => 'dashboard', 'created_at' => now()]);
 
         DemoAnalyticsServer::tool(GetAnalyticsReport::class, ['range' => '7d'])
             ->assertOk()

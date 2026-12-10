@@ -9,9 +9,21 @@
     timer: null,
     heartbeatTimer: null,
     lastHeartbeat: 0,
+    page: '',
+    route: '',
+    listeners: null,
 
     init() {
         this.startTime = Date.now();
+        // Remember which page this is now: by the time a back-button
+        // navigation fires, the address bar already shows the next page.
+        this.page = window.location.pathname;
+        this.route = document.head.querySelector('meta[name=route-name]')?.content || '';
+        // Listeners on document and window outlive this element when
+        // wire:navigate swaps the page, so they are removed in destroy().
+        // Left behind, they sent a second, 1-second reading for each page.
+        this.listeners = new AbortController();
+        const signal = this.listeners.signal;
         this.timer = setInterval(() => {
             if (this.isVisible) {
                 this.visibleSeconds++;
@@ -21,7 +33,7 @@
         document.addEventListener('visibilitychange', () => {
             this.isVisible = !document.hidden;
             if (this.isVisible) this.heartbeat();
-        });
+        }, { signal });
 
         // Tell the server the sandbox is in use while this tab is on screen,
         // so reading without clicking doesn't count as idle. Hidden tabs
@@ -29,9 +41,9 @@
         this.heartbeat();
         this.heartbeatTimer = setInterval(() => this.heartbeat(), 120000);
 
-        window.addEventListener('beforeunload', () => { this.sendBeacon(); });
+        window.addEventListener('beforeunload', () => { this.sendBeacon(); }, { signal });
 
-        document.addEventListener('livewire:navigate', () => { this.sendBeacon(); this.reset(); });
+        document.addEventListener('livewire:navigate', () => { this.sendBeacon(); this.reset(); }, { signal });
     },
 
     heartbeat() {
@@ -53,14 +65,16 @@
 
         navigator.sendBeacon('{{ route("demo.analytics.beacon") }}', new URLSearchParams({
             _token: '{{ csrf_token() }}',
-            page: window.location.pathname,
+            page: this.page,
             seconds: this.visibleSeconds,
-            route: document.head.querySelector('meta[name=route-name]')?.content || ''
+            route: this.route
         }));
+        this.visibleSeconds = 0;
     },
 
     destroy() {
         clearInterval(this.timer);
         clearInterval(this.heartbeatTimer);
+        this.listeners?.abort();
     }
 }" x-on:remove.window="sendBeacon()" class="hidden"></div>

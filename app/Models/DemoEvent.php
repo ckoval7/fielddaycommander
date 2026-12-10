@@ -5,6 +5,8 @@
 
 namespace App\Models;
 
+use App\Services\DemoAnalyticsService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -32,6 +34,33 @@ class DemoEvent extends Model
     public function demoSession(): BelongsTo
     {
         return $this->belongsTo(DemoSession::class);
+    }
+
+    /**
+     * Page views of pages a visitor actually opened, leaving out Livewire
+     * updates and unnamed routes such as Echo's channel sign-ins.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeRealPageViews(Builder $query): void
+    {
+        $query->where('type', 'page_view')
+            ->where(fn (Builder $q) => $q->whereNull('route_name')
+                ->orWhere(fn (Builder $named) => $named
+                    ->whereNotIn('route_name', DemoAnalyticsService::PLUMBING_ROUTES)
+                    ->where('route_name', 'not like', DemoAnalyticsService::GENERATED_ROUTE_PREFIX.'%')));
+    }
+
+    /**
+     * Events that show a visitor doing something: real page views, actions
+     * and time-on-page beacons.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeVisitorActivity(Builder $query): void
+    {
+        $query->where(fn (Builder $q) => $q->where('type', '!=', 'page_view')
+            ->orWhere(fn (Builder $views) => $views->realPageViews()));
     }
 
     protected static function booted(): void

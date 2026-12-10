@@ -43,16 +43,18 @@ class ListSessions extends Tool
         $offset = $validated['offset'] ?? 0;
 
         $query = DemoSession::query()
+            ->excludingOwnTraffic()
             ->when($startDate, fn ($q) => $q->where('provisioned_at', '>=', $startDate))
             ->when($validated['role'] ?? null, fn ($q, $role) => $q->where('role', $role))
             ->when($validated['event_type'] ?? null, fn ($q, $type) => $q->where('event_type', strtoupper($type)))
             ->when($validated['device_type'] ?? null, fn ($q, $device) => $q->where('device_type', $device))
             ->when($validated['visitor_id'] ?? null, fn ($q, $visitor) => $q->where('visitor_hash', 'like', strtolower($visitor).'%'))
-            ->when(isset($validated['min_page_views']), fn ($q) => $q->where('total_page_views', '>=', $validated['min_page_views']));
+            ->when(isset($validated['min_page_views']), fn ($q) => $q->whereHas('events', fn ($events) => $events->realPageViews(), '>=', $validated['min_page_views']));
 
         $total = (clone $query)->count();
 
-        $sessions = $query->orderByDesc('provisioned_at')
+        $sessions = $query->withActivity()
+            ->orderByDesc('provisioned_at')
             ->orderByDesc('id')
             ->offset($offset)
             ->limit($limit)

@@ -149,6 +149,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Analytics Exclusions
+    |--------------------------------------------------------------------------
+    |
+    | Comma-separated lists of the owner's own traffic to leave out of the
+    | analytics report, session list and MCP tools. Call signs exclude every
+    | session from an address that ever signed in with one of them, including
+    | its anonymous sessions. Visitor ids are the 8-character ids the report
+    | shows.
+    |
+    */
+
+    'analytics_excluded_call_signs' => array_values(array_filter(array_map('trim', explode(',', (string) env('DEMO_ANALYTICS_EXCLUDED_CALL_SIGNS', ''))))),
+
+    'analytics_excluded_visitors' => array_values(array_filter(array_map('trim', explode(',', (string) env('DEMO_ANALYTICS_EXCLUDED_VISITORS', ''))))),
+
+    /*
+    |--------------------------------------------------------------------------
     | Analytics Connection
     |--------------------------------------------------------------------------
     |

@@ -324,9 +324,9 @@
                                 </td>
                                 <td class="text-xs">{{ $session->event_type }}</td>
                                 <td class="font-mono text-xs text-base-content/60">{{ substr($session->visitor_hash, 0, 8) }}</td>
-                                <td class="text-right">{{ $session->total_page_views }}</td>
+                                <td class="text-right">{{ $session->pageViewCount() }}</td>
                                 <td class="text-right">{{ $session->total_actions }}</td>
-                                <td>{{ $session->last_seen_at->diffForHumans($session->provisioned_at, true) }}</td>
+                                <td>{{ $session->lastActiveAt()->diffForHumans($session->provisioned_at, true) }}</td>
                                 <td>{{ $session->device_type }}</td>
                                 <td class="text-xs max-w-[150px] truncate">{{ $session->referrer ?? '—' }}</td>
                                 <td class="text-xs">{{ $session->provisioned_at->format('M j, g:ia') }}</td>
@@ -409,9 +409,9 @@
                                     </td>
                                     <td class="text-xs">{{ $session->event_type }}</td>
                                     <td class="font-mono text-xs text-base-content/60">{{ substr($session->visitor_hash, 0, 8) }}</td>
-                                    <td class="text-right">{{ $session->total_page_views }}</td>
+                                    <td class="text-right">{{ $session->pageViewCount() }}</td>
                                     <td class="text-right">{{ $session->total_actions }}</td>
-                                    <td>{{ $session->last_seen_at->diffForHumans($session->provisioned_at, true) }}</td>
+                                    <td>{{ $session->lastActiveAt()->diffForHumans($session->provisioned_at, true) }}</td>
                                     <td>{{ $session->device_type }}</td>
                                     <td class="text-xs">{{ $session->provisioned_at->format('M j, g:ia') }}</td>
                                     <td class="text-right text-xs text-primary">View &rarr;</td>

@@ -50,6 +50,25 @@ class DemoAnalyticsService
      */
     public const PLUMBING_ROUTES = ['default-livewire.update'];
 
+    /**
+     * Prefix Laravel gives unnamed routes when routes are cached, such as
+     * Echo's /broadcasting/auth. They are never pages a visitor saw.
+     */
+    public const GENERATED_ROUTE_PREFIX = 'generated::';
+
+    /**
+     * Time-on-page readings at or below this many seconds are left out of the
+     * averages. Older tracker builds sent a stray 1-second reading for most
+     * pages, and a page left within a second wasn't really viewed anyway.
+     */
+    public const MIN_TIME_ON_PAGE_SECONDS = 1;
+
+    public static function isPlumbingRoute(?string $routeName): bool
+    {
+        return $routeName !== null
+            && (in_array($routeName, self::PLUMBING_ROUTES, true) || str_starts_with($routeName, self::GENERATED_ROUTE_PREFIX));
+    }
+
     public function resolveRange(?string $range): string
     {
         return array_key_exists((string) $range, self::RANGES) ? $range : self::DEFAULT_RANGE;
@@ -76,6 +95,8 @@ class DemoAnalyticsService
         $startDate = $this->startDateForRange($range);
 
         return DemoSession::query()
+            ->withActivity()
+            ->excludingOwnTraffic()
             ->when($startDate, fn ($query) => $query->where('provisioned_at', '>=', $startDate))
             ->orderByDesc('provisioned_at')
             ->get();
@@ -122,7 +143,7 @@ class DemoAnalyticsService
             'visitor_id' => $session->visitor_id,
             'role' => $session->role,
             'event_type' => $session->event_type,
-            'total_page_views' => $session->total_page_views,
+            'total_page_views' => $session->pageViewCount(),
             'total_actions' => $session->total_actions,
             'participant_count' => $session->participant_count,
             'was_reset' => $session->was_reset,
@@ -132,18 +153,19 @@ class DemoAnalyticsService
             'ip_country' => $session->ip_country,
             'provisioned_at' => $session->provisioned_at->toIso8601String(),
             'last_seen_at' => $session->last_seen_at->toIso8601String(),
+            'last_active_at' => $session->lastActiveAt()->toIso8601String(),
         ];
     }
 
     /**
-     * A session's events in order, without Livewire update requests.
+     * A session's events in order, without Livewire updates or Echo sign-ins.
      *
      * @return Collection<int, array<string, mixed>>
      */
     public function sessionTimeline(DemoSession $session): Collection
     {
         return $session->events
-            ->reject(fn (DemoEvent $event) => in_array($event->route_name, self::PLUMBING_ROUTES, true))
+            ->reject(fn (DemoEvent $event) => self::isPlumbingRoute($event->route_name))
             ->values()
             ->map(fn (DemoEvent $event) => [
                 'type' => $event->type,
@@ -210,7 +232,7 @@ class DemoAnalyticsService
 
         $bounceRate = 0.0;
         if ($total > 0) {
-            $bounces = $sessions->filter(fn ($s) => $s->total_page_views <= 2)->count();
+            $bounces = $sessions->filter(fn (DemoSession $s) => $s->pageViewCount() <= 2)->count();
             $bounceRate = round(($bounces / $total) * 100, 1);
         }
 
@@ -277,7 +299,7 @@ class DemoAnalyticsService
             ->distinct('demo_session_id')
             ->count('demo_session_id');
 
-        $explored3Pages = $sessions->filter(fn ($s) => $s->total_page_views >= 3)->count();
+        $explored3Pages = $sessions->filter(fn (DemoSession $s) => $s->pageViewCount() >= 3)->count();
 
         $active10Min = $sessions->filter(fn (DemoSession $s) => self::durationMinutes($s) >= 10)->count();
 
@@ -296,9 +318,8 @@ class DemoAnalyticsService
     public function pagePopularity(Collection $sessionIds): Collection
     {
         return DemoEvent::whereIn('demo_session_id', $sessionIds)
-            ->where('type', 'page_view')
-            ->where('route_name', 'not like', 'generated::%')
-            ->whereNotIn('route_name', self::PLUMBING_ROUTES)
+            ->realPageViews()
+            ->whereNotNull('route_name')
             ->selectRaw('route_name, COUNT(*) as views, COUNT(DISTINCT demo_session_id) as unique_sessions')
             ->groupBy('route_name')
             ->orderByDesc('views')
@@ -336,6 +357,7 @@ class DemoAnalyticsService
         return DemoEvent::whereIn('demo_session_id', $sessionIds)
             ->where('type', 'client')
             ->where('name', 'time_on_page')
+            ->whereRaw("CAST(JSON_UNQUOTE(JSON_EXTRACT(metadata, '$.seconds')) AS UNSIGNED) > ?", [self::MIN_TIME_ON_PAGE_SECONDS])
             ->selectRaw("route_name, JSON_UNQUOTE(JSON_EXTRACT(metadata, '$.page')) as page, AVG(JSON_EXTRACT(metadata, '$.seconds')) as avg_seconds, COUNT(*) as views")
             ->groupByRaw("route_name, JSON_UNQUOTE(JSON_EXTRACT(metadata, '$.page'))")
             ->orderByDesc('avg_seconds')
@@ -366,11 +388,12 @@ class DemoAnalyticsService
     }
 
     /**
-     * Minutes from provisioning to the last request or heartbeat.
+     * Minutes from provisioning to the visitor's last page, action or
+     * time-on-page reading. Idle tabs and Echo reconnects don't extend it.
      */
     public static function durationMinutes(DemoSession $session): float
     {
-        return $session->provisioned_at->diffInMinutes($session->last_seen_at, true);
+        return $session->provisioned_at->diffInMinutes($session->lastActiveAt(), true);
     }
 
     public static function friendlyPageName(?string $routeName): string
