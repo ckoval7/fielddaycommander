@@ -10,7 +10,6 @@
         server_time_ms: {{ appNow()->getTimestampMs() }},
         band_mode_idle_ms: {{ $this->bandModeIdleSeconds() * 1000 }},
         band_mode_check_after_ms: {{ \App\Livewire\Logging\LoggingInterface::BAND_MODE_CHECK_AFTER_SECONDS * 1000 }},
-        get submode() { return document.querySelector('[data-submode-input]')?.value?.trim() || null },
         is_gota: {{ $operatingSession->station->is_gota ? 'true' : 'false' }},
         exchange_example: @js($this->exchangeExample),
         get gota_operator_first_name() { return document.querySelector('[wire\\:model=gotaOperatorFirstName]')?.value || null },
@@ -58,7 +57,7 @@
                     type="text"
                     list="log-submodes"
                     maxlength="20"
-                    x-on:input="document.querySelectorAll('[data-submode-input]').forEach(el => el.value = $el.value)"
+                    x-model="submode"
                     class="input input-xs w-28 pointer-coarse:w-40 uppercase font-mono"
                     placeholder="Sub-mode"
                     aria-label="Sub-mode (optional)"
@@ -141,7 +140,7 @@
                 type="text"
                 list="log-submodes"
                 maxlength="20"
-                x-on:input="document.querySelectorAll('[data-submode-input]').forEach(el => el.value = $el.value)"
+                x-model="submode"
                 class="input input-xs w-28 pointer-coarse:w-40 uppercase font-mono"
                 placeholder="Sub-mode"
                 aria-label="Sub-mode (optional)"

@@ -17,6 +17,9 @@ import { spokenAbbreviations } from '../spoken';
 /** Where the Advanced Fields panel's open state is kept on this device. */
 const ADVANCED_OPEN_KEY = 'fd-commander-advanced-open';
 
+/** Prefix of the localStorage keys that hold each session's sub-mode on this device. */
+const SUBMODE_KEY_PREFIX = 'fd-commander-submode-';
+
 /** Where a half-typed contact waits while a band/mode switch loads the new session. */
 const SWITCH_DRAFT_KEY = 'fd-commander-switch-draft';
 
@@ -159,6 +162,10 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
         // clear once a contact is queued.
         advanced: emptyAdvancedFields(),
         advancedOpen: readStorage(localStorage, ADVANCED_OPEN_KEY) === '1',
+        // Optional sub-mode (FT8, SSTV). Stays set between contacts and is
+        // kept per session on this device, so leaving and coming back
+        // doesn't clear it.
+        submode: readStorage(localStorage, `${SUBMODE_KEY_PREFIX}${sessionId}`) ?? '',
         // The fields as they were before a recall loaded a contact's own.
         advancedBeforeRecall: null,
         // {band_id, name} when a dial frequency is on another band.
@@ -177,6 +184,10 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
         init() {
             this.loadQueue();
             this.restoreSwitchDraft();
+
+            this.$watch('submode', (value) => {
+                writeStorage(localStorage, `${SUBMODE_KEY_PREFIX}${sessionId}`, value.trim() === '' ? null : value);
+            });
             this.seedBandModeChecked();
             this.$nextTick(() => this.checkBandModeIfStale());
 
@@ -522,7 +533,7 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
             const entry = this.enqueue({
                 band_id: sessionContext.band_id,
                 mode_id: sessionContext.mode_id,
-                submode: sessionContext.submode || null,
+                submode: this.submode.trim() || null,
                 callsign: parsed.callsign,
                 section_id: parsed.section_id,
                 section_code: parsed.section_code,
@@ -904,6 +915,13 @@ export default function contactQueue(sessionId, csrfToken, sessionContext) {
             }
 
             this.carryQueueTo(result.session_id);
+
+            // The sub-mode carries over while the mode stays in the same
+            // category (FT8 still fits after a band change, not on phone).
+            const newCategory = sessionContext.modes?.find(m => m.id === modeId)?.category;
+            if (this.submode.trim() !== '' && newCategory === sessionContext.mode_category) {
+                writeStorage(localStorage, `${SUBMODE_KEY_PREFIX}${result.session_id}`, this.submode);
+            }
 
             // The frequency rides along when it's on the new band. With
             // keepDraft, so does the contact being typed.
