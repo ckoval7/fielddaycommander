@@ -18,7 +18,7 @@ class EventTypeSeeder extends Seeder
         $eventTypes = [
             [
                 'code' => 'FD',
-                'name' => 'Field Day',
+                'name' => 'ARRL Field Day',
                 'description' => 'ARRL Field Day - annual emergency preparedness exercise held the 4th full weekend in June',
                 'is_active' => true,
                 'setup_offset_hours' => 42,

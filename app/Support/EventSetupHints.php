@@ -18,7 +18,7 @@ final class EventSetupHints
      */
     private const EVENT_TYPES = [
         'FD' => 'Fourth full weekend of June. Uses classes A to F and a power multiplier. Some classes allow GOTA.',
-        'WFD' => 'Late January. Categories are Home, Indoor, Outdoor, and Mobile. Each station is capped at 100 W PEP. Objectives replace the power multiplier.',
+        'WFD' => 'Late January. Categories are Home, Indoor, Outdoor, and Mobile. Each station is capped at 100 W PEP. Objectives replace bonus points.',
     ];
 
     /**
