@@ -34,6 +34,7 @@
 - On **Events**, you'll now see running and upcoming events first, ordered by earliest start, followed by past events with the latest starts first. You can still click **Status & Name** to sort by name or **Dates** to sort by start time.
 - On **Reports**, tap or click the **QSO Rate by Hour** heading to hide or show the hourly table, which can get long during a 24-hour event. The section starts closed, and your browser remembers whether you left it open or closed on that device.
 - The summer event type is now "ARRL Field Day" to distinguish it from Winter Field Day when you create or edit an event, in the events list, on the dashboard's type badge, and in the "Scored per" line. The name updates on upgrade unless an admin already renamed the event type.
+- Use **Manage Schedule** on **Shift Schedule** or **Shift Dashboard**, and **Manage Weather** on **Weather**. If you can manage shifts, use **Manage Checklist** on **Site Safety**. If you can manage the guestbook, use **Manage Guestbook** on **Guestbook**, even after it closes, if there's an event to manage. These four links have moved out of **Administration**. The side menu highlights the parent page while you're managing it and hides **Administration** if those were your only admin permissions.
 
 ### Fixed
 

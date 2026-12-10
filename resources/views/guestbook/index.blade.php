@@ -5,6 +5,11 @@
 @php
     // The same check the form makes: a running event, or one in its setup window
     $guestbookOpen = app(\App\Services\EventContextService::class)->getOpenGuestbookEvent() !== null;
+
+    // Managers can review entries even after the guestbook closes
+    $manageEvent = auth()->user()?->can('manage-guestbook')
+        ? app(\App\Services\EventContextService::class)->getContextEvent()
+        : null;
 @endphp
 
 <x-layouts.app>
@@ -12,11 +17,24 @@
 
     <div class="p-4 sm:p-6 max-sm:px-0">
         {{-- Page Title and Welcome Message --}}
-        <div class="mb-8">
-            <h1 class="text-3xl sm:text-4xl font-bold mb-3">Sign Our Guestbook</h1>
-            <p class="text-base sm:text-lg text-base-content/70 max-w-2xl">
-                Thank you for visiting our Field Day event! Please sign our guestbook and share your experience.
-            </p>
+        <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between mb-8">
+            <div>
+                <h1 class="text-3xl sm:text-4xl font-bold mb-3">Sign Our Guestbook</h1>
+                <p class="text-base sm:text-lg text-base-content/70 max-w-2xl">
+                    Thank you for visiting our Field Day event! Please sign our guestbook and share your experience.
+                </p>
+            </div>
+
+            @if ($manageEvent)
+                <div class="flex flex-wrap gap-2">
+                    <x-button
+                        label="Manage Guestbook"
+                        icon="phosphor-gear-six"
+                        class="btn-outline"
+                        link="{{ route('events.guestbook', $manageEvent->siteEvent()->id) }}"
+                    />
+                </div>
+            @endif
         </div>
 
         {{-- No Active Event Message --}}
