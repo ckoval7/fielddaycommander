@@ -147,6 +147,15 @@ function sharedNestUploadedFiles(): void
 }
 
 /**
+ * The selector for the event form's setup-step button that opens a step.
+ * Edit mode starts on the first step and keeps the others hidden.
+ */
+function sharedSetupStep(string $step): string
+{
+    return '[data-testid="setup-steps"] button[wire\\:click="goToStep(\''.$step.'\')"]';
+}
+
+/**
  * The get-ready checklist as label => done.
  *
  * @return array<string, bool>
@@ -236,6 +245,7 @@ it('shows the primary event\'s location and forecast on a linked event', functio
 
     // Set the location on W1AW's event; K1ABC follows it.
     $page = sharedVisit('/events/'.$primary->event->id.'/edit');
+    $page->click(sharedSetupStep('location'));
     sharedWaitForText($page, 'Event Location');
     $field = fn (string $name): string => sharedModel($name, 'input', 'wire:model.blur.live');
     $page->type($field('latitude'), '41.7148')
@@ -320,9 +330,10 @@ it('shares one guestbook and its visitor bonuses across linked events', function
     // K1ABC's event form points to the main event for the guestbook settings.
     $page->navigate('/events/'.$second->event->id.'/edit');
     sharedWaitForText($page, 'K1ABC runs at the same site as W1AW');
-    $page->assertDontSee('Enable Guestbook');
+    $page->assertNotPresent('[data-step="visitors"]')->assertNotPresent(sharedSetupStep('visitors'));
 
     $page->navigate('/events/'.$primary->event->id.'/edit');
+    $page->click(sharedSetupStep('visitors'));
     sharedWaitForText($page, 'Enable Guestbook');
     $page->assertDontSee('runs at the same site as');
 });
