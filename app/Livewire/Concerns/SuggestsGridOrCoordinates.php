@@ -38,16 +38,23 @@ trait SuggestsGridOrCoordinates
     public function updatedSuggestsGridOrCoordinates(string $property): void
     {
         $gridProperty = $this->gridSquareProperty();
+        $filled = [];
 
         if ($property === $gridProperty) {
             $point = SectionGeography::gridPoint($this->{$gridProperty});
 
-            $this->suggestLocationValue('latitude', $point !== null ? round($point[0], 4) : null);
-            $this->suggestLocationValue('longitude', $point !== null ? round($point[1], 4) : null);
+            $filled += $this->suggestLocationValue('latitude', $point !== null ? round($point[0], 4) : null);
+            $filled += $this->suggestLocationValue('longitude', $point !== null ? round($point[1], 4) : null);
         }
 
         if (in_array($property, ['latitude', 'longitude'], true)) {
-            $this->suggestLocationValue($gridProperty, SectionGeography::gridFromPoint($this->latitude, $this->longitude));
+            $filled += $this->suggestLocationValue($gridProperty, SectionGeography::gridFromPoint($this->latitude, $this->longitude));
+        }
+
+        // Livewire leaves the focused input alone, so the page fills that one
+        // itself (see resources/js/components/location-suggestions.js).
+        if ($filled !== []) {
+            $this->dispatch('location-suggested', values: $filled);
         }
     }
 
@@ -72,19 +79,25 @@ trait SuggestsGridOrCoordinates
     /**
      * Put a suggestion in a field that is blank or still holds the previous
      * suggestion. A null suggestion takes back the previous one.
+     *
+     * @return array<string, string|float> the value put in, keyed by field
      */
-    private function suggestLocationValue(string $field, string|float|null $value): void
+    private function suggestLocationValue(string $field, string|float|null $value): array
     {
         if (blank($this->{$field}) ? $value === null : ! $this->isLocationSuggestion($field)) {
-            return;
+            return [];
         }
 
         $this->{$field} = $value;
 
         if ($value === null) {
             unset($this->locationSuggestions[$field]);
-        } else {
-            $this->locationSuggestions[$field] = $value;
+
+            return [];
         }
+
+        $this->locationSuggestions[$field] = $value;
+
+        return [$field => $value];
     }
 }
