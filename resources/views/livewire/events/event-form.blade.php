@@ -591,27 +591,11 @@
                     </div>
                 @endcan
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <x-input
-                        label="Grid Square"
-                        wire:model.blur.live="gridSquare"
-                        autocomplete="off"
-                        autocapitalize="none"
-                        autocorrect="off"
-                        spellcheck="false"
-                        icon="phosphor-map-trifold"
-                        placeholder="DM79"
-                        :hint="$this->isLocationSuggestion('gridSquare')
-                            ? 'Filled in from your latitude and longitude.'
-                            : 'Maidenhead locator, such as DM79 or DM79ab.'"
-                        maxlength="6"
-                    />
-
-                    <div></div>{{-- spacer --}}
-
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4" x-data="locationSuggestions" x-on:focusin="focused($event.target)" x-on:paste="pasted($event)" x-on:location-suggested.window="fill($event.detail.values)">
                     <x-input
                         label="Latitude"
                         wire:model.blur.live="latitude"
+                        wire:key="location-latitude"
                         type="number"
                         step="0.0000001"
                         min="-90"
@@ -626,6 +610,7 @@
                     <x-input
                         label="Longitude"
                         wire:model.blur.live="longitude"
+                        wire:key="location-longitude"
                         type="number"
                         step="0.0000001"
                         min="-180"
@@ -636,6 +621,24 @@
                             ? 'Grid square center. Enter your exact spot for guestbook check-in.'
                             : 'Decimal degrees (e.g. -104.9903). Used for weather forecasts, NWS alerts, and guestbook proximity check-in.'"
                     />
+
+                    <x-input
+                        label="Grid Square"
+                        wire:model.blur.live="gridSquare"
+                        wire:key="location-gridSquare"
+                        autocomplete="off"
+                        autocapitalize="none"
+                        autocorrect="off"
+                        spellcheck="false"
+                        icon="phosphor-map-trifold"
+                        placeholder="DM79"
+                        :hint="$this->isLocationSuggestion('gridSquare')
+                            ? 'Filled in from your latitude and longitude.'
+                            : 'Maidenhead locator, such as DM79 or DM79ab.'"
+                        maxlength="6"
+                    />
+
+                    <div></div>{{-- spacer --}}
 
                     <x-input
                         label="City / Town"

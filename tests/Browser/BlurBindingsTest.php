@@ -73,6 +73,55 @@ it('saves a grid square typed just before pressing Enter', function () {
     blurWaitFor($page, fn () => $scene->config->fresh()->grid_square === 'FN31pr', 'the grid square to save');
 });
 
+it('fills the field you tab into from a grid square or coordinates', function () {
+    $scene = FieldDayScene::create();
+    $this->actingAs($scene->admin);
+
+    $page = Browser::visitAt("/events/{$scene->event->id}/edit", 1280, 800, false);
+    $page->click('[data-testid="setup-steps"] button[wire\\:click="goToStep(\'location\')"]');
+
+    // Grid Square sits below the coordinates; tabbing back into Longitude
+    // must still show the filled value, and leaving it must not blank it.
+    $page->type('[wire\\:model\\.blur\\.live="gridSquare"]', 'FN31')
+        ->keys('[wire\\:model\\.blur\\.live="gridSquare"]', 'Shift+Tab');
+
+    blurWaitFor($page, fn () => $page->value('[wire\\:model\\.blur\\.live="longitude"]') === '-73', 'the focused longitude to fill');
+    expect($page->value('[wire\\:model\\.blur\\.live="latitude"]'))->toBe('41.5');
+
+    // Typed coordinates fill Grid Square while it has focus.
+    $page = Browser::visitAt("/events/{$scene->event->id}/edit", 1280, 800, false);
+    $page->click('[data-testid="setup-steps"] button[wire\\:click="goToStep(\'location\')"]');
+    $page->type('[wire\\:model\\.blur\\.live="latitude"]', '39.7392')
+        ->keys('[wire\\:model\\.blur\\.live="latitude"]', 'Tab');
+    $page->type('[wire\\:model\\.blur\\.live="longitude"]', '-104.9903')
+        ->keys('[wire\\:model\\.blur\\.live="longitude"]', 'Tab');
+
+    blurWaitFor($page, fn () => $page->value('[wire\\:model\\.blur\\.live="gridSquare"]') === 'DM79mr', 'the focused grid square to fill');
+});
+
+it('splits coordinates pasted into Latitude across both fields', function () {
+    $scene = FieldDayScene::create();
+    $this->actingAs($scene->admin);
+
+    $page = Browser::visitAt("/events/{$scene->event->id}/edit", 1280, 800, false);
+    $page->click('[data-testid="setup-steps"] button[wire\\:click="goToStep(\'location\')"]');
+    $page->click('[wire\\:model\\.blur\\.live="latitude"]');
+
+    // How Google Maps copies a point.
+    $page->script(<<<'JS'
+        const data = new DataTransfer();
+        data.setData('text/plain', '41.71477512345678, -72.72726012345678');
+        document.querySelector('[wire\\:model\\.blur\\.live="latitude"]')
+            .dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    JS);
+
+    expect($page->value('[wire\\:model\\.blur\\.live="latitude"]'))->toBe('41.71478')
+        ->and($page->value('[wire\\:model\\.blur\\.live="longitude"]'))->toBe('-72.72726');
+
+    blurWaitFor($page, fn () => $page->value('[wire\\:model\\.blur\\.live="gridSquare"]') === 'FN31pr', 'the grid square to fill from pasted coordinates');
+    expect($page->value('[wire\\:model\\.blur\\.live="latitude"]'))->toBe('41.71478');
+});
+
 it('saves the additional youth count when you leave the field', function () {
     $scene = FieldDayScene::create();
     $this->actingAs($scene->admin);

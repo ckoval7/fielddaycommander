@@ -10,6 +10,7 @@ import callsignPrefill from './components/callsign-prefill';
 import choicesOffline from './components/choices-offline';
 import leaveGuard from './components/leave-guard';
 import gotaCertificate from './components/gota-certificate';
+import locationSuggestions from './components/location-suggestions';
 import { copyToClipboard } from './clipboard';
 import { formErrorSummaryPanel, registerFormErrorSummary } from './components/form-error-summary';
 import { confirmDialogPanel, registerConfirmDialog } from './components/confirm-dialog';
@@ -44,6 +45,7 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('choicesOffline', choicesOffline);
     Alpine.data('leaveGuard', leaveGuard);
     Alpine.data('gotaCertificate', gotaCertificate);
+    Alpine.data('locationSuggestions', locationSuggestions);
     Alpine.data('formErrorSummaryPanel', formErrorSummaryPanel);
     Alpine.data('confirmDialogPanel', confirmDialogPanel);
     Alpine.data('flatpickr', flatpickrComponent);

@@ -84,13 +84,36 @@
 
     <x-modal wire:model="showEditModal" title="{{ $editingId ? 'Edit Location' : 'Add Location' }}" box-class="max-h-[90dvh] overflow-y-auto overscroll-contain">
         <form wire:submit="save" novalidate>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" x-data="locationSuggestions" x-on:focusin="focused($event.target)" x-on:paste="pasted($event)" x-on:location-suggested.window="fill($event.detail.values)">
                 <div class="sm:col-span-2">
                     <x-input label="Name" wire:model="name" autocapitalize="words" required placeholder="Riverside Park" />
                 </div>
                 <x-input
+                    label="Latitude"
+                    wire:model.blur.live="latitude"
+                    wire:key="location-latitude"
+                    type="number"
+                    inputmode="decimal"
+                    step="0.0000001"
+                    min="-90" max="90"
+                    placeholder="39.7392"
+                    :hint="$this->isLocationSuggestion('latitude') ? 'Grid square center. Enter your exact spot for guestbook check-in.' : null"
+                />
+                <x-input
+                    label="Longitude"
+                    wire:model.blur.live="longitude"
+                    wire:key="location-longitude"
+                    type="number"
+                    inputmode="decimal"
+                    step="0.0000001"
+                    min="-180" max="180"
+                    placeholder="-104.9903"
+                    :hint="$this->isLocationSuggestion('longitude') ? 'Grid square center. Enter your exact spot for guestbook check-in.' : null"
+                />
+                <x-input
                     label="Grid Square"
                     wire:model.blur.live="grid_square"
+                    wire:key="location-grid_square"
                     autocomplete="off"
                     autocapitalize="none"
                     autocorrect="off"
@@ -106,26 +129,6 @@
                     option-label="name"
                     option-value="id"
                     placeholder="None"
-                />
-                <x-input
-                    label="Latitude"
-                    wire:model.blur.live="latitude"
-                    type="number"
-                    inputmode="decimal"
-                    step="0.0000001"
-                    min="-90" max="90"
-                    placeholder="39.7392"
-                    :hint="$this->isLocationSuggestion('latitude') ? 'Grid square center. Enter your exact spot for guestbook check-in.' : null"
-                />
-                <x-input
-                    label="Longitude"
-                    wire:model.blur.live="longitude"
-                    type="number"
-                    inputmode="decimal"
-                    step="0.0000001"
-                    min="-180" max="180"
-                    placeholder="-104.9903"
-                    :hint="$this->isLocationSuggestion('longitude') ? 'Grid square center. Enter your exact spot for guestbook check-in.' : null"
                 />
                 <x-input label="City / Town" wire:model="city" autocapitalize="words" placeholder="Denver" />
                 <x-input label="State / Province" wire:model="state" autocapitalize="characters" placeholder="CO" maxlength="2" />
