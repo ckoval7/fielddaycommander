@@ -601,7 +601,9 @@
                         spellcheck="false"
                         icon="phosphor-map-trifold"
                         placeholder="DM79"
-                        hint="Maidenhead locator, such as DM79 or DM79ab."
+                        :hint="$this->isLocationSuggestion('gridSquare')
+                            ? 'Filled in from your latitude and longitude.'
+                            : 'Maidenhead locator, such as DM79 or DM79ab.'"
                         maxlength="6"
                     />
 
@@ -616,7 +618,9 @@
                         max="90"
                         icon="phosphor-map-pin"
                         placeholder="39.7392"
-                        hint="Decimal degrees (e.g. 39.7392). Used for weather forecasts, NWS alerts, and guestbook proximity check-in."
+                        :hint="$this->isLocationSuggestion('latitude')
+                            ? 'Grid square center. Enter your exact spot for guestbook check-in.'
+                            : 'Decimal degrees (e.g. 39.7392). Used for weather forecasts, NWS alerts, and guestbook proximity check-in.'"
                     />
 
                     <x-input
@@ -628,7 +632,9 @@
                         max="180"
                         icon="phosphor-map-pin"
                         placeholder="-104.9903"
-                        hint="Decimal degrees (e.g. -104.9903). Used for weather forecasts, NWS alerts, and guestbook proximity check-in."
+                        :hint="$this->isLocationSuggestion('longitude')
+                            ? 'Grid square center. Enter your exact spot for guestbook check-in.'
+                            : 'Decimal degrees (e.g. -104.9903). Used for weather forecasts, NWS alerts, and guestbook proximity check-in.'"
                     />
 
                     <x-input

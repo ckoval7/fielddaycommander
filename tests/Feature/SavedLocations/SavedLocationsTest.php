@@ -371,3 +371,115 @@ test('a grid square is shown and saved with a lower-case subsquare', function ()
     $form->call('save')->assertHasNoErrors();
     expect($this->config->fresh()->grid_square)->toBe('FN31pr');
 });
+
+test('typed coordinates fill in a blank grid square and keep it in step', function () {
+    editEvent($this->event)
+        ->set('latitude', 41.714775)
+        ->assertSet('gridSquare', null)
+        ->set('longitude', -72.727260)
+        ->assertSet('gridSquare', 'FN31pr')
+        ->assertSeeHtml('Filled in from your latitude and longitude.')
+        ->set('latitude', 39.7392)
+        ->set('longitude', -104.9903)
+        ->assertSet('gridSquare', 'DM79mr')
+        ->set('longitude', null)
+        ->assertSet('gridSquare', null);
+});
+
+test('a typed grid square fills in blank coordinates and keeps them in step', function () {
+    editEvent($this->event)
+        ->set('gridSquare', 'fn31')
+        ->assertSet('gridSquare', 'FN31')
+        ->assertSet('latitude', 41.5)
+        ->assertSet('longitude', -73.0)
+        ->assertSeeHtml('Grid square center. Enter your exact spot for guestbook check-in.')
+        ->set('gridSquare', 'FN31pr')
+        ->assertSet('latitude', 41.7292)
+        ->assertSet('longitude', -72.7083)
+        ->set('gridSquare', '')
+        ->assertSet('latitude', null)
+        ->assertSet('longitude', null);
+});
+
+test('a suggestion never replaces a value someone typed', function () {
+    editEvent($this->event)
+        ->set('gridSquare', 'EM12')
+        ->set('latitude', 41.714775)
+        ->set('longitude', -72.727260)
+        ->assertSet('gridSquare', 'EM12')
+        ->assertSet('latitude', 41.714775);
+
+    $form = editEvent($this->event)
+        ->set('latitude', 41.714775)
+        ->set('gridSquare', 'EM12')
+        ->assertSet('latitude', 41.714775)
+        ->assertSet('longitude', -97.0);
+
+    expect($form->instance()->isLocationSuggestion('latitude'))->toBeFalse()
+        ->and($form->instance()->isLocationSuggestion('longitude'))->toBeTrue();
+});
+
+test('a corrected suggestion is kept when the other field changes', function () {
+    editEvent($this->event)
+        ->set('gridSquare', 'FN31')
+        ->set('latitude', 41.714775)
+        ->set('longitude', -72.727260)
+        ->set('gridSquare', 'DM79')
+        ->assertSet('latitude', 41.714775)
+        ->assertSet('longitude', -72.727260);
+});
+
+test('a saved location is never replaced by suggestions', function () {
+    editEvent($this->event)
+        ->set('saved_location_id', $this->location->id)
+        ->set('latitude', 39.7392)
+        ->set('longitude', -104.9903)
+        ->assertSet('gridSquare', 'FN31PR')
+        ->set('gridSquare', 'DM79')
+        ->assertSet('latitude', 39.7392);
+});
+
+test('suggested location values are saved with the event', function () {
+    editEvent($this->event)
+        ->set('latitude', 39.7392)
+        ->set('longitude', -104.9903)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($this->config->fresh()->grid_square)->toBe('DM79mr');
+});
+
+test('the list page fills grid square and coordinates from each other', function () {
+    Livewire::test(SavedLocationsList::class)
+        ->call('create')
+        ->set('name', 'Club Shack')
+        ->set('latitude', 41.714775)
+        ->set('longitude', -72.727260)
+        ->assertSet('grid_square', 'FN31pr')
+        ->assertSeeHtml('Filled in from your latitude and longitude.')
+        ->call('save')
+        ->assertHasNoErrors()
+        ->call('create')
+        ->assertSet('locationSuggestions', [])
+        ->set('name', 'Hilltop')
+        ->set('grid_square', 'fm19')
+        ->assertSet('grid_square', 'FM19')
+        ->assertSet('latitude', 39.5)
+        ->assertSet('longitude', -77.0)
+        ->assertSeeHtml('Grid square center. Enter your exact spot for guestbook check-in.')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(SavedLocation::where('name', 'Club Shack')->value('grid_square'))->toBe('FN31pr')
+        ->and((float) SavedLocation::where('name', 'Hilltop')->value('latitude'))->toBe(39.5);
+});
+
+test('the list page never replaces a saved location\'s values with suggestions', function () {
+    Livewire::test(SavedLocationsList::class)
+        ->call('edit', $this->location->id)
+        ->set('latitude', 39.7392)
+        ->set('longitude', -104.9903)
+        ->assertSet('grid_square', 'FN31PR')
+        ->set('grid_square', 'DM79')
+        ->assertSet('latitude', 39.7392);
+});

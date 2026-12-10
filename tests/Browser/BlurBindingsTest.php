@@ -66,10 +66,11 @@ it('saves a grid square typed just before pressing Enter', function () {
     $this->actingAs($scene->admin);
 
     $page = Browser::visitAt("/events/{$scene->event->id}/edit", 1280, 800, false);
+    $page->click('[data-testid="setup-steps"] button[wire\\:click="goToStep(\'location\')"]');
     $page->type('[wire\\:model\\.blur\\.live="gridSquare"]', 'FN31PR')
         ->keys('[wire\\:model\\.blur\\.live="gridSquare"]', 'Enter');
 
-    blurWaitFor($page, fn () => $scene->config->fresh()->grid_square === 'FN31PR', 'the grid square to save');
+    blurWaitFor($page, fn () => $scene->config->fresh()->grid_square === 'FN31pr', 'the grid square to save');
 });
 
 it('saves the additional youth count when you leave the field', function () {
