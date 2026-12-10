@@ -52,6 +52,7 @@
 - When you ran multiple callsigns from the same site using **More callsigns at this site**, the sidebar's event menu and the **Event** filter on **Stations** showed the same name for each callsign, so you couldn't tell which one you were picking. They now show the callsign after the event name, as in "Winter Field Day 2027 · W1AW". The event picker on the station form, both event pickers in **Clone Stations**, and the **Viewing:** banner for past events show the callsign too for events that share a site.
 - On phones and tablets that use their own date picker, a saved date from a different year could look blank in **Start Date & Time (UTC)**, **End Date & Time (UTC)**, and other date fields. **Now** could also fail to fill in a field that held a date from another year. Saved dates now show up, and choosing a date or tapping **Now** fills in the field.
 - When no event was running, the page header could still show a different event after you picked an upcoming event in the sidebar. The header now counts down to the event you picked.
+- On **Logbook Browser**, the panel that opened when you clicked **Filters** blended into the page background. It now has the same background and shadow as the stats cards above it.
 
 ## 26.12.1 - 2026-12-05
 
