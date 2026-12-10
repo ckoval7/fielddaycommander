@@ -33,6 +33,9 @@ class EventContextService extends ActiveEventService
     /** Whether the context event has been loaded. */
     protected bool $contextLoaded = false;
 
+    /** Whether the context event came from a pick (session or station mode), not the default. */
+    protected bool $contextPicked = false;
+
     /**
      * Pinned event id per station-mode device, so it is looked up once per request.
      *
@@ -69,6 +72,8 @@ class EventContextService extends ActiveEventService
                 $overrideId = null;
             }
 
+            $this->contextPicked = $overrideId !== null;
+
             if ($overrideId !== null) {
                 $this->contextEvent = $override;
             } else {
@@ -79,6 +84,17 @@ class EventContextService extends ActiveEventService
         }
 
         return $this->contextEvent;
+    }
+
+    /**
+     * Whether the context event was picked (in the event picker, or by a
+     * station-mode device) rather than falling back to the default.
+     */
+    public function hasPickedEvent(): bool
+    {
+        $this->getContextEvent();
+
+        return $this->contextPicked;
     }
 
     /**
@@ -401,6 +417,7 @@ class EventContextService extends ActiveEventService
     {
         $this->contextEvent = null;
         $this->contextLoaded = false;
+        $this->contextPicked = false;
         $this->homeEntries = [];
     }
 }
