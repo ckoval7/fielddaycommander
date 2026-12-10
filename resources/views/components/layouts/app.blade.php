@@ -294,9 +294,9 @@
                         @endif
                         <x-menu-item title="Public Page" icon="phosphor-globe" link="{{ route('public.landing') }}" />
                         <x-menu-item title="Section Map" icon="phosphor-map-trifold" link="{{ route('section-map') }}" />
-                        <x-menu-item title="Guestbook" icon="phosphor-book-open-text" link="/guestbook" exact :active="request()->routeIs('guestbook.index')" />
+                        <x-menu-item title="Guestbook" icon="phosphor-book-open-text" link="/guestbook" exact :active="request()->routeIs('guestbook.index', 'events.guestbook')" />
                         @if(app(\App\Services\WeatherService::class)->isWeatherPageVisible())
-                            <x-menu-item title="Weather" icon="phosphor-sun-duotone" link="{{ route('weather.index') }}" exact :active="request()->routeIs('weather.index')" />
+                            <x-menu-item title="Weather" icon="phosphor-sun-duotone" link="{{ route('weather.index') }}" exact :active="request()->routeIs('weather.index', 'weather.manage')" />
                         @endif
 
                         <x-menu-separator title="LOGGING" />
@@ -326,8 +326,8 @@
                             <x-menu-item title="Stations" icon="phosphor-hard-drives" link="{{ route('stations.index') }}" route="stations.index" />
                         @endcan
 
-                        <x-menu-item title="Shift Schedule" icon="phosphor-calendar-dots" link="{{ route('schedule.index') }}" exact :active="request()->routeIs('schedule.index', 'schedule.my-shifts', 'schedule.dashboard')" />
-                        <x-menu-item title="Site Safety" icon="phosphor-shield-check" link="{{ route('site-safety.index') }}" exact :active="request()->routeIs('site-safety.index')" />
+                        <x-menu-item title="Shift Schedule" icon="phosphor-calendar-dots" link="{{ route('schedule.index') }}" exact :active="request()->routeIs('schedule.index', 'schedule.my-shifts', 'schedule.dashboard', 'schedule.manage')" />
+                        <x-menu-item title="Site Safety" icon="phosphor-shield-check" link="{{ route('site-safety.index') }}" exact :active="request()->routeIs('site-safety.index', 'site-safety.manage')" />
 
                         <x-menu-sub title="Equipment" icon="phosphor-toolbox">
                             @unless($isStationMode)
@@ -353,31 +353,12 @@
                                 exact :active="request()->routeIs('events.w1aw-bulletin')">{{ spoken($activeEvent->nomenclature()->bulletinName, spokenAbbreviations($activeEvent->nomenclature()->bulletinName)) }}</x-menu-item>
                         @endif
 
-                        @canany(['create-events', 'edit-events', 'manage-users', 'manage-settings', 'manage-roles', 'manage-shifts', 'view-reports', 'view-security-logs', 'manage-guestbook', 'manage-event-equipment', 'view-all-equipment', 'manage-weather'])
+                        @canany(['create-events', 'edit-events', 'manage-users', 'manage-settings', 'manage-roles', 'view-reports', 'view-security-logs', 'manage-event-equipment', 'view-all-equipment'])
                             <x-menu-separator title="ADMINISTRATION" />
 
                             @canany(['create-events', 'edit-events'])
                                 <x-menu-item title="Events" icon="phosphor-calendar-star" link="/events" exact :active="request()->routeIs('events.index', 'events.create', 'events.edit', 'events.clone', 'events.show')" />
                             @endcanany
-
-                            @can('manage-shifts')
-                                <x-menu-item title="Manage Schedule" icon="phosphor-calendar-plus-duotone" link="{{ route('schedule.manage') }}" exact :active="request()->routeIs('schedule.manage')" />
-                            @endcan
-
-                            @can('manage-shifts')
-                                <x-menu-item title="Manage Safety Checklist" icon="phosphor-clipboard-text" link="{{ route('site-safety.manage') }}" exact :active="request()->routeIs('site-safety.manage')" />
-                            @endcan
-
-                            @can('manage-weather')
-                                <x-menu-item title="Manage Weather" icon="phosphor-cloud-sun-duotone" link="{{ route('weather.manage') }}" exact :active="request()->routeIs('weather.manage')" />
-                            @endcan
-
-                            @can('manage-guestbook')
-                                @php $activeEvent = app(\App\Services\EventContextService::class)->getContextEvent(); @endphp
-                                @if($activeEvent)
-                                    <x-menu-item title="Manage Guestbook" icon="phosphor-notebook" link="{{ route('events.guestbook', $activeEvent->siteEvent()->id) }}" exact :active="request()->routeIs('events.guestbook')" />
-                                @endif
-                            @endcan
 
                             @canany(['manage-event-equipment', 'view-all-equipment'])
                                 @php $activeEvent = $activeEvent ?? app(\App\Services\EventContextService::class)->getContextEvent(); @endphp
@@ -413,7 +394,7 @@
                         <x-menu-item title="Section Map" icon="phosphor-map-trifold" link="{{ route('section-map') }}" />
                         <x-menu-item title="Guestbook" icon="phosphor-book-open-text" link="/guestbook" />
                         @if(app(\App\Services\WeatherService::class)->isWeatherPageVisible())
-                            <x-menu-item title="Weather" icon="phosphor-sun-duotone" link="{{ route('weather.index') }}" exact :active="request()->routeIs('weather.index')" />
+                            <x-menu-item title="Weather" icon="phosphor-sun-duotone" link="{{ route('weather.index') }}" exact :active="request()->routeIs('weather.index', 'weather.manage')" />
                         @endif
                         <x-menu-item title="View Log" icon="phosphor-list-bullets" link="{{ route('logbook.index') }}" />
                         <x-menu-item title="Gallery" icon="phosphor-images" link="/gallery" />

@@ -77,7 +77,7 @@ function activeMenuTitles(string $html): array
     return array_map(fn (string $anchor) => trim(preg_replace('/\s+/', ' ', strip_tags($anchor))), $matches[0]);
 }
 
-test('a manage page does not also highlight the nav item whose link prefixes its URL', function () {
+test('a manage page highlights only its parent page in the nav', function () {
     Permission::findOrCreate('manage-shifts');
     $user = User::factory()->create();
     $user->givePermissionTo('manage-shifts');
@@ -91,7 +91,7 @@ test('a manage page does not also highlight the nav item whose link prefixes its
 
     $html = $this->actingAs($user)->get(route('site-safety.manage'))->assertOk()->getContent();
 
-    expect(activeMenuTitles($html))->toBe(['Manage Safety Checklist']);
+    expect(activeMenuTitles($html))->toBe(['Site Safety']);
 });
 
 test('sidebar items with an explicit active rule opt out of URL-prefix matching', function () {
@@ -104,4 +104,44 @@ test('sidebar items with an explicit active rule opt out of URL-prefix matching'
     foreach ($items[0] as $item) {
         expect($item)->toMatch('/\sexact\s/');
     }
+});
+
+test('the nav has no Manage links; each page carries its own', function () {
+    foreach (['manage-shifts', 'manage-guestbook', 'manage-weather'] as $permission) {
+        Permission::findOrCreate($permission);
+    }
+    $user = User::factory()->create();
+    $user->givePermissionTo(['manage-shifts', 'manage-guestbook', 'manage-weather']);
+
+    $event = Event::factory()->create([
+        'start_time' => appNow()->subHours(12),
+        'end_time' => appNow()->addHours(12),
+    ]);
+    EventConfiguration::factory()->create(['event_id' => $event->id]);
+    Setting::set('active_event_id', $event->id);
+
+    $this->actingAs($user)->get(route('schedule.index'))->assertOk()
+        ->assertDontSee('ADMINISTRATION')
+        ->assertSee(route('schedule.manage'));
+
+    $this->actingAs($user)->get(route('site-safety.index'))->assertOk()
+        ->assertSee('Manage Checklist')
+        ->assertSee(route('site-safety.manage'));
+
+    $this->actingAs($user)->get(route('guestbook.index'))->assertOk()
+        ->assertSee(route('events.guestbook', $event->id));
+});
+
+test('the guestbook page hides Manage Guestbook without permission', function () {
+    $user = User::factory()->create();
+
+    $event = Event::factory()->create([
+        'start_time' => appNow()->subHours(12),
+        'end_time' => appNow()->addHours(12),
+    ]);
+    EventConfiguration::factory()->create(['event_id' => $event->id]);
+    Setting::set('active_event_id', $event->id);
+
+    $this->actingAs($user)->get(route('guestbook.index'))->assertOk()
+        ->assertDontSee('Manage Guestbook');
 });
