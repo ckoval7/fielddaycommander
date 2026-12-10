@@ -249,6 +249,37 @@ it('keeps a scoring rules version picked by hand when the year changes', functio
     LayoutAudit::assertClean($page);
 });
 
+it('shows and saves start and end dates in a phone\'s own date picker for another year', function () {
+    $scene = FieldDayScene::create();
+    $this->actingAs($scene->admin);
+
+    // A date in another year than the phone's clock is what used to leave the field blank.
+    $event = $scene->event;
+    $event->update([
+        'start_time' => now()->addYear()->setTime(16, 0),
+        'end_time' => now()->addYear()->addDay()->setTime(21, 59),
+    ]);
+    $event->refresh();
+
+    // An Android user agent makes flatpickr hand off to the browser's own picker.
+    $page = visit("/events/{$event->id}/edit")
+        ->withUserAgent('Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0')
+        ->on()->mobile()
+        ->resize(360, 740);
+
+    $nativeStart = 'document.querySelector('.json_encode(EVENT_START).').nextElementSibling';
+    $nativeEnd = 'document.querySelector('.json_encode(EVENT_END).').nextElementSibling';
+    waitForScript($page, "{$nativeStart}?.matches('input.flatpickr-mobile') && {$nativeEnd}?.matches('input.flatpickr-mobile')");
+    waitForScript($page, "{$nativeStart}.value === '{$event->start_time->format('Y-m-d\\TH:i')}'");
+    waitForScript($page, "{$nativeEnd}.value === '{$event->end_time->format('Y-m-d\\TH:i')}'");
+
+    // Picking a new end in the native picker reaches the form.
+    $newEnd = $event->end_time->copy()->addHour();
+    $page->script("() => { const el = {$nativeEnd}; el.value = '{$newEnd->format('Y-m-d\\TH:i')}'; el.dispatchEvent(new Event('change', { bubbles: true })); }");
+    waitForValue($page, EVENT_END, $newEnd->format('Y-m-d H:i'));
+    $page->assertNoJavaScriptErrors();
+});
+
 it('lays out every setup step cleanly', function (int $width, int $height, bool $touch) {
     $scene = FieldDayScene::create();
     $this->actingAs($scene->admin);
