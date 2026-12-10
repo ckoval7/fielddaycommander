@@ -58,9 +58,9 @@ class EventCountdown extends Component
     /**
      * Deliberately ignores a browsed past event: the header countdown always
      * points at the real current or next event, so a screen left on the
-     * dashboard never counts toward an event that's over. The exceptions are
-     * a linked event running alongside the active one at the same site, and
-     * an upcoming event picked while nothing is running.
+     * dashboard never counts toward an event that's long over. The exceptions
+     * are a linked event running alongside the active one at the same site,
+     * and an upcoming or grace-period event picked while nothing is running.
      */
     protected function getRelevantEvent(): ?Event
     {
@@ -87,12 +87,12 @@ class EventCountdown extends Component
                 : $activeEvent;
         }
 
-        // Priority 2: an upcoming event picked in the sidebar, so the header
-        // counts down to the event the rest of the app is showing.
+        // Priority 2: an upcoming or grace-period event picked in the sidebar,
+        // so the header shows the event the rest of the app is showing.
         if ($service->hasPickedEvent()) {
             $picked = $service->getContextEvent();
 
-            if ($picked !== null && $picked->status !== 'completed') {
+            if ($picked !== null && $service->getGracePeriodStatus($picked) !== 'archived') {
                 return $picked;
             }
         }

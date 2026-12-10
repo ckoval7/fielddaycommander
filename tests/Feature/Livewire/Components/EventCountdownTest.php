@@ -379,6 +379,48 @@ test('the countdown follows an upcoming event picked while nothing is running', 
         ->assertDontSee('Just Ended Event');
 });
 
+test('the countdown follows a picked grace-period event over an upcoming one', function () {
+    $picked = Event::factory()->create([
+        'name' => 'Picked Grace Event',
+        'event_type_id' => $this->eventType->id,
+        'start_time' => now()->subDays(3),
+        'end_time' => now()->subDays(2),
+    ]);
+    Event::factory()->create([
+        'name' => 'Soon Event',
+        'event_type_id' => $this->eventType->id,
+        'start_time' => now()->addDays(10),
+        'end_time' => now()->addDays(11),
+    ]);
+
+    session(['viewing_event_id' => $picked->id]);
+
+    Livewire::test(EventCountdown::class)
+        ->assertSee('Picked Grace Event')
+        ->assertDontSee('Soon Event');
+});
+
+test('the countdown follows the picked one of two grace-period events', function () {
+    $picked = Event::factory()->create([
+        'name' => 'Older Grace Event',
+        'event_type_id' => $this->eventType->id,
+        'start_time' => now()->subDays(9),
+        'end_time' => now()->subDays(8),
+    ]);
+    Event::factory()->create([
+        'name' => 'Newer Grace Event',
+        'event_type_id' => $this->eventType->id,
+        'start_time' => now()->subDays(3),
+        'end_time' => now()->subDays(2),
+    ]);
+
+    session(['viewing_event_id' => $picked->id]);
+
+    Livewire::test(EventCountdown::class)
+        ->assertSee('Older Grace Event')
+        ->assertDontSee('Newer Grace Event');
+});
+
 test('the countdown ignores a picked past event', function () {
     $past = Event::factory()->create([
         'name' => 'Last Year Event',
