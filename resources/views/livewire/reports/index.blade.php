@@ -289,67 +289,78 @@
     {{-- ============================================================
          SECTION 2: QSO RATE BY HOUR
          ============================================================ --}}
-    <div class="px-3 sm:px-6 py-8" style="border-bottom: 1px solid var(--reports-divider);">
-        <div class="text-xs font-bold uppercase tracking-widest mb-5"
-             style="color: var(--reports-text-muted); display: flex; align-items: center; gap: 0.5rem;">
+    <div class="px-3 sm:px-6 py-5" style="border-bottom: 1px solid var(--reports-divider);"
+         x-data="{ open: $persist(false).as('reports-qso-rate-open') }">
+        <button type="button"
+                class="w-full min-h-11 text-xs font-bold uppercase tracking-widest cursor-pointer"
+                style="color: var(--reports-text-muted); display: flex; align-items: center; gap: 0.5rem;"
+                @click="open = ! open"
+                :aria-expanded="open.toString()"
+                aria-controls="reports-qso-rate-body">
             <span style="display: inline-block; width: 3px; height: 1em; background-color: var(--reports-section-bar); border-radius: 2px;"></span>
             QSO Rate by Hour
-        </div>
+            <x-mary-icon name="phosphor-caret-down" class="w-4 h-4 ml-auto transition-transform"
+                         x-bind:class="open ? 'rotate-180' : ''" />
+        </button>
 
-        <div class="rounded-lg overflow-hidden"
-             style="border: 1px solid var(--reports-border); background-color: var(--reports-surface);">
-            @if (count($this->qsoRateByHour) === 0)
-                <div class="flex flex-col items-center justify-center py-12 gap-3">
-                    <x-mary-icon name="phosphor-clock" class="w-10 h-10 opacity-25" />
-                    <p class="text-sm" style="color: var(--reports-text-muted);">No contacts logged yet.</p>
+        <div id="reports-qso-rate-body" x-show="open" x-collapse>
+            <div class="pt-2 pb-3">
+                <div class="rounded-lg overflow-hidden"
+                     style="border: 1px solid var(--reports-border); background-color: var(--reports-surface);">
+                    @if (count($this->qsoRateByHour) === 0)
+                        <div class="flex flex-col items-center justify-center py-12 gap-3">
+                            <x-mary-icon name="phosphor-clock" class="w-10 h-10 opacity-25" />
+                            <p class="text-sm" style="color: var(--reports-text-muted);">No contacts logged yet.</p>
+                        </div>
+                    @else
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm">
+                                <thead>
+                                    <tr style="border-bottom: 2px solid var(--reports-border);">
+                                        <th scope="col" class="text-left px-2 sm:px-4 py-3 font-semibold uppercase tracking-wide text-xs"
+                                            style="color: var(--reports-text-muted);">Hour (UTC)</th>
+                                        <th scope="col" class="text-right px-2 sm:px-4 py-3 font-semibold uppercase tracking-wide text-xs"
+                                            style="color: var(--reports-text-muted);">Total</th>
+                                        <th scope="col" class="text-right px-2 sm:px-4 py-3 font-semibold uppercase tracking-wide text-xs"
+                                            style="color: var(--reports-text-muted);">CW</th>
+                                        <th scope="col" class="text-right px-2 sm:px-4 py-3 font-semibold uppercase tracking-wide text-xs"
+                                            style="color: var(--reports-text-muted);">Phone</th>
+                                        <th scope="col" class="text-right px-2 sm:px-4 py-3 font-semibold uppercase tracking-wide text-xs"
+                                            style="color: var(--reports-text-muted);">Digital</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($this->qsoRateByHour as $row)
+                                        <tr style="border-bottom: 1px solid var(--reports-divider);
+                                                   @if ($row['total'] > 0) background-color: var(--reports-row-active); @endif">
+                                            <td class="px-2 sm:px-4 py-2.5 font-mono text-xs"
+                                                style="color: var(--reports-text);">
+                                                {{ $row['hour'] }}
+                                            </td>
+                                            <td class="px-2 sm:px-4 py-2.5 text-right font-mono font-bold tabular-nums"
+                                                style="color: {{ $row['total'] > 0 ? 'var(--reports-text)' : 'var(--reports-text-muted)' }};">
+                                                {{ $row['total'] ?: '—' }}
+                                            </td>
+                                            <td class="px-2 sm:px-4 py-2.5 text-right font-mono tabular-nums"
+                                                style="color: {{ $row['cw'] > 0 ? 'var(--reports-text)' : 'var(--reports-text-muted)' }};">
+                                                {{ $row['cw'] ?: '—' }}
+                                            </td>
+                                            <td class="px-2 sm:px-4 py-2.5 text-right font-mono tabular-nums"
+                                                style="color: {{ $row['phone'] > 0 ? 'var(--reports-text)' : 'var(--reports-text-muted)' }};">
+                                                {{ $row['phone'] ?: '—' }}
+                                            </td>
+                                            <td class="px-2 sm:px-4 py-2.5 text-right font-mono tabular-nums"
+                                                style="color: {{ $row['digital'] > 0 ? 'var(--reports-text)' : 'var(--reports-text-muted)' }};">
+                                                {{ $row['digital'] ?: '—' }}
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
                 </div>
-            @else
-                <div class="overflow-x-auto">
-                    <table class="w-full text-sm">
-                        <thead>
-                            <tr style="border-bottom: 2px solid var(--reports-border);">
-                                <th scope="col" class="text-left px-2 sm:px-4 py-3 font-semibold uppercase tracking-wide text-xs"
-                                    style="color: var(--reports-text-muted);">Hour (UTC)</th>
-                                <th scope="col" class="text-right px-2 sm:px-4 py-3 font-semibold uppercase tracking-wide text-xs"
-                                    style="color: var(--reports-text-muted);">Total</th>
-                                <th scope="col" class="text-right px-2 sm:px-4 py-3 font-semibold uppercase tracking-wide text-xs"
-                                    style="color: var(--reports-text-muted);">CW</th>
-                                <th scope="col" class="text-right px-2 sm:px-4 py-3 font-semibold uppercase tracking-wide text-xs"
-                                    style="color: var(--reports-text-muted);">Phone</th>
-                                <th scope="col" class="text-right px-2 sm:px-4 py-3 font-semibold uppercase tracking-wide text-xs"
-                                    style="color: var(--reports-text-muted);">Digital</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($this->qsoRateByHour as $row)
-                                <tr style="border-bottom: 1px solid var(--reports-divider);
-                                           @if ($row['total'] > 0) background-color: var(--reports-row-active); @endif">
-                                    <td class="px-2 sm:px-4 py-2.5 font-mono text-xs"
-                                        style="color: var(--reports-text);">
-                                        {{ $row['hour'] }}
-                                    </td>
-                                    <td class="px-2 sm:px-4 py-2.5 text-right font-mono font-bold tabular-nums"
-                                        style="color: {{ $row['total'] > 0 ? 'var(--reports-text)' : 'var(--reports-text-muted)' }};">
-                                        {{ $row['total'] ?: '—' }}
-                                    </td>
-                                    <td class="px-2 sm:px-4 py-2.5 text-right font-mono tabular-nums"
-                                        style="color: {{ $row['cw'] > 0 ? 'var(--reports-text)' : 'var(--reports-text-muted)' }};">
-                                        {{ $row['cw'] ?: '—' }}
-                                    </td>
-                                    <td class="px-2 sm:px-4 py-2.5 text-right font-mono tabular-nums"
-                                        style="color: {{ $row['phone'] > 0 ? 'var(--reports-text)' : 'var(--reports-text-muted)' }};">
-                                        {{ $row['phone'] ?: '—' }}
-                                    </td>
-                                    <td class="px-2 sm:px-4 py-2.5 text-right font-mono tabular-nums"
-                                        style="color: {{ $row['digital'] > 0 ? 'var(--reports-text)' : 'var(--reports-text-muted)' }};">
-                                        {{ $row['digital'] ?: '—' }}
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            @endif
+            </div>
         </div>
     </div>
 

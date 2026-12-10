@@ -31,6 +31,7 @@
 - Previously faint text and form field outlines now meet accessibility contrast guidelines in both themes. Text boxes, dropdowns, multiline text areas, and radio buttons have darker outlines in the light theme and lighter ones in the dark theme, so it's easier to see where to tap or type. Disabled fields still look greyed out. The dividers in the top bar's event countdown and the logging screen header are easier to see, as are the dots between footer links. On Scoring, small amber numbers and the highlighted power multiplier rule are darker in the light theme, and empty cells in the band table show an easy-to-see dash. On Reports, the event summary dividers are easier to see, and blue counts are easier to read in the dark theme.
 - Removed the **Section details** list above the map on **Section Map**. Hover over or tap a section to see its bands, modes, and when your club last worked it, or look up the contacts in **Logbook Browser**.
 - On **Events**, you'll now see running and upcoming events first, ordered by earliest start, followed by past events with the latest starts first. You can still click **Status & Name** to sort by name or **Dates** to sort by start time.
+- On **Reports**, tap or click the **QSO Rate by Hour** heading to hide or show the hourly table, which can get long during a 24-hour event. The section starts closed, and your browser remembers whether you left it open or closed on that device.
 
 ### Fixed
 
