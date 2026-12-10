@@ -17,6 +17,27 @@ it('rejects malformed grid squares', function (?string $grid) {
     expect(SectionGeography::gridPoint($grid))->toBeNull();
 })->with([null, '', 'ZZ99', 'FN3', 'FN31p']);
 
+it('finds the grid square for a point', function (float $lat, float $lon, string $grid) {
+    expect(SectionGeography::gridFromPoint($lat, $lon))->toBe($grid);
+})->with([
+    'W1AW, Newington CT' => [41.714775, -72.727260, 'FN31pr'],
+    'Denver' => [39.7392, -104.9903, 'DM79mr'],
+    'Sydney' => [-33.8688, 151.2093, 'QF56od'],
+    'south-west corner' => [-90.0, -180.0, 'AA00aa'],
+    'north pole on the antimeridian' => [90.0, 180.0, 'RR99xx'],
+    'on a square boundary' => [41.0, -74.0, 'FN31aa'],
+]);
+
+it('gives back the grid it started from via the centre point', function (string $grid) {
+    [$lat, $lon] = SectionGeography::gridPoint($grid);
+
+    expect(SectionGeography::gridFromPoint($lat, $lon))->toBe($grid);
+})->with(['FN31pr', 'DM79mr', 'AA00aa', 'RR99xx', 'JO65ha', 'PM95vq']);
+
+it('has no grid for a missing or impossible point', function (?float $lat, ?float $lon) {
+    expect(SectionGeography::gridFromPoint($lat, $lon))->toBeNull();
+})->with([[null, -72.7], [41.7, null], [90.1, 0.0], [0.0, -180.5]]);
+
 it('places every section except DX', function () {
     expect(SectionGeography::point('OH'))->not->toBeNull()
         ->and(SectionGeography::point('wwa'))->not->toBeNull()

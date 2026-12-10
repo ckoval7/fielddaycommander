@@ -5,6 +5,7 @@
 
 namespace App\Livewire\Events;
 
+use App\Livewire\Concerns\SuggestsGridOrCoordinates;
 use App\Livewire\Events\Concerns\HasSetupSteps;
 use App\Models\AuditLog;
 use App\Models\Event;
@@ -41,6 +42,7 @@ class EventForm extends Component
 {
     use AuthorizesRequests;
     use HasSetupSteps;
+    use SuggestsGridOrCoordinates;
 
     private const DATETIME_FORMAT = 'Y-m-d H:i:s';
 
@@ -1253,6 +1255,11 @@ class EventForm extends Component
         }
     }
 
+    protected function gridSquareProperty(): string
+    {
+        return 'gridSquare';
+    }
+
     /**
      * Suggest the city as the saved location's name until the user types
      * their own name.
@@ -1610,6 +1617,7 @@ class EventForm extends Component
         }
 
         $this->gridSquare = $location->grid_square;
+        $this->forgetLocationSuggestions();
         $this->latitude = $location->latitude !== null ? (float) $location->latitude : null;
         $this->longitude = $location->longitude !== null ? (float) $location->longitude : null;
         $this->city = $location->city;

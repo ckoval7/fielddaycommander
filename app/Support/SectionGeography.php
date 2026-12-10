@@ -155,6 +155,29 @@ final class SectionGeography
     }
 
     /**
+     * Six-character Maidenhead locator for a point, such as "FN31pr", or null
+     * when the point is off the globe. The north pole and the antimeridian
+     * fall in the last square rather than off the grid.
+     */
+    public static function gridFromPoint(?float $latitude, ?float $longitude): ?string
+    {
+        if ($latitude === null || $longitude === null
+            || $latitude < -90 || $latitude > 90 || $longitude < -180 || $longitude > 180) {
+            return null;
+        }
+
+        $lon = min($longitude + 180, 359.999999);
+        $lat = min($latitude + 90, 179.999999);
+
+        return chr(65 + (int) floor($lon / 20))
+            .chr(65 + (int) floor($lat / 10))
+            .(int) floor(fmod($lon, 20) / 2)
+            .(int) floor(fmod($lat, 10))
+            .chr(97 + min(23, (int) floor(fmod($lon, 2) * 12)))
+            .chr(97 + min(23, (int) floor(fmod($lat, 1) * 24)));
+    }
+
+    /**
      * Great-circle distance between two [latitude, longitude] points, in miles.
      *
      * @param  array{0: float, 1: float}  $from

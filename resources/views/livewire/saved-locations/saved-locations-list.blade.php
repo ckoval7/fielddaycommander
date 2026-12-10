@@ -90,13 +90,14 @@
                 </div>
                 <x-input
                     label="Grid Square"
-                    wire:model="grid_square"
+                    wire:model.blur.live="grid_square"
                     autocomplete="off"
                     autocapitalize="none"
                     autocorrect="off"
                     spellcheck="false"
                     placeholder="DM79"
                     maxlength="6"
+                    :hint="$this->isLocationSuggestion('grid_square') ? 'Filled in from your latitude and longitude.' : null"
                 />
                 <x-select
                     label="ARRL/RAC Section"
@@ -106,8 +107,26 @@
                     option-value="id"
                     placeholder="None"
                 />
-                <x-input label="Latitude" wire:model="latitude" type="number" inputmode="decimal" step="0.0000001" min="-90" max="90" placeholder="39.7392" />
-                <x-input label="Longitude" wire:model="longitude" type="number" inputmode="decimal" step="0.0000001" min="-180" max="180" placeholder="-104.9903" />
+                <x-input
+                    label="Latitude"
+                    wire:model.blur.live="latitude"
+                    type="number"
+                    inputmode="decimal"
+                    step="0.0000001"
+                    min="-90" max="90"
+                    placeholder="39.7392"
+                    :hint="$this->isLocationSuggestion('latitude') ? 'Grid square center. Enter your exact spot for guestbook check-in.' : null"
+                />
+                <x-input
+                    label="Longitude"
+                    wire:model.blur.live="longitude"
+                    type="number"
+                    inputmode="decimal"
+                    step="0.0000001"
+                    min="-180" max="180"
+                    placeholder="-104.9903"
+                    :hint="$this->isLocationSuggestion('longitude') ? 'Grid square center. Enter your exact spot for guestbook check-in.' : null"
+                />
                 <x-input label="City / Town" wire:model="city" autocapitalize="words" placeholder="Denver" />
                 <x-input label="State / Province" wire:model="state" autocapitalize="characters" placeholder="CO" maxlength="2" />
                 <div class="sm:col-span-2">

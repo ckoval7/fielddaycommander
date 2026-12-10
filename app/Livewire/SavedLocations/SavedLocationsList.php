@@ -5,6 +5,7 @@
 
 namespace App\Livewire\SavedLocations;
 
+use App\Livewire\Concerns\SuggestsGridOrCoordinates;
 use App\Models\SavedLocation;
 use App\Models\Section;
 use App\Support\AdvancedContactFields;
@@ -23,6 +24,7 @@ use Livewire\Component;
 class SavedLocationsList extends Component
 {
     use AuthorizesRequests;
+    use SuggestsGridOrCoordinates;
 
     public bool $showEditModal = false;
 
@@ -50,6 +52,21 @@ class SavedLocationsList extends Component
     public ?int $guestbook_detection_radius = 500;
 
     public ?string $guestbook_local_subnets = null;
+
+    protected function gridSquareProperty(): string
+    {
+        return 'grid_square';
+    }
+
+    /**
+     * Shows a typed grid the usual way, such as "FN31pr".
+     */
+    public function updatedGridSquare(): void
+    {
+        if (filled($this->grid_square)) {
+            $this->grid_square = AdvancedContactFields::formatGrid(trim($this->grid_square));
+        }
+    }
 
     public function mount(): void
     {
@@ -103,6 +120,7 @@ class SavedLocationsList extends Component
         $this->guestbook_local_subnets = $location->guestbook_local_subnets
             ? implode("\n", $location->guestbook_local_subnets)
             : null;
+        $this->forgetLocationSuggestions();
         $this->showEditModal = true;
     }
 
@@ -188,6 +206,7 @@ class SavedLocationsList extends Component
             'section_id', 'talk_in_frequency', 'public_directions', 'guestbook_local_subnets',
         ]);
         $this->guestbook_detection_radius = 500;
+        $this->forgetLocationSuggestions();
     }
 
     public function render(): View
