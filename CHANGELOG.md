@@ -54,6 +54,7 @@
 - On phones and tablets that use their own date picker, a saved date from a different year could look blank in **Start Date & Time (UTC)**, **End Date & Time (UTC)**, and other date fields. **Now** could also fail to fill in a field that held a date from another year. Saved dates now show up, and choosing a date or tapping **Now** fills in the field.
 - When no event was running, the page header could still show a different event after you picked an upcoming event in the sidebar. The header now counts down to the event you picked.
 - On **Logbook Browser**, the panel that opened when you clicked **Filters** blended into the page background. It now has the same background and shadow as the stats cards above it.
+- The **Sub-mode** box in the logging session bar now stays filled in when you reload the page or return to the same session in the same browser. It also keeps its value when you change bands or switch to another mode of the same kind, and starts blank when you switch to a different kind, such as from digital to phone.
 
 ## 26.12.1 - 2026-12-05
 
