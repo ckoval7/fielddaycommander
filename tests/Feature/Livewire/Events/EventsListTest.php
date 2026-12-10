@@ -211,7 +211,7 @@ test('events list ignores sort columns outside the allowlist', function () {
 
     Livewire::test(EventsList::class)
         ->call('sortBy', 'nonexistent_column')
-        ->assertSet('sortField', 'created_at')
+        ->assertSet('sortField', 'upcoming')
         ->assertOk()
         ->set('sortField', 'nonexistent_column')
         ->set('sortDirection', 'sideways')
@@ -254,4 +254,24 @@ test('events list counts participants as the submission sheet does', function ()
     // The logger and both volunteers. The duplicate-only logger doesn't count.
     Livewire::test(EventsList::class)
         ->assertViewHas('participantCounts', fn (array $counts): bool => $counts[$config->id] === 3);
+});
+
+test('events list shows upcoming events soonest first with past events at the bottom', function () {
+    $this->actingAs($this->user);
+
+    Event::factory()->create(['name' => 'Last Year Event', 'start_time' => now()->subYear(), 'end_time' => now()->subYear()->addDay()]);
+    Event::factory()->create(['name' => 'Next Year Event', 'start_time' => now()->addYear(), 'end_time' => now()->addYear()->addDay()]);
+    Event::factory()->create(['name' => 'Last Month Event', 'start_time' => now()->subMonth(), 'end_time' => now()->subMonth()->addDay()]);
+    Event::factory()->create(['name' => 'Running Event', 'start_time' => now()->subHour(), 'end_time' => now()->addDay()]);
+    Event::factory()->create(['name' => 'Next Week Event', 'start_time' => now()->addWeek(), 'end_time' => now()->addWeek()->addDay()]);
+
+    $names = Livewire::test(EventsList::class)->instance()->events->pluck('name')->all();
+
+    expect($names)->toBe([
+        'Running Event',
+        'Next Week Event',
+        'Next Year Event',
+        'Last Month Event',
+        'Last Year Event',
+    ]);
 });
