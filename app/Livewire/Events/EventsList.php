@@ -28,9 +28,14 @@ class EventsList extends Component
      */
     private const SORTABLE_COLUMNS = ['name', 'start_time', 'end_time', 'year', 'created_at'];
 
-    public string $sortField = 'created_at';
+    /**
+     * Default order: running and upcoming events soonest first, then past events newest first.
+     */
+    private const DEFAULT_SORT = 'upcoming';
 
-    public string $sortDirection = 'desc';
+    public string $sortField = self::DEFAULT_SORT;
+
+    public string $sortDirection = 'asc';
 
     public function mount(): void
     {
@@ -61,17 +66,33 @@ class EventsList extends Component
                 'linkedEvents' => fn ($query) => $query->orderBy('id'),
                 'linkedEvents.eventConfiguration:id,event_id,callsign',
             ])
-            ->orderBy(
-                in_array($this->sortField, self::SORTABLE_COLUMNS, true) ? $this->sortField : 'created_at',
-                $this->sortDirection === 'asc' ? 'asc' : 'desc',
+            ->when(
+                in_array($this->sortField, self::SORTABLE_COLUMNS, true),
+                fn (Builder $query) => $query->orderBy($this->sortField, $this->sortDirection === 'asc' ? 'asc' : 'desc'),
+                fn (Builder $query) => $this->orderUpcomingFirst($query),
             )
             ->paginate(25);
+    }
+
+    private function orderUpcomingFirst(Builder $query): Builder
+    {
+        $now = appNow();
+
+        return $query
+            ->orderByRaw('CASE WHEN end_time < ? THEN 1 ELSE 0 END', [$now])
+            ->orderByRaw('CASE WHEN end_time < ? THEN NULL ELSE start_time END ASC', [$now])
+            ->orderByDesc('start_time')
+            ->orderByDesc('id');
     }
 
     public function sortBy(string $field): void
     {
         if (! in_array($field, self::SORTABLE_COLUMNS, true)) {
-            $field = 'created_at';
+            $this->sortField = self::DEFAULT_SORT;
+            $this->sortDirection = 'asc';
+            $this->resetPage();
+
+            return;
         }
 
         if ($this->sortField === $field) {
