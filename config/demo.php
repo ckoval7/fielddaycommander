@@ -161,6 +161,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Analytics MCP Token
+    |--------------------------------------------------------------------------
+    |
+    | Bearer token for the read-only analytics MCP server at
+    | /mcp/demo-analytics. The endpoint returns 404 until this is set to at
+    | least 32 characters. Generate one with: openssl rand -hex 32
+    |
+    */
+
+    'analytics_mcp_token' => env('DEMO_ANALYTICS_MCP_TOKEN'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Simulator Cache Store
     |--------------------------------------------------------------------------
     |
