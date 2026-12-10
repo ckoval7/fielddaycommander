@@ -5,6 +5,7 @@
 
 namespace App\Livewire\StationMode;
 
+use App\Livewire\Concerns\PrefillsFromCallsign;
 use App\Models\AuditLog;
 use App\Models\StationDevice;
 use App\Models\User;
@@ -21,6 +22,8 @@ use Livewire\Component;
 
 class Landing extends Component
 {
+    use PrefillsFromCallsign;
+
     public string $callSign = '';
 
     public string $firstName = '';
@@ -85,6 +88,22 @@ class Landing extends Component
     public function canExitAsCurrentUser(): bool
     {
         return Auth::check() && Auth::user()->can('manage-stations');
+    }
+
+    /**
+     * @return array<string, 'first_name'|'last_name'>
+     */
+    protected function callsignPrefillFields(): array
+    {
+        return ['firstName' => 'first_name', 'lastName' => 'last_name'];
+    }
+
+    /**
+     * Only an enrolled browser looks up names, for the walk-up name step.
+     */
+    protected function shouldLookUpCallsign(): bool
+    {
+        return $this->device !== null;
     }
 
     /**

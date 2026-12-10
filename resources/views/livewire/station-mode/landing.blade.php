@@ -38,7 +38,7 @@
                 </x-alert>
             @endif
 
-            <form wire:submit="start" class="space-y-4">
+            <form wire:submit="start" class="space-y-4" x-data="callsignPrefill({ enabled: @js(\App\Services\CallsignLookupService::isEnabled()) })">
                 <x-input
                     :label="$device->station?->is_gota ? 'Control operator callsign' : 'Your callsign'"
                     wire:model.live.debounce.400ms="callSign"
@@ -53,9 +53,13 @@
                 />
 
                 @if($needsName)
-                    <p class="text-sm text-base-content/70">We don't have a name for this callsign yet. Please enter yours to continue.</p>
+                    {{-- The name step appears after the callsign is submitted, so look it up as soon as it shows. --}}
+                    <p class="text-sm text-base-content/70" x-init="lookup($wire.callSign)">We don't have a name for this callsign yet. Please enter yours to continue.</p>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <x-input label="First name" wire:model="firstName" autocomplete="off" maxlength="50" autocapitalize="words" />
+                        <div>
+                            <x-input label="First name" wire:model="firstName" autocomplete="off" maxlength="50" autocapitalize="words" />
+                            <x-callsign-prefill-hint field="firstName">From your license. Use the name you go by.</x-callsign-prefill-hint>
+                        </div>
                         <x-input label="Last name" wire:model="lastName" autocomplete="off" maxlength="50" autocapitalize="words" />
                     </div>
                     <label class="flex items-center gap-3 cursor-pointer py-2">
