@@ -58,7 +58,7 @@ export default function flatpickrComponent({ mode = 'datetime', min = null, max 
             if (model && this.$wire) {
                 const initialValue = this.$wire.get(model);
                 if (initialValue) {
-                    this.instance.setDate(initialValue, true);
+                    this.showDate(initialValue);
                 }
 
                 this.$wire.$watch(model, (value) => {
@@ -84,7 +84,7 @@ export default function flatpickrComponent({ mode = 'datetime', min = null, max 
                     }
 
                     try {
-                        this.instance.setDate(value, true);
+                        this.showDate(value);
                     } catch {
                         // Ignore partial values flatpickr can't parse yet.
                     }
@@ -128,7 +128,18 @@ export default function flatpickrComponent({ mode = 'datetime', min = null, max 
                 }
             }
 
-            this.instance.setDate(dateStr, true);
+            this.showDate(dateStr);
+            this.instance.input.dispatchEvent(new Event('input', { bubbles: true }));
+        },
+
+        // On phones flatpickr hands off to the native picker and never builds
+        // its calendar. setDate(value, true) then throws when the year differs
+        // from the one in view (it rebuilds the missing month dropdown), so
+        // the field stays blank. Without triggerChange it skips that rebuild
+        // and still fills both inputs; callers that need Livewire to hear
+        // about the change dispatch the input event themselves.
+        showDate(value) {
+            this.instance.setDate(value, false);
         },
 
         destroy() {
