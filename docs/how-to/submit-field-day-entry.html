@@ -48,7 +48,7 @@
 
       <p>Once the operating period ends, the last job is sending your entry to the ARRL. The entry itself is the ARRL's web form, where you fill in your details, check off the bonuses you earned, and upload your log and proof. Field Day Commander gives you the Cabrillo log and a submission sheet with the numbers the form asks for. This guide covers checking it all over, downloading the files, and what to have on hand when you fill out the form.</p>
 
-      <p>You'll need to be an admin or event manager to open the Reports page. Running Winter Field Day instead? The steps are the same up to the downloads, but the WFDA has its own form. See <a href="../fd-commander-docs.html#winter-field-day">Winter Field Day</a> in the reference docs.</p>
+      <p>You'll need to be an admin or event manager to open the Reports page. If you're submitting a Winter Field Day entry, use the WFDA's form. For the Winter Field Day export and submission steps, see <a href="../fd-commander-docs.html#winter-field-day">Winter Field Day</a> in the reference docs.</p>
 
       <h2>Step 1: Finish the Log</h2>
 
@@ -61,13 +61,13 @@
       <p>The Cabrillo log and submission sheet are built from the event form, so open the event in <strong>Administration &gt; Events</strong> and look it over. These are the fields that end up on them:</p>
 
       <ul>
-        <li><strong>Station Callsign</strong>, <strong>ARRL/RAC Section</strong>, <strong>Operating Class</strong>, and <strong>Number of Transmitters</strong></li>
+        <li><strong>Station Callsign</strong>, <strong>ARRL/RAC Section</strong>, <strong>Operating class</strong>, and <strong>Simultaneous transmitters</strong></li>
         <li><strong>Club Name</strong>. It's optional on the form, but fill it in if you want club credit. It goes on the Cabrillo log's CLUB line and the submission sheet.</li>
-        <li>Your power sources and <strong>Maximum Power (Watts)</strong>, which set the power multiplier and decide the emergency power bonus</li>
+        <li><strong>Power Sources</strong> and <strong>Maximum Power (Watts)</strong>, which set the power multiplier and decide the emergency power bonus</li>
         <li><strong>GOTA Callsign</strong>, if you ran a GOTA station</li>
       </ul>
 
-      <p>Check these details before exporting. The section remains editable, but the operating class and other core settings lock once the event starts or has contacts. If a locked field is wrong, resolve the discrepancy before submitting; the entry and supporting files should describe how your club actually operated.</p>
+      <p>Check these details before exporting. If you changed your ARRL Field Day class during setup, double-check <strong>Commercial Power (Grid)</strong> against how you operated. Selecting class A, B, or E clears the box. Classes C, D, and F leave it as you set it. The section remains editable, but the operating class and other core settings lock once the event starts or has contacts. If a locked field is wrong, resolve the discrepancy before submitting. The entry and supporting files should describe how your club actually operated.</p>
 
       <h2>Step 3: Mark the Web Submission Bonus</h2>
 
@@ -100,7 +100,7 @@
 
       <ul>
         <li><strong>Cabrillo Log</strong>. This is your log of contacts, which the ARRL accepts in place of dupe sheets. It's saved as something like <code>w1abc-2026-field-day.log</code>, with your callsign, section, claimed score, and every contact from every station. It doesn't carry your bonuses or most of the entry details. Those go on the web form. Duplicates are left out. GOTA contacts are in it under your GOTA callsign.</li>
-        <li><strong>Submission Sheet</strong>. A PDF laid out like the ARRL's paper summary sheet: entry information, power sources, the bonuses you claimed, the claimed score, and a band and mode breakdown. It adds a GOTA page with each GOTA operator if you ran one, and the W1AW bulletin copy if you saved it in Field Day Commander. Use it as your checklist while you fill out the web form, and keep a copy for the club.</li>
+        <li><strong>ARRL Submission Sheet</strong>. A PDF laid out like the ARRL's paper summary sheet: entry information, power sources, the bonuses you claimed, the claimed score, and a band and mode breakdown. It adds a GOTA page with each GOTA operator if you ran one, and the W1AW bulletin copy if you saved it in Field Day Commander. Use it as your checklist while you fill out the web form, and keep a copy for the club.</li>
         <li><strong>ADIF Log</strong>. Not part of the entry, but handy for uploading to LoTW or importing into another logger.</li>
       </ul>
 
@@ -120,6 +120,8 @@
       <p>Bonuses like emergency power, public location, and the public information table don't need proof. Checking the box on the form is enough. If you typed notes when you claimed bonuses in Field Day Commander, they'll tell you where each piece of proof is.</p>
 
       <h2>Step 7: Submit on the ARRL Site</h2>
+
+      <p>If you logged a separate home entry, open <strong>My Field Day</strong> and look for <strong>Sending your entry to ARRL</strong>. Use your <strong>Submission sheet</strong> and <strong>Cabrillo file</strong>. Submit under your own call and use <strong>Copy</strong> to paste the exact club name into the ARRL form.</p>
 
       <p>Go to the ARRL's Field Day entry web app at <a href="https://field-day.arrl.org/fdentry.php" target="_blank" rel="noopener">field-day.arrl.org</a>. Fill in the entry with the submission sheet open beside you: your call, class, participants, power sources, QSO totals by band and mode, and GOTA totals. Check the box for each bonus you're claiming, including web submission. A bonus that needs proof has an upload button next to it, so attach the documents from your folder there. Then upload the Cabrillo log.</p>
 

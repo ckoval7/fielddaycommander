@@ -126,7 +126,7 @@
       "name": "Does Field Day Commander need internet access?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "To deploy: yes, the Linux install script downloads dependencies. To run on your LAN: no. Live weather needs internet access, and call sign lookup needs access to the lookup server. You can enter names by hand when you're offline. The Windows installer bundles everything, so it doesn't need internet to install. Devices using fieldday.tools need internet access. If the connection drops while logging in the browser, contacts queue on that device and sync when it reconnects."
+        "text": "To deploy: yes, the Linux install script downloads dependencies. To run on your LAN: no. Live weather needs internet access, and call sign lookup needs access to the lookup server. You can enter names by hand when you're offline. The Windows installer bundles everything, so it doesn't need internet to install. Devices using fieldday.tools need internet access. If the connection drops while logging in the browser, contacts queue on that device and sync when it reconnects. Field Day Commander checks fieldday.tools once a day for a newer release, sending only its version number, and the check fails quietly offline. You can turn it off with Check for new versions in System Preferences."
       }
     },
     {
@@ -143,6 +143,14 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "No. Field Day Commander has a built-in logger. Operators open a browser on any laptop, tablet, or phone on the network and log contacts directly, with dupes checked across every station, live scoring, and Cabrillo export at the end. Connecting other software is optional: N3FJP contest logs share the event log over TCP. N1MM Logger+, WSJT-X, JTDX, and fldigi can send contacts into the same log over UDP."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can members who operate from home count toward our club score?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. For ARRL Field Day, members operating from home can add their score to your club's aggregate by submitting their own entry under the club name. They have their own log, score, submission sheet, and Cabrillo file in My Field Day."
       }
     },
     {
@@ -333,6 +341,7 @@
             <strong>To deploy:</strong> yes. The Linux install script downloads dependencies, so do this at home on your regular internet connection before the event. The <a href="how-to/windows-server.html">Windows installer</a> bundles everything, so it doesn't need internet to install.
             <br><br>
             <strong>To run on your LAN:</strong> no. Live weather needs internet access, and call sign lookup needs access to the lookup server. You can enter names by hand when you're offline. Devices using <a href="https://fieldday.tools" target="_blank" rel="noopener">fieldday.tools</a> need internet access. If the connection drops while logging in the browser, contacts queue on that device and sync when it reconnects.
+            Field Day Commander checks fieldday.tools once a day for a newer release, sending only its version number, and the check fails quietly offline. You can turn it off with <strong>Check for new versions</strong> in <strong>System Preferences</strong>.
           </div>
         </div>
 
@@ -340,6 +349,7 @@
           <div class="faq-question">Can I put it on the internet so remote operators can log in?</div>
           <div class="faq-answer">
             Yes. Field Day Commander is a full Laravel application with role-based authentication, CSRF protection, and input validation. It's built the same way any production web app is, so exposing it to the internet is fine if your setup calls for it. This is especially useful in the weeks before the event: club members can register their equipment, sign up for operating shifts, and review station assignments from home instead of waiting until setup day. During the event, people who can't make it to the site can follow the live score, and you can make the guestbook accessible from a public URL. For external loggers sending contacts to a remote server, use <a href="how-to/relay.html">Field Day Commander Relay</a>.
+            Members who operate from home can also contribute their own ARRL Field Day entry to your club's aggregate.
             <br><br>
             <strong>If you do this, use TLS.</strong> Running over plain HTTP on a LAN is one thing. Running over plain HTTP on the open internet means passwords and session tokens travel in cleartext, which anyone on the path can read. Set up a TLS certificate (Let's Encrypt is free) and make sure all traffic goes through HTTPS. The Linux deploy script supports TLS. The Windows installer serves plain HTTP only, so HTTPS on Windows needs a TLS proxy.
           </div>
@@ -361,6 +371,13 @@
           <div class="faq-question">Do I need separate logging software to use Field Day Commander?</div>
           <div class="faq-answer">
             No. Field Day Commander has a built-in logger. Operators open a browser on any laptop, tablet, or phone on the network and log contacts directly, with dupes checked across every station, live scoring, and Cabrillo export at the end. Connecting other software is optional: N3FJP contest logs share the event log over TCP. N1MM Logger+, WSJT-X, JTDX, and fldigi can send contacts into the same log over UDP.
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <div class="faq-question">Can members who operate from home count toward our club score?</div>
+          <div class="faq-answer">
+            Yes. For ARRL Field Day, members operating from home can add their score to your club's aggregate by submitting their own entry under the club name. They have their own log, score, submission sheet, and Cabrillo file in <strong>My Field Day</strong>.
           </div>
         </div>
 

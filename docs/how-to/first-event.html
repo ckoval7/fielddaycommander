@@ -94,62 +94,53 @@
 
       <h2>Create the Event</h2>
 
-      <p>From the dashboard, click <strong>Create Event</strong> (or go to <strong>Administration &gt; Events</strong> and click it there). The form is a stack of cards: <strong>Event Information</strong>, <strong>Event Location</strong>, <strong>Station Configuration</strong>, <strong>Power Configuration</strong>, <strong>GOTA Station (Get On The Air)</strong>, <strong>Public Visitors</strong>, and <strong>Guestbook Settings</strong>. Only the first, third, and fourth have required fields.</p>
+      <p>From the dashboard, click <strong>Create Event</strong> (or go to <strong>Administration &gt; Events</strong> and click it there). The wizard takes you through six steps. Use the button at the bottom to continue, starting with <strong>Next: Station</strong>.</p>
 
       <figure class="screenshot">
         <a href="../screenshots/no-active-event-dark.png"><img src="../screenshots/no-active-event-dark.png" alt="The Field Day Commander dashboard with no event yet, showing No Active Event and a Create Event button" loading="lazy" width="1920" height="1080"></a>
       </figure>
 
-      <h3>Event Information</h3>
+      <h3>1. Event</h3>
 
-      <ul>
-        <li><strong>Event Name</strong> (required): a descriptive name like "Field Day 2026."</li>
-        <li><strong>Event Type</strong> (required): Field Day or Winter Field Day. This controls which rulebook scores the event, which operating classes you can pick, and the official schedule.</li>
-        <li><strong>Scoring Rules</strong>: which year's rules to score by. Leave it on the default and Field Day Commander will use the rules for the event's year. You can change it until the event starts, and then it locks.</li>
-        <li><strong>Year</strong>: auto-detected from the event name.</li>
-        <li><strong>Start Date &amp; Time (UTC)</strong> and <strong>End Date &amp; Time (UTC)</strong>: filled in when you pick an event type, based on the official schedule. Field Day runs 1800Z Saturday to 2059Z Sunday on the fourth full weekend of June. Winter Field Day runs 1600Z Saturday to 2159Z Sunday on the fourth full weekend of January. Adjust them if your club operates a shorter window.</li>
-      </ul>
+      <p>Choose <strong>ARRL Field Day</strong> or <strong>Winter Field Day</strong>. The hint under each choice describes the event. Enter an <strong>Event Name</strong>, such as "Field Day 2026," and check <strong>Start Date &amp; Time (UTC)</strong> and <strong>End Date &amp; Time (UTC)</strong>. The event type fills in the official dates. ARRL Field Day runs from 1800Z Saturday to 2059Z Sunday on the fourth full weekend of June. Winter Field Day runs from 1600Z Saturday to 2159Z Sunday on the fourth full weekend of January. Adjust the dates and times if your club operates a shorter window.</p>
 
-      <p>Below the dates, a <strong>Setup window opens</strong> line helps with planning. Check it against the rules for your event year. <a href="https://www.arrl.org/files/file/Field-Day/2026/2026-Field-Day-Rules.pdf">ARRL’s 2026 rules, section 3</a> distinguish setup start limits, cumulative setup time, and operating periods; a blanket “24 hours before the start” does not describe all of them. Use the <a href="https://winterfieldday.org/sop.php">WFDA rules</a> for Winter Field Day instead.</p>
+      <p>Leave <strong>Scoring Rules</strong> on the default to use the rules for the event's year. You can change the selection until the event starts, when it locks.</p>
 
-      <h3>Event Location</h3>
+      <p>Below the dates, use the <strong>Setup window opens</strong> line to plan when you can start setting up. Check it against the rules for your event year. Section 3 of <a href="https://www.arrl.org/files/file/Field-Day/2026/2026-Field-Day-Rules.pdf">ARRL's 2026 rules</a> covers when setup can begin, how much time you can spend on it, and how long you can operate. The "24 hours before the start" rule of thumb doesn't cover all three. For Winter Field Day, check the <a href="https://winterfieldday.org/sop.php">WFDA rules</a>.</p>
 
-      <p>Every field here is optional, but each one turns something on. <strong>Latitude</strong> and <strong>Longitude</strong> drive the weather forecast, NWS alerts, and the guestbook's location check. <strong>City / Town</strong> and <strong>State / Province</strong> fill in the place of origin on Section Manager messages. <strong>Talk-in Frequency</strong> tells visitors where to call for directions, and <strong>Grid Square</strong> is there for your operators' reference.</p>
+      <h3>2. Station</h3>
 
-      <h3>Station Configuration</h3>
+      <p>Fill in <strong>Station Callsign</strong>, <strong>Club Name</strong> if you have one, and <strong>ARRL/RAC Section</strong>. Read the hints under <strong>Operating class</strong> to pick the class that fits your setup, then enter the number of <strong>Simultaneous transmitters</strong>. Check the live <strong>Exchange preview</strong> against what your operators will send on the air.</p>
 
-      <ul>
-        <li><strong>Station Callsign</strong> (required): the callsign your club will use for the event (e.g., W3XYZ).</li>
-        <li><strong>Club Name</strong>: optional, your club or organization name.</li>
-        <li><strong>ARRL/RAC Section</strong> (required): searchable dropdown with every ARRL and RAC section.</li>
-        <li><strong>Operating Class</strong> (required): the list depends on the event type. Field Day uses classes A through F. Winter Field Day uses the H (Home), I (Indoor), O (Outdoor), and M (Mobile) categories.</li>
-        <li><strong>Number of Transmitters</strong> (required): how many stations will transmit at the same time (e.g., 3 for a 3A class).</li>
-      </ul>
+      <p>Winter Field Day uses H (Home), I (Indoor), O (Outdoor), and M (Mobile). Open <strong>WFD rules: class, category, and location</strong> for help counting only the transmitters you have operators for and picking the category that fits most of your stations. The panel also covers the 300 m diameter limit for operators, antennas, and feed lines, the ban on remote operation, and the 100 W PEP limit.</p>
 
-      <p>For a Winter Field Day event, a collapsible <strong>WFD rules: class, category and location</strong> panel appears under these fields. It sums up the WFDA rules that trip people up: count only transmitters you have operators for, pick the category that fits most of your stations, keep everything inside a 300 m circle, no remote operation, and 100 W PEP maximum.</p>
+      <p>For ARRL Field Day, you can also set up club scoring for members away from the site. Enter your <strong>Club Name</strong>, then turn on <strong>Let members score for the club from home</strong> in <strong>Members Operating From Home</strong>. Turn on <strong>Approve each member before their score counts</strong> if you want to review entries first.</p>
 
-      <h3>Power Configuration</h3>
+      <h3>3. Power</h3>
 
-      <ul>
-        <li><strong>Maximum Power (Watts)</strong> (required): the maximum output power across all transmitters.</li>
-        <li><strong>Power Sources</strong>: check every source you'll use. The choices are Commercial Power (Grid), Generator, Battery, and Alternate Power (solar, wind, hydro, methane). Use <strong>Other Power Source</strong> to describe anything else.</li>
-      </ul>
+      <p>Enter <strong>Maximum Power (Watts)</strong> and check the <strong>Power Sources</strong> you'll use. The choices are <strong>Commercial Power (Grid)</strong>, <strong>Generator</strong>, <strong>Battery</strong>, and <strong>Alternate Power</strong> (such as solar, wind, or hydro). For a methane generator, check both <strong>Alternate Power</strong> and <strong>Generator</strong>. Use <strong>Other Power Source</strong> to describe anything else.</p>
 
-      <p>For a Field Day event, the card shows your power multiplier as you fill it in: 5&times; for 5 W or less on battery or alternate power only, 2&times; for 5 W or less with commercial power or a generator, or 6 to 100 W on any power, and 1&times; above 100 W. Winter Field Day doesn't use a power multiplier, so the badge and rules box don't appear.</p>
+      <p>Choosing ARRL Field Day class A, B, or E clears <strong>Commercial Power (Grid)</strong>. Classes C, D, and F leave it as you set it. Check the box again if you'll use grid power.</p>
 
-      <h3>GOTA Station (Get On The Air)</h3>
+      <p>For ARRL Field Day, the form shows your power multiplier as you fill in the settings. You get 5&times; at 5 W or less using only battery, solar, wind, or hydro power. You get 2&times; at 5 W or less with commercial power or a generator, or at 6 to 100 W with any power source. Above 100 W, you get 1&times;. Winter Field Day doesn't use a power multiplier, so the multiplier badge and rules box don't appear.</p>
 
-      <p>If your operating class allows a GOTA station, check <strong>Enable GOTA Station</strong> and enter the <strong>GOTA Callsign</strong>. Classes that don't allow one, including every Winter Field Day category, show a short warning instead.</p>
+      <p>If your class allows a GOTA station and you plan to run one, check <strong>Enable GOTA Station</strong> in <strong>GOTA Station (Get On The Air)</strong> and enter the <strong>GOTA Callsign</strong>. If your class doesn't allow GOTA, the form shows a short warning in place of those fields. That includes every Winter Field Day category.</p>
 
-      <h3>Public Visitors</h3>
+      <h3>4. Location</h3>
 
-      <p>This card is collapsed by default. Open it if you want the public page to tell visitors how to find you. Turn on <strong>Open to the public</strong>, then fill in whatever helps: <strong>Directions / how to find us</strong>, <strong>Setup, operating and best visiting times</strong>, <strong>Contact email</strong>, <strong>Contact phone</strong>, <strong>Website or social page</strong>, and <strong>What visitors will see</strong>. These details show up in a <strong>Visit Us</strong> section on the public page, along with your talk-in frequency, but only while <strong>Open to the public</strong> is on.</p>
+      <p>In <strong>Event Location</strong>, paste a "lat, lon" pair from a map app into <strong>Latitude</strong> or <strong>Longitude</strong> to fill both fields. When you leave a field, the form fills an empty <strong>Grid Square</strong> from the coordinates, or fills empty coordinates with the grid square's center. Use your exact coordinates for guestbook in-person check-in, weather forecasts, and NWS alerts. Add <strong>State / Province</strong> for weather alerts.</p>
 
-      <h3>Guestbook Settings</h3>
+      <p>Set <strong>City / Town</strong> and <strong>State / Province</strong> to prefill the place of origin on Section Manager messages. The <strong>Grid Square</strong> gives your operators the site's Maidenhead locator for reference. Use <strong>Talk-in Frequency</strong> to tell visitors where to call for directions.</p>
 
-      <p>Optionally turn on <strong>Enable Guestbook</strong>, which lets visitors sign in from your site or online. Set the <strong>Detection Radius (meters)</strong> and, if you like, <strong>Local Subnets</strong> so the form starts with <strong>In Person</strong> for visitors on your site Wi-Fi. The radius check needs the latitude and longitude from <strong>Event Location</strong>. Both checks only pick the default. Visitors can change it. See the <a href="../fd-commander-docs.html#guestbook">Visitor Guestbook</a> section of the docs for details on location detection, visitor categories, and bonus tracking.</p>
+      <h3>5. Visitors</h3>
 
-      <p>Click <strong>Create Event</strong> to save. You'll land on the Events list page, where you can see your new event with its status, countdown timer, and current score.</p>
+      <p>In <strong>Public Visitors</strong>, turn on <strong>Open to the public</strong> if you want visitors to find your site. Fill in <strong>Directions / how to find us</strong>, <strong>Setup, operating, and best visiting times</strong>, <strong>Contact email</strong>, <strong>Contact phone</strong>, <strong>Website or social page</strong>, and <strong>What visitors will see</strong> as needed. These details and your talk-in frequency appear under <strong>Visit Us</strong> on the public page while <strong>Open to the public</strong> is on.</p>
+
+      <p>In <strong>Guestbook Settings</strong>, turn on <strong>Enable Guestbook</strong> to let visitors sign in from your site or online. Set the <strong>Detection Radius (meters)</strong> to use the coordinates from <strong>Event Location</strong>. You can also set <strong>Local Subnets (Optional)</strong> so the form starts with <strong>In Person</strong> for visitors on your site Wi-Fi. Visitors can change the default. See <a href="../fd-commander-docs.html#guestbook">Visitor Guestbook</a> for details.</p>
+
+      <h3>6. Review</h3>
+
+      <p>Check the summary. Click <strong>Edit</strong> beside anything you need to correct, then return to <strong>Review</strong> and click <strong>Create Event</strong>. You'll land on the <strong>Events</strong> list. If you edit an existing event later, you can jump to any step and click <strong>Update Event</strong> there.</p>
 
       <div class="callout tip">
         <div class="callout-title">Get this right the first time</div>
@@ -214,7 +205,7 @@
 
       <h2>Build the Schedule</h2>
 
-      <p>Go to <strong>Administration &gt; Manage Schedule</strong>. There are four tabs: <strong>Shifts</strong>, <strong>Roles</strong>, <strong>Confirmations</strong>, and <strong>Interest</strong>. Use Interest to hear who plans to participate before shift sign-ups open. Start with roles when building shifts, since every shift belongs to one.</p>
+      <p>Open <strong>Shift Schedule</strong> or <strong>Shift Dashboard</strong> and click <strong>Manage Schedule</strong>. There are four tabs: <strong>Shifts</strong>, <strong>Roles</strong>, <strong>Confirmations</strong>, and <strong>Interest</strong>. Use Interest to hear who plans to participate before shift sign-ups open. Start with roles when building shifts, since every shift belongs to one.</p>
 
       <h3>Set up roles</h3>
 
@@ -248,7 +239,7 @@
 
       <h2>Review the Safety Checklist</h2>
 
-      <p>Go to <strong>Event Management &gt; Site Safety</strong>. Which checklist you see depends on your Field Day class. Class A gets the 15-item Safety Officer checklist, and finishing every item earns the Safety Officer bonus (100 points). Classes B through F get the Site Responsibilities checklist, worth 50 points once every required item and more than half of the list are checked. See <a href="safety-officer-checklist.html">Work Through the Safety Checklist</a> for the full walkthrough. For any event, including Winter Field Day, you can add your own <strong>General Safety</strong> items in <strong>Administration &gt; Manage Safety Checklist</strong>.</p>
+      <p>Go to <strong>Event Management &gt; Site Safety</strong>. Which checklist you see depends on your Field Day class. Class A gets the 15-item Safety Officer checklist, and finishing every item earns the Safety Officer bonus (100 points). Classes B through F get the Site Responsibilities checklist, worth 50 points once every required item and more than half of the list are checked. See <a href="safety-officer-checklist.html">Work Through the Safety Checklist</a> for the full walkthrough. If you have the <code>manage-shifts</code> permission, click <strong>Manage Checklist</strong> on <strong>Site Safety</strong> to add your own <strong>General Safety</strong> items for either event type.</p>
 
       <figure class="screenshot">
         <a href="../screenshots/site-safety-checklist-dark.png"><img src="../screenshots/site-safety-checklist-dark.png" alt="The Site Safety Checklist for a Class A event, 9 of 15 items complete, with checked items struck through and marked with who completed them and when" loading="lazy" width="1920" height="1080"></a>
@@ -256,7 +247,7 @@
 
       <p>Only people assigned to a <strong>Safety Officer</strong> or <strong>Site Responsibilities</strong> shift can check items off, so make sure that shift exists and has a name on it. Everyone else can read the list.</p>
 
-      <p>Review the checklist before arriving so you know what to bring and what to check on site. If your club has additional safety requirements, you can add custom items under <strong>Administration &gt; Manage Safety Checklist</strong>.</p>
+      <p>Review the checklist before arriving so you know what to bring and what to check on site.</p>
 
       <h2>Invite Operators</h2>
 

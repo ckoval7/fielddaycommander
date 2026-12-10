@@ -94,6 +94,8 @@
         <p>Some stations chain programs together, such as WSJT-X or fldigi feeding N1MM Logger+. In that case, let N1MM Logger+ send the contacts and leave the other program pointed at N1MM. If both programs send the same contact to Field Day Commander, it will arrive twice and the second copy will be marked as a dupe.</p>
       </div>
 
+      <p>On a hosted server, set <code>EXTERNAL_LOGGERS_ENABLED=false</code> in the environment (in <code>.env</code> for Docker), or set <code>externalLoggers.enabled: false</code> in your Helm values, to turn off direct listeners. Logging programs then connect through Field Day Commander Relay. <strong>Import ADIF</strong> still works.</p>
+
       <h2>Step 1: Open the Firewall on the Server</h2>
 
       <p>The deploy script opens the web port but not the listener ports. If your server runs UFW, check whether it's active:</p>
