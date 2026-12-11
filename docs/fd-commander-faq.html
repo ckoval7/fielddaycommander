@@ -110,15 +110,15 @@
       "name": "What do I need to run Field Day Commander?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Operators can use it from any device with a web browser: Windows, Mac, Linux, a tablet, or a phone. The server runs on Linux (a Raspberry Pi, old PC, or any spare box). The deploy script supports Ubuntu, Debian, 64-bit Raspberry Pi OS, and RHEL-family distros such as Rocky and AlmaLinux, and setup takes about 5 minutes. If your club only has a Windows computer for the server, a Windows installer is also available. Linux or Docker is still recommended."
+        "text": "Operators can use it from any device with a web browser, including a laptop, tablet, or phone. The server is one computer running Linux or Windows. That could be a Raspberry Pi, the old PC in the ham shack, or any spare box. The Linux deploy script supports Ubuntu, Debian, 64-bit Raspberry Pi OS, and RHEL-family distributions such as Rocky Linux and AlmaLinux. Docker is also an option."
       }
     },
     {
       "@type": "Question",
-      "name": "Can Field Day Commander run on a Raspberry Pi?",
+      "name": "Do I need to know Linux to set it up?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. It has been tested on a Raspberry Pi 4 with 2 GB of RAM running off a battery pack. FrankenPHP and Laravel Octane keep the memory footprint small. A Pi is a great Field Day server: low power draw, fits in a pelican case, and you can prep it at home weeks before the event."
+        "text": "No. On Windows, download and run the Windows installer. On Linux, clone the repository and run the deploy script. The Linux installation guide explains how to choose the address your operators will use to connect."
       }
     },
     {
@@ -171,14 +171,6 @@
     },
     {
       "@type": "Question",
-      "name": "How does dupe checking work across multiple stations?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "All contacts go into a single shared database in real time. When an operator enters a callsign, Field Day Commander checks it against every contact logged by every station. The same callsign on the same band and mode is a dupe, and it's flagged instantly before the contact is saved."
-      }
-    },
-    {
-      "@type": "Question",
       "name": "What happens if the server goes down during the event?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -190,7 +182,7 @@
       "name": "Is Field Day Commander really free?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. It is free and open source under the GPL v3 license. Self-hosting has no paid tiers or premium features and keeps accounts on your club's server. The software has no telemetry. The code is on GitHub."
+        "text": "Yes. It is free and open source under the GPL v3 license. Self-hosting has no paid tiers or premium features and keeps accounts on your club's server. The app doesn't collect usage data. Call sign lookup, weather, and update checks use the internet, and logging still works when those features can't connect. The code is on GitHub."
       }
     },
     {
@@ -223,14 +215,6 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "Not to log. If a computer stays at a station and operators take turns on it, put it in station mode. A station captain binds the computer to its station, and operators sign in by typing their callsign, with no password. At a GOTA station, the coach signs in and enters each GOTA operator on the logging screen. Accounts are still how operators sign up for shifts, add their gear to the equipment catalog, and get the permissions for their role."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "How many simultaneous operators can Field Day Commander handle?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "More than you will need. The server uses persistent workers (Laravel Octane on FrankenPHP) and a dedicated WebSocket process for real-time updates. Even on a Raspberry Pi 4, the stack can handle dozens of simultaneous connections. A typical Field Day site runs 5 to 15 stations, which is nowhere near the limit."
       }
     },
     {
@@ -289,13 +273,6 @@
         </div>
 
         <div class="faq-item">
-          <div class="faq-question">Is this just another Field Day logger with a web UI?</div>
-          <div class="faq-answer">
-            No. It includes a fast multi-station logger, but that's one piece of it. Field Day Commander also handles pre-event planning (stations, equipment, schedules, safety checklists), contact intake from N1MM Logger+ and digital-mode software like WSJT-X and fldigi (via UDP, plus ADIF file import), a visitor guestbook, NTS radiogram tracking, photo uploads, role-based access control, and live scoring with the full ARRL bonus point formula. The logging part is intentionally simple: a single-field entry flow designed for speed. The rest of the platform is what makes it different.
-          </div>
-        </div>
-
-        <div class="faq-item">
           <div class="faq-question">How is this different from cloud-based logging services?</div>
           <div class="faq-answer">
             Field Day Commander handles the whole event, from the station log to the volunteer schedule. When you run it on your club LAN, multi-station logging and cross-station dupe checking keep working without internet access. Operators sign in on a shared station computer with their callsign, or with their own account on their own device, and the same system runs the schedule, equipment, safety checklist, guestbook, and bonus tracking. With self-hosting, your log stays on hardware your club controls. If your club prefers a hosted option, <a href="https://fieldday.tools" target="_blank" rel="noopener">fieldday.tools</a> runs Field Day Commander for you. Every device at the site needs internet access to reach it.
@@ -310,21 +287,14 @@
         <div class="faq-item">
           <div class="faq-question">What do I need to run it?</div>
           <div class="faq-answer">
-            Operators can use it from any device with a web browser: Windows, Mac, Linux, a tablet, a phone, whatever. It's a website on your local network. The <em>server</em> runs on Linux, which is only one machine. That could be a Raspberry Pi, the old PC in the ham shack, or any spare box. Linux is free, runs on nearly anything, and most hams with any tech background have touched it. The deploy script supports Ubuntu, Debian, 64-bit Raspberry Pi OS, and RHEL-family distros such as Rocky and AlmaLinux, and setup takes about 5 minutes. If your club only has a Windows computer for the server, a <a href="how-to/windows-server.html">Windows installer</a> is also available. Linux or <a href="fd-commander-docs.html#docker">Docker</a> is still recommended.
+            Operators can use it from any device with a web browser, including a laptop, tablet, or phone. The <em>server</em> is one computer running Linux or Windows. That could be a Raspberry Pi, the old PC in the ham shack, or any spare box. The Linux deploy script supports Ubuntu, Debian, 64-bit Raspberry Pi OS, and RHEL-family distributions such as Rocky Linux and AlmaLinux. <a href="fd-commander-docs.html#docker">Docker</a> is also an option.
           </div>
         </div>
 
         <div class="faq-item">
           <div class="faq-question">Do I need to know Linux to set it up?</div>
           <div class="faq-answer">
-            You need to be able to clone a git repo and run a shell script. The deploy command is <code>sudo ./deploy.sh --domain YOUR_SERVER_HOSTNAME</code>: replace <code>YOUR_SERVER_HOSTNAME</code> with a hostname your station devices can resolve. For example, <code>fd-commander.local</code> only applies to a device named <code>fd-commander</code> with working mDNS. The <a href="how-to/install.html#choose-hostname">installation guide explains how to choose the address</a>. The script handles everything: dependencies, database, web server. You don't need to configure Apache, edit PHP files, or touch a database. But if the phrase "SSH into the Pi" makes you uncomfortable, you'll want to recruit your club's tech person. The <a href="how-to/windows-server.html">Windows installer</a> is an option that doesn't require Linux knowledge if your club only has a Windows computer for the server.
-          </div>
-        </div>
-
-        <div class="faq-item">
-          <div class="faq-question">Can it actually run on a Raspberry Pi?</div>
-          <div class="faq-answer">
-            Yes. It's been tested on a Raspberry Pi 4 with 2 GB of RAM running off a battery pack. FrankenPHP and Laravel Octane keep the memory footprint small. A Pi is actually a great Field Day server: low power draw, fits in a pelican case, and you can prep it at home weeks before the event.
+            No. On Windows, download and run the <a href="how-to/windows-server.html">Windows installer</a>. On Linux, clone the repository and run the deploy script. The <a href="how-to/install.html">Linux installation guide</a> explains how to choose the address your operators will use to connect.
           </div>
         </div>
 
@@ -419,13 +389,6 @@
         </div>
 
         <div class="faq-item">
-          <div class="faq-question">How does dupe checking work across multiple stations?</div>
-          <div class="faq-answer">
-            All contacts go into a single shared database in real time. When an operator enters a callsign, Field Day Commander checks it against every contact logged by every station. The same callsign on the same band and mode is a dupe, and it's flagged instantly before the contact is saved. No post-event deduplication needed.
-          </div>
-        </div>
-
-        <div class="faq-item">
           <div class="faq-question">How does scoring and bonus point tracking work?</div>
           <div class="faq-answer">
             Scoring is automatic. Each contact is weighted by mode (CW and digital are 2 points, phone is 1). For ARRL Field Day, the power multiplier is applied based on your configured power source, and all 18 ARRL bonus categories are built in, including variable-point bonuses like Emergency Power (per transmitter), GOTA (per contact), Youth Participation, and NTS Messages. Some are tracked automatically (like safety checklist completion, NTS messages, or a verified guestbook entry from an elected official), others are claimed manually by the event manager (like media publicity or satellite QSO). Each bonus shows its status (claimed, verified, or unclaimed) so you can see at a glance what points you're leaving on the table. Winter Field Day works differently, and the app follows along. See the next question.
@@ -468,12 +431,6 @@
           </div>
         </div>
 
-        <div class="faq-item">
-          <div class="faq-question">How many simultaneous operators can it handle?</div>
-          <div class="faq-answer">
-            More than you'll need. The server uses persistent workers (Laravel Octane on FrankenPHP) and a dedicated WebSocket process (Laravel Reverb) for real-time updates. Even on a Raspberry Pi 4, the stack can handle dozens of simultaneous connections without breaking a sweat. A typical Field Day site runs maybe 5 to 15 stations. That's nowhere near the limit.
-          </div>
-        </div>
       </div>
 
       <!-- TRUST & PROJECT -->
@@ -483,7 +440,7 @@
         <div class="faq-item">
           <div class="faq-question">Is it really free? What's the catch?</div>
           <div class="faq-answer">
-            It's free and open source under the GPL v3 license. Self-hosting has no paid tiers or premium features and keeps accounts on your club's server. The software has no telemetry. The code is on GitHub. The catch is that it's maintained by a ham in their spare time, not a company with a support department. File issues on GitHub, and be patient.
+            It's free and open source under the GPL v3 license. Self-hosting has no paid tiers or premium features and keeps accounts on your club's server. The app doesn't collect usage data. Call sign lookup, weather, and update checks use the internet, and logging still works when those features can't connect. The code is on GitHub. The catch is that it's maintained by a ham in their spare time, not a company with a support department. File issues on GitHub, and be patient.
           </div>
         </div>
 
