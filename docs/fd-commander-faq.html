@@ -131,18 +131,10 @@
     },
     {
       "@type": "Question",
-      "name": "Can I use my own logging software and still have contacts show up in Field Day Commander?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Yes. Field Day Commander can act as the TCP network server for N3FJP contest logs. It also has UDP listeners for N1MM Logger+, WSJT-X / JTDX, and a generic ADIF endpoint that works with fldigi and others. Turn on the server or listener for your program, then point the program at the server's IP and port. You can also import an ADIF file through a guided wizard."
-      }
-    },
-    {
-      "@type": "Question",
       "name": "Do I need separate logging software to use Field Day Commander?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "No. Field Day Commander has a built-in logger. Operators open a browser on any laptop, tablet, or phone on the network and log contacts directly, with dupes checked across every station, live scoring, and Cabrillo export at the end. Connecting other software is optional: N3FJP contest logs share the event log over TCP. N1MM Logger+, WSJT-X, JTDX, and fldigi can send contacts into the same log over UDP."
+        "text": "No. Field Day Commander has a built-in logger, so operators can log contacts in a browser. They can also keep using their own logging software. N3FJP contest logs share the event log over TCP. Each N3FJP PC gets the whole log when it connects, and new contacts go both ways. N1MM Logger+, WSJT-X/JTDX, and fldigi send contacts over UDP. Dupe checking, scoring, and Cabrillo export work the same however a contact arrived."
       }
     },
     {
@@ -163,10 +155,10 @@
     },
     {
       "@type": "Question",
-      "name": "Does Field Day Commander export Cabrillo?",
+      "name": "What can I import and export?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. Cabrillo export is a core feature. When the event ends, you can generate a Cabrillo file ready to upload to the ARRL submission page. For Winter Field Day, the file uses the WFDA's Cabrillo header, and you also get an Event Summary PDF with your objectives and score worksheet."
+        "text": "For ARRL Field Day, you can export a Cabrillo file ready to upload to the ARRL submission page. For Winter Field Day, the file uses the WFDA header, and you also get an Event Summary PDF with your objectives and score worksheet. The Reports page has an ADIF Log download with your credited, non-dupe contacts. For live logging over UDP, N1MM Logger+ sends XML, and digital-mode software such as WSJT-X and fldigi can send ADIF. To bring in an .adi or .adif file, use the import wizard to map stations and review records before importing."
       }
     },
     {
@@ -182,7 +174,7 @@
       "name": "Is Field Day Commander really free?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. It is free and open source under the GPL v3 license. Self-hosting has no paid tiers or premium features and keeps accounts on your club's server. The app doesn't collect usage data. Call sign lookup, weather, and update checks use the internet, and logging still works when those features can't connect. The code is on GitHub."
+        "text": "Yes. It is free and open source under the GPL v3 license. Self-hosting has no paid tiers or premium features and keeps accounts on your club's server. The app doesn't collect usage data. Call sign lookup, weather, and update checks use the internet, and the rest of the app keeps working when they can't connect. The code is on GitHub."
       }
     },
     {
@@ -198,7 +190,7 @@
       "name": "How does scoring and bonus point tracking work?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Scoring is automatic. Each contact is weighted by mode (CW and digital are 2 points, phone is 1). For ARRL Field Day the power multiplier is applied and all 18 ARRL bonus categories are built in, including Emergency Power, GOTA, Youth Participation, and NTS Messages. For Winter Field Day the score is QSO points times (objective multiplier + 1), and every WFDA objective is tracked. Each bonus or objective shows its status so you can see what you are leaving on the table."
+        "text": "Field Day Commander scores contacts as they come in, using points by mode and applying the power multiplier for ARRL Field Day. It tracks bonuses automatically from activity it can see, such as guestbook entries, GOTA contacts, and messages, and you claim the rest by hand. See Scoring for details."
       }
     },
     {
@@ -215,14 +207,6 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "Not to log. If a computer stays at a station and operators take turns on it, put it in station mode. A station captain binds the computer to its station, and operators sign in by typing their callsign, with no password. At a GOTA station, the coach signs in and enters each GOTA operator on the logging screen. Accounts are still how operators sign up for shifts, add their gear to the equipment catalog, and get the permissions for their role."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Can I use N3FJP with Field Day Commander?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Yes. N3FJP's ARRL Field Day Contest Log and Winter Field Day Contest Log can connect to Field Day Commander as TCP network clients. Each PC downloads the whole event log when it connects. New contacts, edits, and deletes go both ways, so contacts logged in Field Day Commander or on another N3FJP PC reach every connected N3FJP log within about a second for dupe checking. N3FJP networking doesn't have a password. Anyone who can reach the port can add, edit, and delete contacts, so keep it on your club LAN and never forward it from the internet. See Connect N3FJP Contest Logs for setup."
       }
     },
     {
@@ -340,7 +324,7 @@
         <div class="faq-item">
           <div class="faq-question">Do I need separate logging software to use Field Day Commander?</div>
           <div class="faq-answer">
-            No. Field Day Commander has a built-in logger. Operators open a browser on any laptop, tablet, or phone on the network and log contacts directly, with dupes checked across every station, live scoring, and Cabrillo export at the end. Connecting other software is optional: N3FJP contest logs share the event log over TCP. N1MM Logger+, WSJT-X, JTDX, and fldigi can send contacts into the same log over UDP.
+            No. Field Day Commander has a built-in logger, so operators can log contacts in a browser. They can also keep using their own logging software. <a href="how-to/n3fjp.html">N3FJP contest logs</a> share the event log over TCP. Each N3FJP PC gets the whole log when it connects, and new contacts go both ways. <a href="how-to/external-loggers.html">N1MM Logger+, WSJT-X/JTDX, and fldigi</a> send contacts over UDP. Dupe checking, scoring, and Cabrillo export work the same however a contact arrived.
           </div>
         </div>
 
@@ -352,32 +336,9 @@
         </div>
 
         <div class="faq-item">
-          <div class="faq-question">Does it export Cabrillo?</div>
+          <div class="faq-question">What can I import and export?</div>
           <div class="faq-answer">
-            Yes. Cabrillo export is a core feature. When the event ends, you can generate a Cabrillo file ready to upload to the ARRL submission page. For Winter Field Day, the file uses the WFDA's Cabrillo header, and you also get an Event Summary PDF with your objectives and score worksheet.
-          </div>
-        </div>
-
-        <div class="faq-item">
-          <div class="faq-question">Does it support ADIF?</div>
-          <div class="faq-answer">
-            <strong>Import: yes.</strong> Field Day Commander can receive ADIF data in real time over UDP from N1MM Logger+ and digital-mode software such as WSJT-X and fldigi, and it has a file import wizard for uploading .adi/.adif files with station mapping and record validation.
-            <br><br>
-            <strong>Export: yes.</strong> The Reports page has an <strong>ADIF Log</strong> download alongside the Cabrillo file. It includes every credited, non-dupe contact with the band, mode, sub-mode, class, section, and operator, so you can load the weekend into the club&#39;s logging software.
-          </div>
-        </div>
-
-        <div class="faq-item">
-          <div class="faq-question">Can I use my own logging software and still have contacts show up in Field Day Commander?</div>
-          <div class="faq-answer">
-            Yes. Field Day Commander can act as the TCP network server for N3FJP contest logs. It also has UDP listeners for N1MM Logger+, WSJT-X / JTDX, and a generic ADIF endpoint that works with fldigi and others. Turn on the server or listener for your program, then point the program at the server's IP and port. Dupe checking, scoring, and Cabrillo export all work the same whether a contact was logged in Field Day Commander's built-in logger or received from another program. You can also import an ADIF file after the fact through a guided wizard that lets you map stations and review every record before it's committed.
-          </div>
-        </div>
-
-        <div class="faq-item">
-          <div class="faq-question">Can I use N3FJP with Field Day Commander?</div>
-          <div class="faq-answer">
-            Yes. N3FJP's ARRL Field Day Contest Log and Winter Field Day Contest Log can connect to Field Day Commander as TCP network clients. Each PC downloads the whole event log when it connects. New contacts, edits, and deletes go both ways, so contacts logged in Field Day Commander or on another N3FJP PC reach every connected N3FJP log within about a second for dupe checking. N3FJP networking doesn't have a password. Anyone who can reach the port can add, edit, and delete contacts, so keep it on your club LAN and never forward it from the internet. See <a href="how-to/n3fjp.html">Connect N3FJP Contest Logs</a> for setup.
+            For ARRL Field Day, you can export a Cabrillo file ready to upload to the ARRL submission page. For Winter Field Day, the file uses the WFDA header, and you also get an Event Summary PDF with your objectives and score worksheet. The Reports page has an <strong>ADIF Log</strong> download with your credited, non-dupe contacts. For live logging over UDP, N1MM Logger+ sends XML, and digital-mode software such as WSJT-X and fldigi can send ADIF. To bring in an .adi or .adif file, use the import wizard to map stations and review records before importing.
           </div>
         </div>
 
@@ -391,7 +352,7 @@
         <div class="faq-item">
           <div class="faq-question">How does scoring and bonus point tracking work?</div>
           <div class="faq-answer">
-            Scoring is automatic. Each contact is weighted by mode (CW and digital are 2 points, phone is 1). For ARRL Field Day, the power multiplier is applied based on your configured power source, and all 18 ARRL bonus categories are built in, including variable-point bonuses like Emergency Power (per transmitter), GOTA (per contact), Youth Participation, and NTS Messages. Some are tracked automatically (like safety checklist completion, NTS messages, or a verified guestbook entry from an elected official), others are claimed manually by the event manager (like media publicity or satellite QSO). Each bonus shows its status (claimed, verified, or unclaimed) so you can see at a glance what points you're leaving on the table. Winter Field Day works differently, and the app follows along. See the next question.
+            Field Day Commander scores contacts as they come in, using points by mode and applying the power multiplier for ARRL Field Day. It tracks bonuses automatically from activity it can see, such as guestbook entries, GOTA contacts, and messages, and you claim the rest by hand. See <a href="fd-commander-docs.html#scoring">Scoring</a> for details.
           </div>
         </div>
 
@@ -440,7 +401,7 @@
         <div class="faq-item">
           <div class="faq-question">Is it really free? What's the catch?</div>
           <div class="faq-answer">
-            It's free and open source under the GPL v3 license. Self-hosting has no paid tiers or premium features and keeps accounts on your club's server. The app doesn't collect usage data. Call sign lookup, weather, and update checks use the internet, and logging still works when those features can't connect. The code is on GitHub. The catch is that it's maintained by a ham in their spare time, not a company with a support department. File issues on GitHub, and be patient.
+            It's free and open source under the GPL v3 license. Self-hosting has no paid tiers or premium features and keeps accounts on your club's server. The app doesn't collect usage data. Call sign lookup, weather, and update checks use the internet, and the rest of the app keeps working when they can't connect. The code is on GitHub. The catch is that it's maintained by a ham in their spare time, not a company with a support department. File issues on GitHub, and be patient.
           </div>
         </div>
 
