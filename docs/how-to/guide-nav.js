@@ -12,7 +12,6 @@
     { file: "ssh-basics.html", title: "SSH & Command-Line Basics" },
     { file: "install.html", title: "Install Field Day Commander" },
     { file: "windows-server.html", title: "Install Field Day Commander on Windows" },
-    { file: "local-server.html", title: "Run a Hosted Event on a Local Server" },
     { file: "lan-setup.html", title: "Set Up a LAN for Field Operations" },
     { file: "first-event.html", title: "First Event Setup" },
     { file: "bonuses-objectives.html", title: "Plan Your Bonuses and Objectives" },
@@ -27,7 +26,8 @@
     { file: "submit-field-day-entry.html", title: "Submit Your Field Day Entry" },
     { file: "backup-restore.html", title: "Back Up and Restore" },
     { file: "email-setup.html", title: "Email Setup" },
-    { file: "dns-tls.html", title: "DNS & TLS Setup" }
+    { file: "dns-tls.html", title: "DNS & TLS Setup" },
+    { file: "local-server.html", title: "Run a Hosted Event on a Local Server" }
   ];
 
   var page = window.location.pathname.split('/').pop();

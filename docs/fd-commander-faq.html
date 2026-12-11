@@ -110,15 +110,15 @@
       "name": "What do I need to run Field Day Commander?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Operators can use it from any device with a web browser: Windows, Mac, Linux, a tablet, or a phone. The server runs on Linux (a Raspberry Pi, old PC, or any spare box). The deploy script supports Ubuntu, Debian, 64-bit Raspberry Pi OS, and RHEL-family distros such as Rocky and AlmaLinux, and setup takes about 5 minutes. If your club only has a Windows computer for the server, a Windows installer is also available. Linux or Docker is still recommended."
+        "text": "Operators can use it from any device with a web browser, including a laptop, tablet, or phone. The server can be almost any computer you already have: a Windows or Linux laptop or desktop, a Raspberry Pi, or an old PC. It doesn't need to be set aside just for Field Day Commander. You can also run it with Docker. If your club doesn't want to run a server, you can use hosted Field Day Commander at fieldday.tools."
       }
     },
     {
       "@type": "Question",
-      "name": "Can Field Day Commander run on a Raspberry Pi?",
+      "name": "Do I need to know Linux to set it up?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. It has been tested on a Raspberry Pi 4 with 2 GB of RAM running off a battery pack. FrankenPHP and Laravel Octane keep the memory footprint small. A Pi is a great Field Day server: low power draw, fits in a pelican case, and you can prep it at home weeks before the event."
+        "text": "No. On Windows, download and run the Windows installer. On Linux, clone the repository and run the deploy script. The Linux installation guide explains how to choose the address your operators will use to connect."
       }
     },
     {
@@ -126,15 +126,7 @@
       "name": "Does Field Day Commander need internet access?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "To deploy: yes, the Linux install script downloads dependencies. To run on your LAN: no. Live weather needs internet access, and call sign lookup needs access to the lookup server. You can enter names by hand when you're offline. The Windows installer bundles everything, so it doesn't need internet to install. Devices using fieldday.tools need internet access. If the connection drops while logging in the browser, contacts queue on that device and sync when it reconnects."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Can I use my own logging software and still have contacts show up in Field Day Commander?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Yes. Field Day Commander can act as the TCP network server for N3FJP contest logs. It also has UDP listeners for N1MM Logger+, WSJT-X / JTDX, and a generic ADIF endpoint that works with fldigi and others. Turn on the server or listener for your program, then point the program at the server's IP and port. You can also import an ADIF file through a guided wizard."
+        "text": "To deploy: yes, the Linux install script downloads dependencies. To run on your LAN: no. Live weather needs internet access, and call sign lookup needs access to the lookup server. You can enter names by hand when you're offline. The Windows installer bundles everything, so it doesn't need internet to install. Devices using fieldday.tools need internet access. If the connection drops while logging in the browser, contacts queue on that device and sync when it reconnects. Field Day Commander checks fieldday.tools once a day for a newer release, sending only its version number, and the check fails quietly offline. You can turn it off with Check for new versions in System Preferences."
       }
     },
     {
@@ -142,7 +134,15 @@
       "name": "Do I need separate logging software to use Field Day Commander?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "No. Field Day Commander has a built-in logger. Operators open a browser on any laptop, tablet, or phone on the network and log contacts directly, with dupes checked across every station, live scoring, and Cabrillo export at the end. Connecting other software is optional: N3FJP contest logs share the event log over TCP. N1MM Logger+, WSJT-X, JTDX, and fldigi can send contacts into the same log over UDP."
+        "text": "No. Field Day Commander has a built-in logger, so operators can log contacts in a browser. They can also keep using their own logging software. N3FJP contest logs share the event log over TCP. Each N3FJP PC gets the whole log when it connects, and new contacts go both ways. N1MM Logger+, WSJT-X/JTDX, and fldigi send contacts over UDP. Dupe checking, scoring, and Cabrillo export work the same however a contact arrived."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can members who operate from home count toward our club score?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. For ARRL Field Day, members operating from home can add their score to your club's aggregate by submitting their own entry under the club name. They have their own log, score, submission sheet, and Cabrillo file in My Field Day."
       }
     },
     {
@@ -155,18 +155,10 @@
     },
     {
       "@type": "Question",
-      "name": "Does Field Day Commander export Cabrillo?",
+      "name": "Does it work with Cabrillo and ADIF files?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. Cabrillo export is a core feature. When the event ends, you can generate a Cabrillo file ready to upload to the ARRL submission page. For Winter Field Day, the file uses the WFDA's Cabrillo header, and you also get an Event Summary PDF with your objectives and score worksheet."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "How does dupe checking work across multiple stations?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "All contacts go into a single shared database in real time. When an operator enters a callsign, Field Day Commander checks it against every contact logged by every station. The same callsign on the same band and mode is a dupe, and it's flagged instantly before the contact is saved."
+        "text": "For ARRL Field Day, you can export a Cabrillo file ready to upload to the ARRL submission page. For Winter Field Day, the file uses the WFDA header, and you also get an Event Summary PDF with your objectives and score worksheet. The Reports page has an ADIF Log download with your credited, non-dupe contacts. For live logging over UDP, N1MM Logger+ sends XML, and digital-mode software such as WSJT-X and fldigi can send ADIF. To bring in an .adi or .adif file, use the import wizard to map stations and review records before importing."
       }
     },
     {
@@ -182,7 +174,7 @@
       "name": "Is Field Day Commander really free?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. It is free and open source under the GPL v3 license. Self-hosting has no paid tiers or premium features and keeps accounts on your club's server. The software has no telemetry. The code is on GitHub."
+        "text": "Yes. It is free and open source under the GPL v3 license. Self-hosting has no paid tiers or premium features and keeps accounts on your club's server. The app doesn't collect usage data. The code is on GitHub."
       }
     },
     {
@@ -198,7 +190,7 @@
       "name": "How does scoring and bonus point tracking work?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Scoring is automatic. Each contact is weighted by mode (CW and digital are 2 points, phone is 1). For ARRL Field Day the power multiplier is applied and all 18 ARRL bonus categories are built in, including Emergency Power, GOTA, Youth Participation, and NTS Messages. For Winter Field Day the score is QSO points times (objective multiplier + 1), and every WFDA objective is tracked. Each bonus or objective shows its status so you can see what you are leaving on the table."
+        "text": "Field Day Commander scores contacts as they come in, using points by mode and applying the power multiplier for ARRL Field Day. It tracks bonuses automatically from activity it can see, such as guestbook entries, GOTA contacts, and messages, and you claim the rest by hand. See Scoring for details."
       }
     },
     {
@@ -215,22 +207,6 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "Not to log. If a computer stays at a station and operators take turns on it, put it in station mode. A station captain binds the computer to its station, and operators sign in by typing their callsign, with no password. At a GOTA station, the coach signs in and enters each GOTA operator on the logging screen. Accounts are still how operators sign up for shifts, add their gear to the equipment catalog, and get the permissions for their role."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "How many simultaneous operators can Field Day Commander handle?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "More than you will need. The server uses persistent workers (Laravel Octane on FrankenPHP) and a dedicated WebSocket process for real-time updates. Even on a Raspberry Pi 4, the stack can handle dozens of simultaneous connections. A typical Field Day site runs 5 to 15 stations, which is nowhere near the limit."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Can I use N3FJP with Field Day Commander?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Yes. N3FJP's ARRL Field Day Contest Log and Winter Field Day Contest Log can connect to Field Day Commander as TCP network clients. Each PC downloads the whole event log when it connects. New contacts, edits, and deletes go both ways, so contacts logged in Field Day Commander or on another N3FJP PC reach every connected N3FJP log within about a second for dupe checking. N3FJP networking doesn't have a password. Anyone who can reach the port can add, edit, and delete contacts, so keep it on your club LAN and never forward it from the internet. See Connect N3FJP Contest Logs for setup."
       }
     },
     {
@@ -281,13 +257,6 @@
         </div>
 
         <div class="faq-item">
-          <div class="faq-question">Is this just another Field Day logger with a web UI?</div>
-          <div class="faq-answer">
-            No. It includes a fast multi-station logger, but that's one piece of it. Field Day Commander also handles pre-event planning (stations, equipment, schedules, safety checklists), contact intake from N1MM Logger+ and digital-mode software like WSJT-X and fldigi (via UDP, plus ADIF file import), a visitor guestbook, NTS radiogram tracking, photo uploads, role-based access control, and live scoring with the full ARRL bonus point formula. The logging part is intentionally simple: a single-field entry flow designed for speed. The rest of the platform is what makes it different.
-          </div>
-        </div>
-
-        <div class="faq-item">
           <div class="faq-question">How is this different from cloud-based logging services?</div>
           <div class="faq-answer">
             Field Day Commander handles the whole event, from the station log to the volunteer schedule. When you run it on your club LAN, multi-station logging and cross-station dupe checking keep working without internet access. Operators sign in on a shared station computer with their callsign, or with their own account on their own device, and the same system runs the schedule, equipment, safety checklist, guestbook, and bonus tracking. With self-hosting, your log stays on hardware your club controls. If your club prefers a hosted option, <a href="https://fieldday.tools" target="_blank" rel="noopener">fieldday.tools</a> runs Field Day Commander for you. Every device at the site needs internet access to reach it.
@@ -302,21 +271,14 @@
         <div class="faq-item">
           <div class="faq-question">What do I need to run it?</div>
           <div class="faq-answer">
-            Operators can use it from any device with a web browser: Windows, Mac, Linux, a tablet, a phone, whatever. It's a website on your local network. The <em>server</em> runs on Linux, which is only one machine. That could be a Raspberry Pi, the old PC in the ham shack, or any spare box. Linux is free, runs on nearly anything, and most hams with any tech background have touched it. The deploy script supports Ubuntu, Debian, 64-bit Raspberry Pi OS, and RHEL-family distros such as Rocky and AlmaLinux, and setup takes about 5 minutes. If your club only has a Windows computer for the server, a <a href="how-to/windows-server.html">Windows installer</a> is also available. Linux or <a href="fd-commander-docs.html#docker">Docker</a> is still recommended.
+            Operators can use it from any device with a web browser, including a laptop, tablet, or phone. The server can be almost any computer you already have: a <a href="how-to/windows-server.html">Windows</a> or <a href="how-to/install.html">Linux</a> laptop or desktop, a Raspberry Pi, or an old PC. It doesn't need to be set aside just for Field Day Commander. You can also run it with <a href="fd-commander-docs.html#docker">Docker</a>. If your club doesn't want to run a server, you can use hosted Field Day Commander at <a href="https://fieldday.tools">fieldday.tools</a>.
           </div>
         </div>
 
         <div class="faq-item">
           <div class="faq-question">Do I need to know Linux to set it up?</div>
           <div class="faq-answer">
-            You need to be able to clone a git repo and run a shell script. The deploy command is <code>sudo ./deploy.sh --domain YOUR_SERVER_HOSTNAME</code>: replace <code>YOUR_SERVER_HOSTNAME</code> with a hostname your station devices can resolve. For example, <code>fd-commander.local</code> only applies to a device named <code>fd-commander</code> with working mDNS. The <a href="how-to/install.html#choose-hostname">installation guide explains how to choose the address</a>. The script handles everything: dependencies, database, web server. You don't need to configure Apache, edit PHP files, or touch a database. But if the phrase "SSH into the Pi" makes you uncomfortable, you'll want to recruit your club's tech person. The <a href="how-to/windows-server.html">Windows installer</a> is an option that doesn't require Linux knowledge if your club only has a Windows computer for the server.
-          </div>
-        </div>
-
-        <div class="faq-item">
-          <div class="faq-question">Can it actually run on a Raspberry Pi?</div>
-          <div class="faq-answer">
-            Yes. It's been tested on a Raspberry Pi 4 with 2 GB of RAM running off a battery pack. FrankenPHP and Laravel Octane keep the memory footprint small. A Pi is actually a great Field Day server: low power draw, fits in a pelican case, and you can prep it at home weeks before the event.
+            No. On Windows, download and run the <a href="how-to/windows-server.html">Windows installer</a>. On Linux, clone the repository and run the deploy script. The <a href="how-to/install.html">Linux installation guide</a> explains how to choose the address your operators will use to connect.
           </div>
         </div>
 
@@ -333,15 +295,18 @@
             <strong>To deploy:</strong> yes. The Linux install script downloads dependencies, so do this at home on your regular internet connection before the event. The <a href="how-to/windows-server.html">Windows installer</a> bundles everything, so it doesn't need internet to install.
             <br><br>
             <strong>To run on your LAN:</strong> no. Live weather needs internet access, and call sign lookup needs access to the lookup server. You can enter names by hand when you're offline. Devices using <a href="https://fieldday.tools" target="_blank" rel="noopener">fieldday.tools</a> need internet access. If the connection drops while logging in the browser, contacts queue on that device and sync when it reconnects.
+            Field Day Commander checks fieldday.tools once a day for a newer release, sending only its version number, and the check fails quietly offline. You can turn it off with <strong>Check for new versions</strong> in <strong>System Preferences</strong>.
           </div>
         </div>
 
         <div class="faq-item">
           <div class="faq-question">Can I put it on the internet so remote operators can log in?</div>
           <div class="faq-answer">
-            Yes. Field Day Commander is a full Laravel application with role-based authentication, CSRF protection, and input validation. It's built the same way any production web app is, so exposing it to the internet is fine if your setup calls for it. This is especially useful in the weeks before the event: club members can register their equipment, sign up for operating shifts, and review station assignments from home instead of waiting until setup day. During the event, people who can't make it to the site can follow the live score, and you can make the guestbook accessible from a public URL. For external loggers sending contacts to a remote server, use <a href="how-to/relay.html">Field Day Commander Relay</a>.
+            Yes. Before the event, members can commit equipment, sign up for shifts, and check station equipment assignments from home. During the event, people away from the site can follow the live score, and you can make the guestbook public. Members operating from home can add their own ARRL Field Day entry to your club's aggregate score. Logging PCs can send contacts to a remote server with <a href="how-to/relay.html">Field Day Commander Relay</a>.
             <br><br>
-            <strong>If you do this, use TLS.</strong> Running over plain HTTP on a LAN is one thing. Running over plain HTTP on the open internet means passwords and session tokens travel in cleartext, which anyone on the path can read. Set up a TLS certificate (Let's Encrypt is free) and make sure all traffic goes through HTTPS. The Linux deploy script supports TLS. The Windows installer serves plain HTTP only, so HTTPS on Windows needs a TLS proxy.
+            Members sign in to plan the event or log from home. What they can do depends on their role, such as operator, station captain, event manager, or admin. The code and its dependencies are scanned for security problems before each full release. The update banner tells admins when an update includes security fixes they're missing. You can <a href="https://github.com/ckoval7/fielddaycommander/security">report security problems privately</a>.
+            <br><br>
+            On the internet, <a href="how-to/dns-tls.html">use HTTPS</a> so passwords aren't sent in the clear. The Windows installer serves plain HTTP only, so you'll need a separate proxy to provide HTTPS on Windows.
           </div>
         </div>
 
@@ -360,37 +325,21 @@
         <div class="faq-item">
           <div class="faq-question">Do I need separate logging software to use Field Day Commander?</div>
           <div class="faq-answer">
-            No. Field Day Commander has a built-in logger. Operators open a browser on any laptop, tablet, or phone on the network and log contacts directly, with dupes checked across every station, live scoring, and Cabrillo export at the end. Connecting other software is optional: N3FJP contest logs share the event log over TCP. N1MM Logger+, WSJT-X, JTDX, and fldigi can send contacts into the same log over UDP.
+            No. Field Day Commander has a built-in logger, so operators can log contacts in a browser. They can also keep using their own logging software. <a href="how-to/n3fjp.html">N3FJP contest logs</a> share the event log over TCP. Each N3FJP PC gets the whole log when it connects, and new contacts go both ways. <a href="how-to/external-loggers.html">N1MM Logger+, WSJT-X/JTDX, and fldigi</a> send contacts over UDP. Dupe checking, scoring, and Cabrillo export work the same however a contact arrived.
           </div>
         </div>
 
         <div class="faq-item">
-          <div class="faq-question">Does it export Cabrillo?</div>
+          <div class="faq-question">Can members who operate from home count toward our club score?</div>
           <div class="faq-answer">
-            Yes. Cabrillo export is a core feature. When the event ends, you can generate a Cabrillo file ready to upload to the ARRL submission page. For Winter Field Day, the file uses the WFDA's Cabrillo header, and you also get an Event Summary PDF with your objectives and score worksheet.
+            Yes. For ARRL Field Day, members operating from home can add their score to your club's aggregate by submitting their own entry under the club name. They have their own log, score, submission sheet, and Cabrillo file in <strong>My Field Day</strong>.
           </div>
         </div>
 
         <div class="faq-item">
-          <div class="faq-question">Does it support ADIF?</div>
+          <div class="faq-question">Does it work with Cabrillo and ADIF files?</div>
           <div class="faq-answer">
-            <strong>Import: yes.</strong> Field Day Commander can receive ADIF data in real time over UDP from N1MM Logger+ and digital-mode software such as WSJT-X and fldigi, and it has a file import wizard for uploading .adi/.adif files with station mapping and record validation.
-            <br><br>
-            <strong>Export: yes.</strong> The Reports page has an <strong>ADIF Log</strong> download alongside the Cabrillo file. It includes every credited, non-dupe contact with the band, mode, sub-mode, class, section, and operator, so you can load the weekend into the club&#39;s logging software.
-          </div>
-        </div>
-
-        <div class="faq-item">
-          <div class="faq-question">Can I use my own logging software and still have contacts show up in Field Day Commander?</div>
-          <div class="faq-answer">
-            Yes. Field Day Commander can act as the TCP network server for N3FJP contest logs. It also has UDP listeners for N1MM Logger+, WSJT-X / JTDX, and a generic ADIF endpoint that works with fldigi and others. Turn on the server or listener for your program, then point the program at the server's IP and port. Dupe checking, scoring, and Cabrillo export all work the same whether a contact was logged in Field Day Commander's built-in logger or received from another program. You can also import an ADIF file after the fact through a guided wizard that lets you map stations and review every record before it's committed.
-          </div>
-        </div>
-
-        <div class="faq-item">
-          <div class="faq-question">Can I use N3FJP with Field Day Commander?</div>
-          <div class="faq-answer">
-            Yes. N3FJP's ARRL Field Day Contest Log and Winter Field Day Contest Log can connect to Field Day Commander as TCP network clients. Each PC downloads the whole event log when it connects. New contacts, edits, and deletes go both ways, so contacts logged in Field Day Commander or on another N3FJP PC reach every connected N3FJP log within about a second for dupe checking. N3FJP networking doesn't have a password. Anyone who can reach the port can add, edit, and delete contacts, so keep it on your club LAN and never forward it from the internet. See <a href="how-to/n3fjp.html">Connect N3FJP Contest Logs</a> for setup.
+            For ARRL Field Day, you can export a Cabrillo file ready to upload to the ARRL submission page. For Winter Field Day, the file uses the WFDA header, and you also get an Event Summary PDF with your objectives and score worksheet. The Reports page has an <strong>ADIF Log</strong> download with your credited, non-dupe contacts. For live logging over UDP, N1MM Logger+ sends XML, and digital-mode software such as WSJT-X and fldigi can send ADIF. To bring in an .adi or .adif file, use the import wizard to map stations and review records before importing.
           </div>
         </div>
 
@@ -402,23 +351,9 @@
         </div>
 
         <div class="faq-item">
-          <div class="faq-question">How does dupe checking work across multiple stations?</div>
-          <div class="faq-answer">
-            All contacts go into a single shared database in real time. When an operator enters a callsign, Field Day Commander checks it against every contact logged by every station. The same callsign on the same band and mode is a dupe, and it's flagged instantly before the contact is saved. No post-event deduplication needed.
-          </div>
-        </div>
-
-        <div class="faq-item">
-          <div class="faq-question">Is a browser-based logger fast enough for a busy station?</div>
-          <div class="faq-answer">
-            It's a single input field. Type the callsign, the exchange info populates, hit Enter, and you're on to the next one. Dupe checks and section validation happen as you type, not after you submit. It's not going to beat dedicated contest software at a multi-multi, but for Field Day rates it's more than fast enough.
-          </div>
-        </div>
-
-        <div class="faq-item">
           <div class="faq-question">How does scoring and bonus point tracking work?</div>
           <div class="faq-answer">
-            Scoring is automatic. Each contact is weighted by mode (CW and digital are 2 points, phone is 1). For ARRL Field Day, the power multiplier is applied based on your configured power source, and all 18 ARRL bonus categories are built in, including variable-point bonuses like Emergency Power (per transmitter), GOTA (per contact), Youth Participation, and NTS Messages. Some are tracked automatically (like safety checklist completion, NTS messages, or a verified guestbook entry from an elected official), others are claimed manually by the event manager (like media publicity or satellite QSO). Each bonus shows its status (claimed, verified, or unclaimed) so you can see at a glance what points you're leaving on the table. Winter Field Day works differently, and the app follows along. See the next question.
+            Field Day Commander scores contacts as they come in, using points by mode and applying the power multiplier for ARRL Field Day. It tracks bonuses automatically from activity it can see, such as guestbook entries, GOTA contacts, and messages, and you claim the rest by hand. See <a href="fd-commander-docs.html#scoring">Scoring</a> for details.
           </div>
         </div>
 
@@ -458,12 +393,6 @@
           </div>
         </div>
 
-        <div class="faq-item">
-          <div class="faq-question">How many simultaneous operators can it handle?</div>
-          <div class="faq-answer">
-            More than you'll need. The server uses persistent workers (Laravel Octane on FrankenPHP) and a dedicated WebSocket process (Laravel Reverb) for real-time updates. Even on a Raspberry Pi 4, the stack can handle dozens of simultaneous connections without breaking a sweat. A typical Field Day site runs maybe 5 to 15 stations. That's nowhere near the limit.
-          </div>
-        </div>
       </div>
 
       <!-- TRUST & PROJECT -->
@@ -473,7 +402,7 @@
         <div class="faq-item">
           <div class="faq-question">Is it really free? What's the catch?</div>
           <div class="faq-answer">
-            It's free and open source under the GPL v3 license. Self-hosting has no paid tiers or premium features and keeps accounts on your club's server. The software has no telemetry. The code is on GitHub. The catch is that it's maintained by a ham in their spare time, not a company with a support department. File issues on GitHub, and be patient.
+            It's free and open source under the GPL v3 license. Self-hosting has no paid tiers or premium features and keeps accounts on your club's server. The app doesn't collect usage data. The code is on GitHub. The catch is that it's maintained by a ham in their spare time, not a company with a support department. File issues on GitHub, and be patient.
           </div>
         </div>
 
@@ -490,6 +419,8 @@
             This is a real concern with any self-hosted open-source tool. Mitigate it: test your deployment at home well before the event, do a dry run with your club, keep a backup SD card imaged and ready, schedule automatic backups with the included <code>backup.sh</code> script (see <a href="how-to/backup-restore.html">Back Up and Restore</a>), and make sure at least one person in the club is comfortable reading a log file. If all else fails, you can always fall back to paper for a while. When the server comes back up, Field Day Commander has a paper log transcription feature that lets you enter those contacts with the correct timestamps so nothing is lost.
             <br><br>
             If you find a bug, please <a href="https://github.com/ckoval7/fielddaycommander/issues" target="_blank" rel="noopener">open an issue on GitHub</a>. Say what you were doing, what you expected, and what happened instead, and include any error message. That's the quickest way to get it fixed.
+            <br><br>
+            If your club uses hosted Field Day Commander, you can ask for help on the <a href="https://fieldday.tools/support" target="_blank" rel="noopener">fieldday.tools support page</a> or from your club management portal.
           </div>
         </div>
       </div>
