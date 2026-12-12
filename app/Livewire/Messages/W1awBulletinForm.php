@@ -211,13 +211,13 @@ class W1awBulletinForm extends Component
     }
 
     /**
-     * The event whose bulletin schedule this page shows. Linked events at one
-     * site share the primary event's schedule; each callsign still records
-     * its own copy of the bulletin.
+     * The event whose bulletin schedule this page shows (see
+     * Event::bulletinScheduleEvent). Each callsign, a member's home entry
+     * included, still records its own copy of the bulletin.
      */
     protected function scheduleEventId(): int
     {
-        return $this->event->siteEvent()->id;
+        return $this->event->bulletinScheduleEvent()->id;
     }
 
     public function getScheduleEntriesProperty(): Collection

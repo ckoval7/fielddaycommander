@@ -9,7 +9,7 @@
         separator
         progress-indicator
     >
-        <x-slot:title>{{ spoken($this->nomenclature->bulletinName, spokenAbbreviations($this->nomenclature->bulletinName)) }}</x-slot:title>
+        <x-slot:title>{{ spoken($this->nomenclature->bulletinName, spokenAbbreviations($this->nomenclature->bulletinName)) }}@if($event->headerCallsign()) · {{ $event->headerCallsign() }}@endif</x-slot:title>
         <x-slot:subtitle>{{ spoken($subtitle = 'Record the '.$this->nomenclature->bulletinName.' as copied over the air', spokenAbbreviations($subtitle)) }}</x-slot:subtitle>
         <x-slot:actions class="flex-wrap max-sm:w-full">
             <x-button

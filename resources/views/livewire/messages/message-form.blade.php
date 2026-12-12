@@ -340,7 +340,7 @@
                         <x-toggle
                             label="SM/SEC Message"
                             wire:model.live="isSmMessage"
-                            :hint="$scoresMessageBonuses ? 'Message to your Section Manager or Section Emergency Coordinator. For bonus credit, send it from the event site via amateur radio RF during Field Day.' : 'Message to your Section Manager or Section Emergency Coordinator (not scored for this event)'"
+                            :hint="$smMessageHint"
                         />
 
                         @if($isSmMessage)
@@ -376,7 +376,7 @@
                         <x-toggle
                             label="SM/SEC Message"
                             wire:model.live="isSmMessage"
-                            :hint="$scoresMessageBonuses ? 'Message to your Section Manager or Section Emergency Coordinator. For bonus credit, send it from the event site via amateur radio RF during Field Day.' : 'Message to your Section Manager or Section Emergency Coordinator (not scored for this event)'"
+                            :hint="$smMessageHint"
                         />
 
                         @if($isSmMessage)
