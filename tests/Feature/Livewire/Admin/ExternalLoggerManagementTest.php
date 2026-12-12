@@ -109,9 +109,9 @@ test('renders with running status when heartbeat exists', function () {
         ->assertSee('2 errors');
 });
 
-test('toggleN1mm enables and starts process', function () {
+test('toggling N1MM enables and starts process', function () {
     Livewire::test(ExternalLoggerManagement::class)
-        ->call('toggleN1mm');
+        ->call('toggleListener', 'n1mm');
 
     $setting = ExternalLoggerSetting::where('event_configuration_id', $this->config->id)
         ->where('listener_type', 'n1mm')
@@ -123,7 +123,7 @@ test('toggleN1mm enables and starts process', function () {
         ->and($this->processRunner->spawnedCommands[0])->toContain("external-logger:{$setting->listener_type} ");
 });
 
-test('toggleN1mm disables and stops process', function () {
+test('toggling N1MM disables and stops process', function () {
     $this->processRunner->commandLines[31337] = 'php artisan external-logger:n1mm';
     ExternalLoggerSetting::create([
         'event_configuration_id' => $this->config->id,
@@ -135,7 +135,7 @@ test('toggleN1mm disables and stops process', function () {
 
     Livewire::test(ExternalLoggerManagement::class)
         ->set('n1mmEnabled', true)
-        ->call('toggleN1mm');
+        ->call('toggleListener', 'n1mm');
 
     $setting = ExternalLoggerSetting::where('event_configuration_id', $this->config->id)
         ->where('listener_type', 'n1mm')
@@ -183,9 +183,9 @@ test('renders WSJTX with running status when heartbeat exists', function () {
         ->assertSee('1 error');
 });
 
-test('toggleWsjtx enables and starts process', function () {
+test('toggling WSJT-X enables and starts process', function () {
     Livewire::test(ExternalLoggerManagement::class)
-        ->call('toggleWsjtx');
+        ->call('toggleListener', 'wsjtx');
 
     $setting = ExternalLoggerSetting::where('event_configuration_id', $this->config->id)
         ->where('listener_type', 'wsjtx')
@@ -197,7 +197,7 @@ test('toggleWsjtx enables and starts process', function () {
         ->and($this->processRunner->spawnedCommands[0])->toContain("external-logger:{$setting->listener_type} ");
 });
 
-test('toggleWsjtx disables and stops process', function () {
+test('toggling WSJT-X disables and stops process', function () {
     $this->processRunner->commandLines[31337] = 'php artisan external-logger:wsjtx';
     ExternalLoggerSetting::create([
         'event_configuration_id' => $this->config->id,
@@ -209,7 +209,7 @@ test('toggleWsjtx disables and stops process', function () {
 
     Livewire::test(ExternalLoggerManagement::class)
         ->set('wsjtxEnabled', true)
-        ->call('toggleWsjtx');
+        ->call('toggleListener', 'wsjtx');
 
     $setting = ExternalLoggerSetting::where('event_configuration_id', $this->config->id)
         ->where('listener_type', 'wsjtx')
@@ -272,9 +272,9 @@ test('renders UDP ADIF with running status when heartbeat exists', function () {
         ->assertSee('2 errors');
 });
 
-test('toggleUdpAdif enables and starts process', function () {
+test('toggling UDP ADIF enables and starts process', function () {
     Livewire::test(ExternalLoggerManagement::class)
-        ->call('toggleUdpAdif');
+        ->call('toggleListener', 'udp-adif');
 
     $setting = ExternalLoggerSetting::where('event_configuration_id', $this->config->id)
         ->where('listener_type', 'udp-adif')
@@ -286,7 +286,7 @@ test('toggleUdpAdif enables and starts process', function () {
         ->and($this->processRunner->spawnedCommands[0])->toContain("external-logger:{$setting->listener_type} ");
 });
 
-test('toggleUdpAdif disables and stops process', function () {
+test('toggling UDP ADIF disables and stops process', function () {
     $this->processRunner->commandLines[31337] = 'php artisan external-logger:udp-adif';
     ExternalLoggerSetting::create([
         'event_configuration_id' => $this->config->id,
@@ -298,7 +298,7 @@ test('toggleUdpAdif disables and stops process', function () {
 
     Livewire::test(ExternalLoggerManagement::class)
         ->set('udpAdifEnabled', true)
-        ->call('toggleUdpAdif');
+        ->call('toggleListener', 'udp-adif');
 
     $setting = ExternalLoggerSetting::where('event_configuration_id', $this->config->id)
         ->where('listener_type', 'udp-adif')
@@ -396,9 +396,9 @@ test('logger panels trim their padding on phones', function () {
         ->assertSeeHtml('sm:rounded-lg p-3 sm:p-6');
 });
 
-test('toggleN3fjp enables the N3FJP server on port 1000 and starts it', function () {
+test('toggling N3FJP enables the N3FJP server on port 1000 and starts it', function () {
     Livewire::test(ExternalLoggerManagement::class)
-        ->call('toggleN3fjp')
+        ->call('toggleListener', 'n3fjp')
         ->assertHasNoErrors();
 
     $setting = ExternalLoggerSetting::where('event_configuration_id', $this->config->id)
@@ -411,7 +411,7 @@ test('toggleN3fjp enables the N3FJP server on port 1000 and starts it', function
         ->and($this->processRunner->spawnedCommands[0])->toContain('external-logger:n3fjp ');
 });
 
-test('toggleN3fjp disables and stops the N3FJP server', function () {
+test('toggling N3FJP disables and stops the N3FJP server', function () {
     $this->processRunner->commandLines[31337] = 'php artisan external-logger:n3fjp';
     ExternalLoggerSetting::create([
         'event_configuration_id' => $this->config->id,
@@ -423,7 +423,7 @@ test('toggleN3fjp disables and stops the N3FJP server', function () {
 
     Livewire::test(ExternalLoggerManagement::class)
         ->assertSet('n3fjpEnabled', true)
-        ->call('toggleN3fjp');
+        ->call('toggleListener', 'n3fjp');
 
     expect(ExternalLoggerSetting::where('listener_type', 'n3fjp')->sole())
         ->is_enabled->toBeFalse()
@@ -441,10 +441,10 @@ test('the N3FJP port may be below 1024 but must be a real port', function () {
 
     Livewire::test(ExternalLoggerManagement::class)
         ->set('n3fjpPort', 1001)
-        ->call('updateN3fjpPort')
+        ->call('updateListenerPort', 'n3fjp')
         ->assertHasNoErrors()
         ->set('n3fjpPort', 0)
-        ->call('updateN3fjpPort')
+        ->call('updateListenerPort', 'n3fjp')
         ->assertHasErrors(['n3fjpPort']);
 
     expect(ExternalLoggerSetting::where('listener_type', 'n3fjp')->value('port'))->toBe(1001);
@@ -489,7 +489,7 @@ test('shows why the N3FJP server could not start, and a manual restart retries a
 
     Livewire::test(ExternalLoggerManagement::class)
         ->assertSee('Failed to open TCP port 1000: Permission denied.')
-        ->call('restartN3fjpProcess');
+        ->call('restartListener', 'n3fjp');
 
     expect($this->processRunner->spawnedCommands)->toHaveCount(1)
         ->and($this->processRunner->spawnedCommands[0])->toContain('external-logger:n3fjp ');
@@ -503,3 +503,31 @@ test('explains how to point N3FJP PCs at the server', function () {
         ->assertSee('sudo ufw allow 1000/tcp')
         ->assertSee('never forward it from the internet');
 });
+
+test('saves a changed port and keeps the UDP listeners at 1024 or above', function () {
+    $setting = ExternalLoggerSetting::create([
+        'event_configuration_id' => $this->config->id,
+        'listener_type' => 'n1mm',
+        'is_enabled' => false,
+        'port' => 12060,
+    ]);
+
+    Livewire::test(ExternalLoggerManagement::class)
+        ->set('n1mmPort', 1000)
+        ->call('updateListenerPort', 'n1mm')
+        ->assertHasErrors(['n1mmPort' => 'min'])
+        ->set('n1mmPort', 12070)
+        ->call('updateListenerPort', 'n1mm')
+        ->assertHasNoErrors();
+
+    expect($setting->fresh()->port)->toBe(12070);
+});
+
+test('refuses a listener type it does not know', function (string $action) {
+    Livewire::test(ExternalLoggerManagement::class)
+        ->call($action, 'telnet')
+        ->assertStatus(404);
+
+    expect(ExternalLoggerSetting::count())->toBe(0)
+        ->and($this->processRunner->spawnedCommands)->toBeEmpty();
+})->with(['toggleListener', 'restartListener', 'updateListenerPort']);
