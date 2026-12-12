@@ -149,6 +149,16 @@ Keep the guides uniform so a reader who has used one knows their way around the 
 - Feature checklists use `✓` items, each a short fragment with no ending period.
 - Mock UI panels on the features page use realistic Field Day data: real-looking callsigns (KD2ABC), band and mode pairs, Saturday and Sunday times.
 
+## Changelog entries (CHANGELOG.md)
+
+The rules for what gets an entry and how to describe a fix are in the Changelog section of `CONTRIBUTING.md`. Read it first. The mistakes below come from writing one entry without looking at the rest of the section, so most of them get caught by reading the whole of **Unreleased** before you write anything.
+
+- **Edit, don't append.** If an entry already covers the same screen or feature, extend or rewrite that entry instead of adding a new bullet beside it. One screen gets one entry in a section, two at most. Before adding a bullet, search **Unreleased** for the screen's name and the labels you're about to mention.
+- **Each fact in one place.** Don't describe the same change under both **Added** and **Changed**, or in two bullets of the same heading. When a later branch changes something an earlier entry already describes, update that entry.
+- **Unreleased features have no history.** Check whether the feature is in a released section (`grep` the released sections, or `git log` against the last tag). If it isn't, its fixes and tweaks are not **Fixed** entries. Fold the behavior into the feature's **Added** entry, and never write "previously", "used to", "no longer" or "now" about behavior nobody running a release ever saw.
+- **No contradictions with neighbors.** When an entry gives a count, a default, a limit or a label, check that no other entry gives a different one for the same thing. If two entries mention similar numbers that differ (a summary count versus a per-item count), name each one plainly so readers can tell them apart.
+- **Keep it a single list.** No blank lines between bullets under a heading, so each heading renders as one list.
+
 ## Before you finish
 
 1. Search your changes for `—`, `&mdash;`, ` -- `, and the banned words. Rewrite anything you find.
