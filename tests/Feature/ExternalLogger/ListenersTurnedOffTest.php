@@ -86,14 +86,20 @@ test('a server with listeners on shows no Relay notice', function () {
         ->assertDontSeeHtml('opacity-50 cursor-not-allowed');
 });
 
-test('no listener can be turned on, restarted or moved from the page', function (string $action) {
-    Livewire::test(ExternalLoggerManagement::class)->call($action);
+test('no listener can be turned on, restarted or moved from the page', function (string $action, string $type) {
+    Livewire::test(ExternalLoggerManagement::class)->call($action, $type);
 
     expect(ExternalLoggerSetting::where('is_enabled', true)->exists())->toBeFalse()
         ->and($this->processRunner->spawnedCommands)->toBeEmpty();
 })->with([
-    'toggleN1mm', 'toggleWsjtx', 'toggleUdpAdif', 'toggleN3fjp',
-    'restartProcess', 'restartWsjtxProcess', 'restartUdpAdifProcess', 'restartN3fjpProcess',
+    'toggle N1MM' => ['toggleListener', 'n1mm'],
+    'toggle WSJT-X' => ['toggleListener', 'wsjtx'],
+    'toggle UDP ADIF' => ['toggleListener', 'udp-adif'],
+    'toggle N3FJP' => ['toggleListener', 'n3fjp'],
+    'restart N1MM' => ['restartListener', 'n1mm'],
+    'restart WSJT-X' => ['restartListener', 'wsjtx'],
+    'restart UDP ADIF' => ['restartListener', 'udp-adif'],
+    'restart N3FJP' => ['restartListener', 'n3fjp'],
 ]);
 
 test('a listener left enabled from before is shown off and never restarted', function () {
@@ -125,7 +131,7 @@ test('the port cannot be changed while listeners are off', function () {
 
     Livewire::test(ExternalLoggerManagement::class)
         ->set('wsjtxPort', 4000)
-        ->call('updateWsjtxPort');
+        ->call('updateListenerPort', 'wsjtx');
 
     expect($setting->fresh()->port)->toBe(2237);
 });

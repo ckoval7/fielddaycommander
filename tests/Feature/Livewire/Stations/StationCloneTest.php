@@ -222,7 +222,7 @@ test('loadStationsFromEvent clears stations when sourceEventId is null', functio
 // Select all / deselect all toggle
 // ---------------------------------------------------------------------------
 
-test('toggleSelectAll selects all when selectAll is true', function () {
+test('Select All selects every station', function () {
     $pastEvent = Event::factory()->create([
         'start_time' => appNow()->subDays(10),
         'end_time' => appNow()->subDays(9),
@@ -233,10 +233,8 @@ test('toggleSelectAll selects all when selectAll is true', function () {
 
     $component = Livewire::test(StationClone::class)
         ->set('sourceEventId', $pastEvent->id)
-        // Manually deselect all first, then set selectAll to true and call toggle
         ->set('selectedStationIds', [])
-        ->set('selectAll', true)
-        ->call('toggleSelectAll');
+        ->call('selectStations', true);
 
     $selectedIds = $component->get('selectedStationIds');
     expect($selectedIds)->toContain($stations[0]->id)
@@ -244,7 +242,7 @@ test('toggleSelectAll selects all when selectAll is true', function () {
         ->and($selectedIds)->toContain($stations[2]->id);
 });
 
-test('toggleSelectAll deselects all when selectAll is false', function () {
+test('Select None clears the selection', function () {
     $pastEvent = Event::factory()->create([
         'start_time' => appNow()->subDays(10),
         'end_time' => appNow()->subDays(9),
@@ -255,10 +253,10 @@ test('toggleSelectAll deselects all when selectAll is false', function () {
 
     $component = Livewire::test(StationClone::class)
         ->set('sourceEventId', $pastEvent->id)
-        ->set('selectAll', false)
-        ->call('toggleSelectAll');
+        ->call('selectStations', false);
 
-    $component->assertSet('selectedStationIds', []);
+    $component->assertSet('selectedStationIds', [])
+        ->assertSet('selectAll', false);
 });
 
 test('updatedSelectedStationIds updates selectAll when all stations are selected', function () {
@@ -557,9 +555,9 @@ test('select all works again after select none', function () {
 
     Livewire::test(StationClone::class)
         ->set('sourceEventId', $sourceEvent->id)
-        ->call('selectNoStations')
+        ->call('selectStations', false)
         ->assertSet('selectedStationIds', [])
-        ->call('selectAllStations')
+        ->call('selectStations', true)
         ->assertCount('selectedStationIds', 2)
         ->assertSet('selectAll', true);
 });

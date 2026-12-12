@@ -58,14 +58,14 @@
                                 label="Select All"
                                 icon="phosphor-check"
                                 class="btn-sm btn-outline"
-                                wire:click="selectAllStations"
+                                wire:click="selectStations(true)"
                                 type="button"
                             />
                             <x-button
                                 label="Select None"
                                 icon="phosphor-x"
                                 class="btn-sm btn-outline"
-                                wire:click="selectNoStations"
+                                wire:click="selectStations(false)"
                                 type="button"
                             />
                         </div>
