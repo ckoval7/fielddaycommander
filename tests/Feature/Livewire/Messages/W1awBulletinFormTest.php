@@ -253,6 +253,8 @@ describe('per-event naming', function () {
 
     test('winter field day names the WFD bulletin without W1AW', function () {
         $this->event->update(['event_type_id' => EventType::where('code', 'WFD')->first()->id]);
+        // The title names the event's call, so keep it from being W1AW itself.
+        $this->event->eventConfiguration->update(['callsign' => 'K3WFD']);
 
         Livewire::actingAs($this->operator)
             ->test(W1awBulletinForm::class)

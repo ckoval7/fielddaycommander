@@ -89,6 +89,7 @@ class MessageForm extends Component
 
     public function mount(Event $event): void
     {
+        $this->authorize('use-event', $event);
         $this->event = $event;
 
         if ($this->message && $this->message->exists) {
@@ -319,12 +320,28 @@ class MessageForm extends Component
         ];
     }
 
+    /**
+     * Help for the SM/SEC toggle. The bonus asks for RF from where the entry
+     * operates: the club's site, or a member's own station at home.
+     */
+    protected function smMessageHint(): string
+    {
+        if (! $this->event->scoresMessageBonuses()) {
+            return 'Message to your Section Manager or Section Emergency Coordinator (not scored for this event)';
+        }
+
+        $where = $this->event->isHomeEntry() ? 'your station' : 'the event site';
+
+        return "Message to your Section Manager or Section Emergency Coordinator. For bonus credit, send it from {$where} via amateur radio RF during Field Day.";
+    }
+
     public function render(): View
     {
         return view('livewire.messages.message-form', [
             'isEditing' => $this->message && $this->message->exists,
             'ics213Enabled' => Setting::getBoolean('enable_ics213', false),
             'scoresMessageBonuses' => $this->event->scoresMessageBonuses(),
+            'smMessageHint' => $this->smMessageHint(),
         ])->layout('layouts.app', ['title' => 'Message']);
     }
 
@@ -386,6 +403,15 @@ class MessageForm extends Component
         }
 
         $locationPlaceholder = $location ?? '[CITY STATE]';
+
+        // A member at home reports their own station, under their call, not the club site.
+        if ($this->event->isHomeEntry()) {
+            $callsign = $config->callsign ?? '[CALLSIGN]';
+            $this->messageText = "{$callsign} FIELD DAY {$year} X\nOPERATING FROM HOME FOR {$clubName} X\n[NUMBER] PARTICIPANTS X\nLOCATION {$locationPlaceholder} X\n[NUMBER] ARES OPERATORS PARTICIPATING";
+
+            return;
+        }
+
         $this->messageText = "{$clubName} FIELD DAY {$year} X\n[NUMBER] PARTICIPANTS X\nLOCATION {$locationPlaceholder} X\n[NUMBER] ARES OPERATORS PARTICIPATING";
     }
 

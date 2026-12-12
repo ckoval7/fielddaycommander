@@ -9,6 +9,7 @@ use App\Models\Event;
 use App\Models\EventBonus;
 use App\Models\EventConfiguration;
 use App\Models\Message;
+use App\Models\OperatingSession;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
@@ -40,6 +41,7 @@ class MessageTrafficIndex extends Component
 
     public function mount(Event $event): void
     {
+        $this->authorize('use-event', $event);
         $this->event = $event;
     }
 
@@ -94,16 +96,46 @@ class MessageTrafficIndex extends Component
         ];
     }
 
+    /**
+     * Who can be credited with sending or delivering a message. At the club
+     * site that's anyone who logs contacts; at a member's home entry it's the
+     * member and whoever has operated there, not the whole club roster.
+     */
     #[Computed]
     public function operators(): \Illuminate\Support\Collection
     {
-        return User::permission('log-contacts')
+        $config = $this->event->eventConfiguration;
+        $query = $config?->isHomeEntry()
+            ? User::whereIn('id', $this->homeEntryOperatorIds($config))
+            : User::permission('log-contacts');
+
+        return $query
             ->orderBy('call_sign')
             ->get()
             ->map(fn (User $user) => [
                 'id' => $user->id,
                 'name' => collect([$user->call_sign, trim("{$user->first_name} {$user->last_name}")])->filter()->implode(', '),
             ]);
+    }
+
+    /**
+     * The member who owns a home entry, everyone who has operated in it, and
+     * whoever is already credited on one of its messages.
+     *
+     * @return \Illuminate\Support\Collection<int, int>
+     */
+    private function homeEntryOperatorIds(EventConfiguration $config): \Illuminate\Support\Collection
+    {
+        return OperatingSession::query()
+            ->whereHas('station', fn ($query) => $query->where('event_configuration_id', $config->id))
+            ->whereNotNull('operator_user_id')
+            ->distinct()
+            ->pluck('operator_user_id')
+            ->merge(Message::where('event_configuration_id', $config->id)->whereNotNull('sent_by_user_id')->distinct()->pluck('sent_by_user_id'))
+            ->push($config->owner_user_id)
+            ->filter()
+            ->unique()
+            ->values();
     }
 
     public function openSentByModal(int $messageId): void
@@ -136,7 +168,12 @@ class MessageTrafficIndex extends Component
         $this->authorize('log-contacts');
 
         $this->validate([
-            'selectedSentByUserId' => ['nullable', 'integer', Rule::exists('users', 'id')],
+            'selectedSentByUserId' => [
+                'nullable',
+                'integer',
+                Rule::exists('users', 'id'),
+                ...($this->event->isHomeEntry() ? [Rule::in($this->operators->pluck('id')->all())] : []),
+            ],
         ]);
 
         $message->update([

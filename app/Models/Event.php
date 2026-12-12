@@ -148,6 +148,21 @@ class Event extends Model
     }
 
     /**
+     * The event whose W1AW bulletin schedule this event shows. Linked calls
+     * at one site share the primary event's schedule, and a member's home
+     * entry reads its club site's, since the transmission times are the same
+     * for everyone and members can't import a schedule themselves.
+     */
+    public function bulletinScheduleEvent(): Event
+    {
+        if ($this->isHomeEntry() && $this->clubEvent !== null) {
+            return $this->clubEvent->siteEvent();
+        }
+
+        return $this->siteEvent();
+    }
+
+    /**
      * The primary event of this event's site: the event it is linked to,
      * or itself when it isn't linked. The primary owns the shared schedule.
      */

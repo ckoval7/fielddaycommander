@@ -7,7 +7,7 @@
 
     {{-- Header --}}
     <x-header use-h1
-        title="Message Traffic"
+        :title="'Message Traffic'.($event->headerCallsign() ? ' · '.$event->headerCallsign() : '')"
         subtitle="Track {{ $ics213Enabled ? 'radiograms, ICS-213 messages, and' : 'radiograms and' }} NTS message handling"
         separator
         progress-indicator
