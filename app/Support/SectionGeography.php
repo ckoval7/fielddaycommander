@@ -81,7 +81,10 @@ final class SectionGeography
         'GH' => 'Ontario',
     ];
 
-    private function __construct() {}
+    private function __construct()
+    {
+        // Static helpers only; never instantiated.
+    }
 
     /**
      * The state or province to add to a section's name, or null when the
