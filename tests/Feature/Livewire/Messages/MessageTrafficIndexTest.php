@@ -362,7 +362,8 @@ describe('message bonus scoring by rulebook', function () {
         $wfdEvent = Event::factory()->create([
             'event_type_id' => EventType::where('code', 'WFD')->first()->id,
         ]);
-        EventConfiguration::factory()->create(['event_id' => $wfdEvent->id]);
+        // The title names the event's call, so keep it from being W1AW itself.
+        EventConfiguration::factory()->create(['event_id' => $wfdEvent->id, 'callsign' => 'K3WFD']);
 
         Livewire::actingAs($this->operator)
             ->test(MessageTrafficIndex::class, ['event' => $wfdEvent])

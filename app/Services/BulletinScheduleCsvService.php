@@ -177,7 +177,7 @@ class BulletinScheduleCsvService
      */
     public function store(array $rows, Event $event, bool $replace, ?int $createdBy): array
     {
-        $siteEventId = $event->siteEvent()->id;
+        $siteEventId = $event->bulletinScheduleEvent()->id;
 
         return DB::transaction(function () use ($rows, $siteEventId, $replace, $createdBy): array {
             if ($replace) {

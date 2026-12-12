@@ -253,8 +253,9 @@ Route::middleware(['auth', 'verified', 'can:manage-guestbook'])->group(function 
     Route::get('/events/{event}/guestbook', GuestbookManager::class)->name('events.guestbook');
 });
 
-// Message Traffic — batch print route MUST come before {message} wildcard to avoid capture
-Route::middleware(['auth', 'verified', 'can:log-contacts'])->group(function () {
+// Message Traffic — batch print route MUST come before {message} wildcard to avoid capture.
+// A member's home entry keeps its own traffic: only its owner and event managers open it.
+Route::middleware(['auth', 'verified', 'can:log-contacts', 'can:use-event,event'])->group(function () {
     Route::get('/events/{event}/messages/print-all', function (Event $event) {
         abort_if($event->eventConfiguration === null, 404);
 
@@ -275,7 +276,7 @@ Route::middleware(['auth', 'verified', 'can:log-contacts'])->group(function () {
     })->name('events.messages.print');
 });
 
-Route::middleware(['auth', 'verified', 'can:log-contacts'])->group(function () {
+Route::middleware(['auth', 'verified', 'can:log-contacts', 'can:use-event,event'])->group(function () {
     Route::get('/events/{event}/messages', MessageTrafficIndex::class)->name('events.messages.index');
     Route::get('/events/{event}/messages/create', MessageForm::class)->name('events.messages.create');
     Route::get('/events/{event}/messages/{message}/edit', MessageForm::class)->name('events.messages.edit');
