@@ -10,7 +10,6 @@ use App\Models\EventConfiguration;
 use App\Models\Setting;
 use App\Policies\HomeEntryPolicy;
 use App\Support\StationMode;
-use Carbon\Carbon;
 
 /**
  * Session-aware event context service.
@@ -77,7 +76,13 @@ class EventContextService extends ActiveEventService
             if ($overrideId !== null) {
                 $this->contextEvent = $override;
             } else {
-                $this->contextEvent = $this->defaultEventForUser();
+                // Nothing picked: the running (or just ended, or next) event,
+                // or the signed-in member's home entry under it, so a member
+                // operating from home lands on their own log.
+                $default = $this->getActiveEvent()
+                    ?? $this->getGracePeriodEvent()
+                    ?? $this->getNearestUpcomingEvent();
+                $this->contextEvent = $this->homeEntryUnder($default) ?? $default;
             }
 
             $this->contextLoaded = true;
@@ -95,20 +100,6 @@ class EventContextService extends ActiveEventService
         $this->getContextEvent();
 
         return $this->contextPicked;
-    }
-
-    /**
-     * The event this browser works when nothing else was picked: the running
-     * (or just ended, or next) event, or the signed-in member's home entry
-     * under it, so a member operating from home lands on their own log.
-     */
-    protected function defaultEventForUser(): ?Event
-    {
-        $default = $this->getActiveEvent()
-            ?? $this->getGracePeriodEvent()
-            ?? $this->getNearestUpcomingEvent();
-
-        return $this->homeEntryUnder($default) ?? $default;
     }
 
     /**
@@ -386,19 +377,10 @@ class EventContextService extends ActiveEventService
             $event->setup_allowed_from && $event->start_time && $event->setup_allowed_from->lte($now) && $event->start_time->gt($now) => 'setup',
             $event->start_time && $event->start_time->gt($now) => 'upcoming',
             $event->start_time && $event->end_time && $event->start_time->lte($now) && $event->end_time->gte($now) => 'active',
-            $event->end_time && $event->end_time->lt($now) => $this->resolvePostEventStatus($event, $now),
+            $event->end_time && $event->end_time->lt($now)
+                && $now->lte($event->end_time->copy()->addDays((int) Setting::get('post_event_grace_period_days', 30))) => 'grace',
             default => 'archived',
         };
-    }
-
-    /**
-     * Determine whether a completed event is in grace period or archived.
-     */
-    protected function resolvePostEventStatus(Event $event, Carbon $now): string
-    {
-        $graceDays = (int) Setting::get('post_event_grace_period_days', 30);
-
-        return $now->lte($event->end_time->copy()->addDays($graceDays)) ? 'grace' : 'archived';
     }
 
     /**

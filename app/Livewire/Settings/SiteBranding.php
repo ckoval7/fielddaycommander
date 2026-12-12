@@ -9,7 +9,7 @@ use App\Enums\GotaCertificateDesign;
 use App\Models\AuditLog;
 use App\Models\Setting;
 use App\Services\EventContextService;
-use App\Services\GotaCertificateService;
+use App\Support\GotaCertificateLogo;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -143,7 +143,7 @@ class SiteBranding extends Component
             return $this->new_logo->temporaryUrl();
         }
 
-        return app(GotaCertificateService::class)->logoUrl(
+        return GotaCertificateLogo::url(
             app(EventContextService::class)->getEventConfiguration(),
         );
     }

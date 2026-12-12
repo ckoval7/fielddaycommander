@@ -72,7 +72,7 @@ export default function locationSuggestions() {
             const names = Object.keys(values);
 
             names.forEach((name, index) => {
-                const input = this.$el.querySelector(`[wire\\:model\\.blur\\.live="${name}"]`);
+                const input = this.$el.querySelector(String.raw`[wire\:model\.blur\.live="${name}"]`);
 
                 if (input) {
                     input.value = values[name];

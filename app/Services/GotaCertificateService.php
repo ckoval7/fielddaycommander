@@ -10,6 +10,7 @@ use App\Models\Contact;
 use App\Models\EventConfiguration;
 use App\Models\Setting;
 use App\Notifications\GotaCertificateMail;
+use App\Support\GotaCertificateLogo;
 use App\Support\SectionGeography;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Barryvdh\DomPDF\PDF as RenderedPdf;
@@ -17,7 +18,6 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Throwable;
@@ -31,11 +31,6 @@ use Throwable;
  */
 class GotaCertificateService
 {
-    /** The logo's box on the certificate, in CSS px. */
-    private const LOGO_MAX_WIDTH = 140;
-
-    private const LOGO_MAX_HEIGHT = 115;
-
     /**
      * The key that groups an operator's contacts, as used in certificate links.
      *
@@ -113,7 +108,7 @@ class GotaCertificateService
             'event_date' => $date,
             'event_year' => (string) $start->year,
             'location' => $place !== '' ? $place : null,
-            'logo' => $this->logo($config),
+            'logo' => GotaCertificateLogo::forCertificate($config),
             'design' => $design->value,
             'background' => $design->backgroundPath(),
         ];
@@ -423,105 +418,6 @@ class GotaCertificateService
         }
 
         return SectionGeography::gridPoint($config->grid_square);
-    }
-
-    /**
-     * The logo for the certificate's logo box, inlined and fitted to it: the
-     * club logo from Site Branding, else the event's own logo, else the Field
-     * Day Commander logo, so the box is never empty. Same order as the public
-     * page.
-     *
-     * dompdf can't read the storage disk (its chroot is the public folder),
-     * so the image goes in as a data URI with explicit dimensions.
-     *
-     * @return array{src: string, width: int, height: int}|null
-     */
-    private function logo(EventConfiguration $config): ?array
-    {
-        foreach ($this->logoCandidates($config) as ['file' => $file]) {
-            $logo = $this->fittedLogo($file);
-
-            if ($logo !== null) {
-                return $logo;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Public URL of the logo certificates use, for the Site Branding preview.
-     */
-    public function logoUrl(?EventConfiguration $config): ?string
-    {
-        foreach ($this->logoCandidates($config) as ['file' => $file, 'url' => $url]) {
-            if ($this->logoSize($file) !== null) {
-                return $url;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Logo files to try in order, with their public URLs.
-     *
-     * @return list<array{file: string, url: string}>
-     */
-    private function logoCandidates(?EventConfiguration $config): array
-    {
-        $sitePath = Setting::get('site_logo_path');
-        $disk = Storage::disk('public');
-        $defaultLogo = '/'.ltrim((string) config('branding.default_logo', '/images/logo.png'), '/');
-
-        $candidates = [
-            $sitePath && $disk->exists($sitePath) ? ['file' => $disk->path($sitePath), 'url' => $disk->url($sitePath)] : null,
-            $config?->logo_path ? ['file' => public_path(ltrim($config->logo_path, '/')), 'url' => asset(ltrim($config->logo_path, '/'))] : null,
-            ['file' => public_path(ltrim($defaultLogo, '/')), 'url' => asset(ltrim($defaultLogo, '/'))],
-            ['file' => public_path('images/logo.png'), 'url' => asset('images/logo.png')],
-        ];
-
-        return array_values(array_filter($candidates));
-    }
-
-    /**
-     * A PNG or JPEG file as a data URI scaled to fit the logo box, or null
-     * when the file is missing or isn't one of those.
-     *
-     * @return array{src: string, width: int, height: int}|null
-     */
-    private function fittedLogo(string $file): ?array
-    {
-        $size = $this->logoSize($file);
-
-        if ($size === null) {
-            return null;
-        }
-
-        [$width, $height] = $size;
-        $scale = min(self::LOGO_MAX_WIDTH / $width, self::LOGO_MAX_HEIGHT / $height, 1);
-
-        return [
-            'src' => 'data:'.$size['mime'].';base64,'.base64_encode((string) file_get_contents($file)),
-            'width' => max(1, (int) round($width * $scale)),
-            'height' => max(1, (int) round($height * $scale)),
-        ];
-    }
-
-    /**
-     * A PNG or JPEG's getimagesize() result, or null for anything else.
-     *
-     * @return array{0: int, 1: int, mime: string}|null
-     */
-    private function logoSize(string $file): ?array
-    {
-        $size = is_file($file) ? @getimagesize($file) : false;
-
-        if ($size === false || ! in_array($size['mime'], ['image/png', 'image/jpeg'], true)) {
-            return null;
-        }
-
-        return $size;
     }
 
     private function operatorName(Contact $contact): string
