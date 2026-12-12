@@ -38,7 +38,7 @@ export default function gotaCertificate() {
             this.$refs.dialog.showModal();
 
             if (this.canShare) {
-                this.prepareFile();
+                void this.prepareFile();
             }
         },
 

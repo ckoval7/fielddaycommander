@@ -81,7 +81,7 @@
                 <p class="text-sm text-base-content/70 mt-2" x-show="!certificate?.can_email">
                     Write an email opens a draft in your mail app. Download and attach the PDF to the draft.
                 </p>
-                <p x-show="notice" x-text="notice" class="text-sm text-success mt-2 flex items-center gap-1" role="status"></p>
+                <output x-show="notice" x-text="notice" class="text-sm text-success mt-2 flex items-center gap-1"></output>
             </div>
 
             <p x-show="message" x-text="message" class="text-sm text-error mt-3" role="alert"></p>

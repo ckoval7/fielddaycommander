@@ -5,6 +5,7 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Commands\Concerns\FindsEnabledListener;
 use App\Contracts\ExternalLoggerListener;
 use App\DTOs\ExternalContactDto;
 use App\Events\ExternalLoggerStatusChanged;
@@ -18,6 +19,8 @@ use Socket;
 
 abstract class BaseUdpListenerCommand extends Command implements ExternalLoggerListener
 {
+    use FindsEnabledListener;
+
     private const WARNING_WINDOW_SECONDS = 60;
 
     private const WARNINGS_PER_WINDOW = 10;
@@ -81,22 +84,17 @@ abstract class BaseUdpListenerCommand extends Command implements ExternalLoggerL
      */
     protected function runListener(ExternalLoggerManager $manager): int
     {
-        if (! ExternalLoggerManager::listenersAllowed()) {
-            $this->error('External logger listeners are turned off on this server (EXTERNAL_LOGGERS_ENABLED=false).');
+        $listener = $this->findEnabledListener(
+            $manager,
+            fn (): ?EventConfiguration => $this->resolveEventConfiguration(),
+            "{$this->listenerLabel()} listener is not enabled for this event.",
+        );
 
+        if ($listener === null) {
             return self::FAILURE;
         }
 
-        $config = $this->resolveEventConfiguration();
-        $setting = $config ? $manager->getSetting($config->id, $this->getType()) : null;
-
-        if (! $config || ! $setting?->is_enabled) {
-            $this->error(! $config
-                ? 'No active event configuration found.'
-                : "{$this->listenerLabel()} listener is not enabled for this event.");
-
-            return self::FAILURE;
-        }
+        [$config, $setting] = $listener;
 
         $port = $setting->port;
         $this->info("Starting {$this->listenerLabel()} UDP listener on port {$port} for event: {$config->callsign}");

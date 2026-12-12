@@ -5,6 +5,7 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Commands\Concerns\FindsEnabledListener;
 use App\Contracts\ExternalLoggerListener;
 use App\Events\ExternalLoggerStatusChanged;
 use App\Models\EventConfiguration;
@@ -33,6 +34,8 @@ use Throwable;
  */
 class N3fjpListenCommand extends Command implements ExternalLoggerListener
 {
+    use FindsEnabledListener;
+
     protected $signature = 'external-logger:n3fjp {--event= : Event configuration ID (auto-detects active event if omitted)}';
 
     protected $description = 'Act as an N3FJP network server so N3FJP contest logs can log into the event';
@@ -91,22 +94,19 @@ class N3fjpListenCommand extends Command implements ExternalLoggerListener
 
     public function handle(ExternalLoggerManager $manager, ExternalContactHandler $handler, N3fjpContactMapper $mapper): int
     {
-        if (! ExternalLoggerManager::listenersAllowed()) {
-            $this->error('External logger listeners are turned off on this server (EXTERNAL_LOGGERS_ENABLED=false).');
+        $listener = $this->findEnabledListener(
+            $manager,
+            fn (): ?EventConfiguration => $this->option('event')
+                ? EventConfiguration::find($this->option('event'))
+                : EventConfiguration::where('is_active', true)->first(),
+            'N3FJP server is not enabled for this event.',
+        );
 
+        if ($listener === null) {
             return self::FAILURE;
         }
 
-        $config = $this->option('event')
-            ? EventConfiguration::find($this->option('event'))
-            : EventConfiguration::where('is_active', true)->first();
-        $setting = $config ? $manager->getSetting($config->id, $this->getType()) : null;
-
-        if (! $config || ! $setting?->is_enabled) {
-            $this->error(! $config ? 'No active event configuration found.' : 'N3FJP server is not enabled for this event.');
-
-            return self::FAILURE;
-        }
+        [$config, $setting] = $listener;
 
         $port = $setting->port;
         $setting->update(['pid' => getmypid()]);

@@ -73,9 +73,12 @@ class HomeEntryPage extends Component
         $service = app(EventContextService::class);
         $context = $service->getContextEvent();
 
-        $entry = $context?->isHomeEntry() && $context->eventConfiguration?->owner_user_id === Auth::id()
-            ? $context
-            : $service->homeEntryUnder($context?->isHomeEntry() ? $context->clubEvent : $context);
+        if ($context?->isHomeEntry() && $context->eventConfiguration?->owner_user_id === Auth::id()) {
+            $entry = $context;
+        } else {
+            $club = $context?->isHomeEntry() ? $context->clubEvent : $context;
+            $entry = $service->homeEntryUnder($club);
+        }
 
         if ($entry !== null || $service->hasPickedEvent()) {
             return $entry;

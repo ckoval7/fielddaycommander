@@ -113,11 +113,17 @@ class RelayEnrollment extends Component
     public function render(EventContextService $events): View
     {
         $config = $events->getEventConfiguration();
+        $eventName = null;
+
+        if ($config !== null) {
+            $callsign = $config->callsign ? $config->callsign.' · ' : '';
+            $eventName = trim($callsign.$config->event?->name, ' ·');
+        }
 
         return view('livewire.relays.relay-enrollment', [
             'isSecure' => app(RelayConnection::class)->isAllowed(request()),
             'event' => $config?->event,
-            'eventName' => $config === null ? null : trim(($config->callsign ? $config->callsign.' · ' : '').$config->event?->name, ' ·'),
+            'eventName' => $eventName,
             'canCreateStations' => auth()->user()->can('manage-stations'),
             'relays' => $config === null ? new Collection : $this->visibleRelays($config->id),
         ])->layout('components.layouts.app');

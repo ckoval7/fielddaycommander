@@ -135,8 +135,8 @@
         @endif
 
         @if ($design === 'patriotic')
-            <table class="list"><tbody>
-                <tr class="name-row"><td class="list-label" width="190" style="width: 190px;">Awarded to:</td><td class="list-value" width="485" style="width: 485px;"><span class="name-value" style="font-size: {{ $fit($nameLength, 30, 470) }}px;">{{ $certificate['name'] }}@if ($certificate['callsign'])&nbsp;&nbsp;<span class="call">{{ $certificate['callsign'] }}</span>@endif</span></td></tr>
+            <table class="list" role="presentation"><tbody>
+                <tr class="name-row"><td class="list-label" style="width: 190px;">Awarded to:</td><td class="list-value" style="width: 485px;"><span class="name-value" style="font-size: {{ $fit($nameLength, 30, 470) }}px;">{{ $certificate['name'] }}@if ($certificate['callsign'])&nbsp;&nbsp;<span class="call">{{ $certificate['callsign'] }}</span>@endif</span></td></tr>
                 @foreach ($facts as $fact)
                     <tr><td class="list-label">{{ $fact['label'] }}:</td><td class="list-value">{{ $fact['line'] }}</td></tr>
                 @endforeach
@@ -150,11 +150,11 @@
             <div class="name" style="font-size: {{ $fit($nameLength, 30, 700) }}px;">{{ $certificate['name'] }}@if ($certificate['callsign'])&nbsp;&nbsp;<span class="call">{{ $certificate['callsign'] }}</span>@endif</div>
             <div class="story" style="font-size: {{ $fit($story, 18, 1000) }}px;">{{ $story }}</div>
             @foreach ([['row-one', $facts, true], ['row-two', $details, false]] as [$row, $cells, $withDetail])
-                <table class="facts {{ $row }}"><tbody><tr>
+                <table class="facts {{ $row }}" role="presentation"><tbody><tr>
                     @foreach ($cells as $cell)
                         @php($share = $cell['share'] ?? 100 / count($cells))
                         <td class="cell" style="width: {{ round($share, 3) }}%;">
-                            <table class="value-box"><tbody><tr><td class="value">{{ $cell['value'] }}</td></tr></tbody></table>
+                            <table class="value-box" role="presentation"><tbody><tr><td class="value">{{ $cell['value'] }}</td></tr></tbody></table>
                             <div class="label">{{ $cell['label'] }}</div>
                             @if ($withDetail)
                                 @foreach (array_filter($cell['detail']) as $line)<div class="detail">{{ $line }}</div>@endforeach

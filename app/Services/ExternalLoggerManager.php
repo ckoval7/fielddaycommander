@@ -127,7 +127,7 @@ class ExternalLoggerManager
      */
     public function requestStop(int $pid): void
     {
-        Cache::put($this->stopRequestKey($pid), true, self::STOP_REQUEST_TTL_SECONDS);
+        Cache::put(self::STOP_REQUEST_PREFIX.$pid, true, self::STOP_REQUEST_TTL_SECONDS);
     }
 
     /**
@@ -135,15 +135,7 @@ class ExternalLoggerManager
      */
     public function isStopRequested(int $pid): bool
     {
-        return Cache::has($this->stopRequestKey($pid));
-    }
-
-    /**
-     * Keyed by PID, so a request can't stop a listener started after it.
-     */
-    private function stopRequestKey(int $pid): string
-    {
-        return "external-logger:stop:{$pid}";
+        return Cache::has(self::STOP_REQUEST_PREFIX.$pid);
     }
 
     /**
@@ -151,6 +143,11 @@ class ExternalLoggerManager
      * is very unlikely to inherit the request.
      */
     private const STOP_REQUEST_TTL_SECONDS = 60;
+
+    /**
+     * Stop requests are keyed by PID, so a request can't stop a listener started after it.
+     */
+    private const STOP_REQUEST_PREFIX = 'external-logger:stop:';
 
     public function getProcessStatus(int $eventConfigurationId, string $listenerType): string
     {
