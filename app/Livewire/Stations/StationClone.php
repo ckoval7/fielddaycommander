@@ -5,7 +5,6 @@
 
 namespace App\Livewire\Stations;
 
-use App\Models\Equipment;
 use App\Models\Event;
 use App\Models\EventConfiguration;
 use App\Models\Station;
@@ -150,31 +149,16 @@ class StationClone extends Component
     {
         unset($this->availableStations);
 
-        $this->selectAllStations();
+        $this->selectStations(true);
     }
 
     /**
-     * Toggle select all stations.
+     * Select every station in the source event, or none of them.
      */
-    public function toggleSelectAll(): void
+    public function selectStations(bool $all): void
     {
-        if ($this->selectAll) {
-            $this->selectAllStations();
-        } else {
-            $this->selectNoStations();
-        }
-    }
-
-    public function selectAllStations(): void
-    {
-        $this->selectedStationIds = $this->availableStations->pluck('id')->toArray();
+        $this->selectedStationIds = $all ? $this->availableStations->pluck('id')->toArray() : [];
         $this->selectAll = $this->selectedStationIds !== [];
-    }
-
-    public function selectNoStations(): void
-    {
-        $this->selectedStationIds = [];
-        $this->selectAll = false;
     }
 
     /**
@@ -363,14 +347,6 @@ class StationClone extends Component
     {
         $this->showConflicts = false;
         $this->conflictPreview = null;
-    }
-
-    /**
-     * Get icon name for equipment type.
-     */
-    public function getEquipmentIcon(string $type): string
-    {
-        return Equipment::typeIcon($type);
     }
 
     /**

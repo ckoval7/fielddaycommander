@@ -66,6 +66,14 @@ class ExternalLoggerManagement extends Component
 
     private const NO_ACTIVE_EVENT_MESSAGE = 'No active event configuration.';
 
+    /** @var array<string, string> Listener type => the prefix of its enabled and port properties */
+    private const LISTENERS = [
+        'n1mm' => 'n1mm',
+        'wsjtx' => 'wsjtx',
+        'udp-adif' => 'udpAdif',
+        'n3fjp' => 'n3fjp',
+    ];
+
     private const LISTENERS_OFF_MESSAGE = 'Listeners are off on this server. Connect your logging programs through Field Day Commander Relay.';
 
     public function mount(): void
@@ -79,53 +87,28 @@ class ExternalLoggerManagement extends Component
 
         $this->eventConfigId = $config->id;
 
-        if (! $this->listenersAllowed()) {
-            $this->refreshStatus();
+        if ($this->listenersAllowed()) {
+            $settings = ExternalLoggerSetting::where('event_configuration_id', $config->id)
+                ->whereIn('listener_type', array_keys(self::LISTENERS))
+                ->get();
 
-            return;
-        }
-
-        $setting = ExternalLoggerSetting::where('event_configuration_id', $config->id)
-            ->where('listener_type', 'n1mm')
-            ->first();
-
-        if ($setting) {
-            $this->n1mmEnabled = $setting->is_enabled;
-            $this->n1mmPort = $setting->port;
-        }
-
-        $wsjtxSetting = ExternalLoggerSetting::where('event_configuration_id', $config->id)
-            ->where('listener_type', 'wsjtx')
-            ->first();
-
-        if ($wsjtxSetting) {
-            $this->wsjtxEnabled = $wsjtxSetting->is_enabled;
-            $this->wsjtxPort = $wsjtxSetting->port;
-        }
-
-        $udpAdifSetting = ExternalLoggerSetting::where('event_configuration_id', $config->id)
-            ->where('listener_type', 'udp-adif')
-            ->first();
-
-        if ($udpAdifSetting) {
-            $this->udpAdifEnabled = $udpAdifSetting->is_enabled;
-            $this->udpAdifPort = $udpAdifSetting->port;
-        }
-
-        $n3fjpSetting = ExternalLoggerSetting::where('event_configuration_id', $config->id)
-            ->where('listener_type', 'n3fjp')
-            ->first();
-
-        if ($n3fjpSetting) {
-            $this->n3fjpEnabled = $n3fjpSetting->is_enabled;
-            $this->n3fjpPort = $n3fjpSetting->port;
+            foreach ($settings as $setting) {
+                $prefix = self::LISTENERS[$setting->listener_type];
+                $this->{"{$prefix}Enabled"} = $setting->is_enabled;
+                $this->{"{$prefix}Port"} = $setting->port;
+            }
         }
 
         $this->refreshStatus();
     }
 
-    public function toggleN1mm(): void
+    /**
+     * Turn a listener on or off for the current event.
+     */
+    public function toggleListener(string $type): void
     {
+        $prefix = $this->listenerPrefix($type);
+
         if ($this->refuseWhenListenersOff()) {
             return;
         }
@@ -138,49 +121,56 @@ class ExternalLoggerManagement extends Component
         }
 
         $manager = app(ExternalLoggerManager::class);
+        $enabledProperty = "{$prefix}Enabled";
+        $port = "{$prefix}Port";
 
-        $setting = $manager->getSetting($config->id, 'n1mm');
+        if ($this->{$enabledProperty}) {
+            $setting = $manager->getSetting($config->id, $type);
+            $manager->disable($config->id, $type);
+            $manager->stopProcess($config->id, $type);
+            $this->{$enabledProperty} = false;
 
-        if ($this->n1mmEnabled) {
-            $manager->disable($config->id, 'n1mm');
-            $manager->stopProcess($config->id, 'n1mm');
-            $this->n1mmEnabled = false;
-
-            AuditLog::log('external_logger.disabled', auditable: $setting, newValues: [
-                'listener_type' => 'n1mm',
-            ]);
+            AuditLog::log('external_logger.disabled', auditable: $setting, newValues: ['listener_type' => $type]);
         } else {
-            $setting = $manager->enable($config->id, 'n1mm', $this->n1mmPort);
-            $manager->startProcess($config->id, 'n1mm');
-            $this->n1mmEnabled = true;
+            if ($type === 'n3fjp') {
+                $this->validatePort($type);
+            }
+
+            $setting = $manager->enable($config->id, $type, $this->{$port});
+            $manager->startProcess($config->id, $type);
+            $this->{$enabledProperty} = true;
 
             AuditLog::log('external_logger.enabled', auditable: $setting, newValues: [
-                'listener_type' => 'n1mm',
-                'port' => $this->n1mmPort,
+                'listener_type' => $type,
+                'port' => $this->{$port},
             ]);
         }
 
         $this->refreshStatus();
     }
 
-    public function restartProcess(): void
+    /**
+     * Restart a listener's process by hand.
+     */
+    public function restartListener(string $type): void
     {
-        if ($this->refuseWhenListenersOff()) {
-            return;
-        }
+        $this->listenerPrefix($type);
 
-        if ($this->eventConfigId === null) {
+        if ($this->refuseWhenListenersOff() || $this->eventConfigId === null) {
             return;
         }
 
         $manager = app(ExternalLoggerManager::class);
-        $restarted = $manager->attemptRestart($this->eventConfigId, 'n1mm');
+
+        // A manual restart skips the backoff after a failed start (such as a
+        // port that needed a capability the host has since been given).
+        $manager->clearStartupFailure($this->eventConfigId, $type);
+        $restarted = $manager->attemptRestart($this->eventConfigId, $type);
         $this->refreshStatus();
 
         if ($restarted) {
-            $setting = $manager->getSetting($this->eventConfigId, 'n1mm');
-            AuditLog::log('external_logger.restarted', auditable: $setting, newValues: [
-                'listener_type' => 'n1mm',
+            AuditLog::log('external_logger.restarted', auditable: $manager->getSetting($this->eventConfigId, $type), newValues: [
+                'listener_type' => $type,
             ]);
         }
     }
@@ -234,320 +224,54 @@ class ExternalLoggerManagement extends Component
         $this->refreshStatus();
     }
 
-    public function updatePort(): void
+    /**
+     * Save a listener's port after the field changes.
+     */
+    public function updateListenerPort(string $type): void
     {
+        $port = $this->listenerPrefix($type).'Port';
+
         if ($this->refuseWhenListenersOff()) {
             return;
         }
 
-        $this->validate([
-            'n1mmPort' => 'required|integer|min:1024|max:65535',
-        ]);
+        $this->validatePort($type);
 
-        $config = app(EventContextService::class)->getEventConfiguration();
-        if ($config === null) {
-            return;
-        }
-
-        $setting = ExternalLoggerSetting::where('event_configuration_id', $config->id)
-            ->where('listener_type', 'n1mm')
-            ->first();
+        $setting = $this->eventConfigId === null
+            ? null
+            : app(ExternalLoggerManager::class)->getSetting($this->eventConfigId, $type);
 
         if ($setting === null) {
             return;
         }
 
         $oldPort = $setting->port;
-        $setting->update(['port' => $this->n1mmPort]);
+        $setting->update(['port' => $this->{$port}]);
 
-        AuditLog::log('external_logger.port.updated', auditable: $setting, oldValues: [
-            'port' => $oldPort,
-        ], newValues: [
-            'port' => $this->n1mmPort,
-        ]);
+        AuditLog::log('external_logger.port.updated', auditable: $setting, oldValues: ['port' => $oldPort], newValues: ['port' => $this->{$port}]);
     }
 
-    public function toggleWsjtx(): void
+    /**
+     * The property prefix for a listener type, refusing any other type since
+     * the browser can call the actions with any argument.
+     */
+    private function listenerPrefix(string $type): string
     {
-        if ($this->refuseWhenListenersOff()) {
-            return;
-        }
+        abort_unless(array_key_exists($type, self::LISTENERS), 404);
 
-        $config = app(EventContextService::class)->getEventConfiguration();
-        if ($config === null) {
-            session()->flash('error', self::NO_ACTIVE_EVENT_MESSAGE);
-
-            return;
-        }
-
-        $manager = app(ExternalLoggerManager::class);
-
-        $setting = $manager->getSetting($config->id, 'wsjtx');
-
-        if ($this->wsjtxEnabled) {
-            $manager->disable($config->id, 'wsjtx');
-            $manager->stopProcess($config->id, 'wsjtx');
-            $this->wsjtxEnabled = false;
-
-            AuditLog::log('external_logger.disabled', auditable: $setting, newValues: [
-                'listener_type' => 'wsjtx',
-            ]);
-        } else {
-            $setting = $manager->enable($config->id, 'wsjtx', $this->wsjtxPort);
-            $manager->startProcess($config->id, 'wsjtx');
-            $this->wsjtxEnabled = true;
-
-            AuditLog::log('external_logger.enabled', auditable: $setting, newValues: [
-                'listener_type' => 'wsjtx',
-                'port' => $this->wsjtxPort,
-            ]);
-        }
-
-        $this->refreshStatus();
-    }
-
-    public function restartWsjtxProcess(): void
-    {
-        if ($this->refuseWhenListenersOff()) {
-            return;
-        }
-
-        if ($this->eventConfigId === null) {
-            return;
-        }
-
-        $manager = app(ExternalLoggerManager::class);
-        $restarted = $manager->attemptRestart($this->eventConfigId, 'wsjtx');
-        $this->refreshStatus();
-
-        if ($restarted) {
-            $setting = $manager->getSetting($this->eventConfigId, 'wsjtx');
-            AuditLog::log('external_logger.restarted', auditable: $setting, newValues: [
-                'listener_type' => 'wsjtx',
-            ]);
-        }
-    }
-
-    public function updateWsjtxPort(): void
-    {
-        if ($this->refuseWhenListenersOff()) {
-            return;
-        }
-
-        $this->validate([
-            'wsjtxPort' => 'required|integer|min:1024|max:65535',
-        ]);
-
-        $config = app(EventContextService::class)->getEventConfiguration();
-        if ($config === null) {
-            return;
-        }
-
-        $setting = ExternalLoggerSetting::where('event_configuration_id', $config->id)
-            ->where('listener_type', 'wsjtx')
-            ->first();
-
-        if ($setting === null) {
-            return;
-        }
-
-        $oldPort = $setting->port;
-        $setting->update(['port' => $this->wsjtxPort]);
-
-        AuditLog::log('external_logger.port.updated', auditable: $setting, oldValues: [
-            'port' => $oldPort,
-        ], newValues: [
-            'port' => $this->wsjtxPort,
-        ]);
-    }
-
-    public function toggleUdpAdif(): void
-    {
-        if ($this->refuseWhenListenersOff()) {
-            return;
-        }
-
-        $config = app(EventContextService::class)->getEventConfiguration();
-        if ($config === null) {
-            session()->flash('error', self::NO_ACTIVE_EVENT_MESSAGE);
-
-            return;
-        }
-
-        $manager = app(ExternalLoggerManager::class);
-
-        $setting = $manager->getSetting($config->id, 'udp-adif');
-
-        if ($this->udpAdifEnabled) {
-            $manager->disable($config->id, 'udp-adif');
-            $manager->stopProcess($config->id, 'udp-adif');
-            $this->udpAdifEnabled = false;
-
-            AuditLog::log('external_logger.disabled', auditable: $setting, newValues: [
-                'listener_type' => 'udp-adif',
-            ]);
-        } else {
-            $setting = $manager->enable($config->id, 'udp-adif', $this->udpAdifPort);
-            $manager->startProcess($config->id, 'udp-adif');
-            $this->udpAdifEnabled = true;
-
-            AuditLog::log('external_logger.enabled', auditable: $setting, newValues: [
-                'listener_type' => 'udp-adif',
-                'port' => $this->udpAdifPort,
-            ]);
-        }
-
-        $this->refreshStatus();
-    }
-
-    public function restartUdpAdifProcess(): void
-    {
-        if ($this->refuseWhenListenersOff()) {
-            return;
-        }
-
-        if ($this->eventConfigId === null) {
-            return;
-        }
-
-        $manager = app(ExternalLoggerManager::class);
-        $restarted = $manager->attemptRestart($this->eventConfigId, 'udp-adif');
-        $this->refreshStatus();
-
-        if ($restarted) {
-            $setting = $manager->getSetting($this->eventConfigId, 'udp-adif');
-            AuditLog::log('external_logger.restarted', auditable: $setting, newValues: [
-                'listener_type' => 'udp-adif',
-            ]);
-        }
-    }
-
-    public function updateUdpAdifPort(): void
-    {
-        if ($this->refuseWhenListenersOff()) {
-            return;
-        }
-
-        $this->validate([
-            'udpAdifPort' => 'required|integer|min:1024|max:65535',
-        ]);
-
-        $config = app(EventContextService::class)->getEventConfiguration();
-        if ($config === null) {
-            return;
-        }
-
-        $setting = ExternalLoggerSetting::where('event_configuration_id', $config->id)
-            ->where('listener_type', 'udp-adif')
-            ->first();
-
-        if ($setting === null) {
-            return;
-        }
-
-        $oldPort = $setting->port;
-        $setting->update(['port' => $this->udpAdifPort]);
-
-        AuditLog::log('external_logger.port.updated', auditable: $setting, oldValues: [
-            'port' => $oldPort,
-        ], newValues: [
-            'port' => $this->udpAdifPort,
-        ]);
-    }
-
-    public function toggleN3fjp(): void
-    {
-        if ($this->refuseWhenListenersOff()) {
-            return;
-        }
-
-        $config = app(EventContextService::class)->getEventConfiguration();
-        if ($config === null) {
-            session()->flash('error', self::NO_ACTIVE_EVENT_MESSAGE);
-
-            return;
-        }
-
-        $manager = app(ExternalLoggerManager::class);
-
-        if ($this->n3fjpEnabled) {
-            $setting = $manager->getSetting($config->id, 'n3fjp');
-            $manager->disable($config->id, 'n3fjp');
-            $manager->stopProcess($config->id, 'n3fjp');
-            $this->n3fjpEnabled = false;
-
-            AuditLog::log('external_logger.disabled', auditable: $setting, newValues: ['listener_type' => 'n3fjp']);
-        } else {
-            $this->validateN3fjpPort();
-            $setting = $manager->enable($config->id, 'n3fjp', $this->n3fjpPort);
-            $manager->startProcess($config->id, 'n3fjp');
-            $this->n3fjpEnabled = true;
-
-            AuditLog::log('external_logger.enabled', auditable: $setting, newValues: [
-                'listener_type' => 'n3fjp',
-                'port' => $this->n3fjpPort,
-            ]);
-        }
-
-        $this->refreshStatus();
-    }
-
-    public function restartN3fjpProcess(): void
-    {
-        if ($this->refuseWhenListenersOff()) {
-            return;
-        }
-
-        if ($this->eventConfigId === null) {
-            return;
-        }
-
-        $manager = app(ExternalLoggerManager::class);
-
-        // A manual restart skips the backoff after a failed start (such as a
-        // port that needed a capability the host has since been given).
-        $manager->clearStartupFailure($this->eventConfigId, 'n3fjp');
-        $restarted = $manager->attemptRestart($this->eventConfigId, 'n3fjp');
-        $this->refreshStatus();
-
-        if ($restarted) {
-            AuditLog::log('external_logger.restarted', auditable: $manager->getSetting($this->eventConfigId, 'n3fjp'), newValues: [
-                'listener_type' => 'n3fjp',
-            ]);
-        }
-    }
-
-    public function updateN3fjpPort(): void
-    {
-        if ($this->refuseWhenListenersOff()) {
-            return;
-        }
-
-        $this->validateN3fjpPort();
-
-        if ($this->eventConfigId === null) {
-            return;
-        }
-
-        $setting = app(ExternalLoggerManager::class)->getSetting($this->eventConfigId, 'n3fjp');
-
-        if ($setting === null) {
-            return;
-        }
-
-        $oldPort = $setting->port;
-        $setting->update(['port' => $this->n3fjpPort]);
-
-        AuditLog::log('external_logger.port.updated', auditable: $setting, oldValues: ['port' => $oldPort], newValues: ['port' => $this->n3fjpPort]);
+        return self::LISTENERS[$type];
     }
 
     /**
      * N3FJP's default port is 1000, so unlike the UDP listeners the N3FJP
      * server accepts ports below 1024.
      */
-    private function validateN3fjpPort(): void
+    private function validatePort(string $type): void
     {
-        $this->validate(['n3fjpPort' => 'required|integer|min:1|max:65535']);
+        $min = $type === 'n3fjp' ? 1 : 1024;
+        $port = self::LISTENERS[$type].'Port';
+
+        $this->validate([$port => "required|integer|min:{$min}|max:65535"]);
     }
 
     public function render(): View

@@ -425,24 +425,20 @@ class StationSelect extends Component
      */
     private function sessionStartProblem(?Station $station): ?array
     {
-        if (StationMode::isActive() && $station?->id !== StationMode::boundStationId()) {
-            return ['selectedStationId', 'This browser can only log for its assigned station.'];
+        $stationProblem = match (true) {
+            StationMode::isActive() && $station?->id !== StationMode::boundStationId() => 'This browser can only log for its assigned station.',
+            // Only the stations listed here: the event this browser is working.
+            $station === null || ! $this->stations->contains('id', $station->id) => 'Pick one of the stations listed here.',
+            $this->homeEntry !== null && ! $this->confirmedAtSite => 'Confirm you are at the club site before logging here.',
+            $station->isUnavailable() => "{$station->name} has been marked unavailable by a station captain.",
+            default => null,
+        };
+
+        if ($stationProblem !== null) {
+            return ['selectedStationId', $stationProblem];
         }
 
-        // Only the stations listed here: the event this browser is working.
-        if ($station === null || ! $this->stations->contains('id', $station->id)) {
-            return ['selectedStationId', 'Pick one of the stations listed here.'];
-        }
-
-        if ($this->homeEntry !== null && ! $this->confirmedAtSite) {
-            return ['selectedStationId', 'Confirm you are at the club site before logging here.'];
-        }
-
-        if ($station?->isUnavailable()) {
-            return ['selectedStationId', "{$station->name} has been marked unavailable by a station captain."];
-        }
-
-        $bandRestriction = $station === null ? null : Band::findOrFail($this->selectedBandId)->restrictionMessageAt($station);
+        $bandRestriction = Band::findOrFail($this->selectedBandId)->restrictionMessageAt($station);
 
         return $bandRestriction === null ? null : ['selectedBandId', $bandRestriction];
     }

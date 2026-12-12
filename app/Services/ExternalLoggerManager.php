@@ -79,11 +79,8 @@ class ExternalLoggerManager
 
     public function startProcess(int $eventConfigurationId, string $listenerType): ?int
     {
-        if (! self::listenersAllowed()) {
-            return null;
-        }
+        $setting = self::listenersAllowed() ? $this->getSetting($eventConfigurationId, $listenerType) : null;
 
-        $setting = $this->getSetting($eventConfigurationId, $listenerType);
         if ($setting === null) {
             return null;
         }
@@ -97,11 +94,9 @@ class ExternalLoggerManager
 
         if ($pid !== null) {
             $setting->update(['pid' => $pid]);
-
-            return $pid;
         }
 
-        return null;
+        return $pid;
     }
 
     public function stopProcess(int $eventConfigurationId, string $listenerType): void

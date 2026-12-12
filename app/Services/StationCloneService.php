@@ -529,70 +529,87 @@ class StationCloneService
      */
     protected function checkEquipmentAvailability(int $equipmentId, int $targetEventId, ?int $targetConfigId = null): array
     {
-        $unavailable = fn (string $reason): array => ['available' => false, 'reason' => $reason, 'existing' => null];
-
         $equipment = Equipment::withTrashed()->find($equipmentId);
-
-        if (! $equipment) {
-            return $unavailable('Equipment not found.');
-        }
-
-        if ($equipment->trashed()) {
-            return $unavailable('Equipment has been deleted.');
-        }
-
         $targetEvent = Event::find($targetEventId);
 
-        if (! $targetEvent) {
-            return $unavailable('Target event not found.');
+        $reason = match (true) {
+            $equipment === null => 'Equipment not found.',
+            $equipment->trashed() => 'Equipment has been deleted.',
+            $targetEvent === null => 'Target event not found.',
+            default => $this->primaryRadioReason($equipmentId, $targetConfigId ?? $targetEvent->eventConfiguration?->id),
+        };
+
+        $existing = null;
+
+        if ($reason === null) {
+            $existing = EquipmentEvent::query()
+                ->where('equipment_id', $equipmentId)
+                ->where('event_id', $targetEventId)
+                ->with('station')
+                ->first();
+
+            $reason = $existing !== null
+                ? $this->existingCommitmentReason($existing)
+                : $this->overlappingCommitmentReason($equipmentId, $targetEvent);
         }
 
-        $targetConfigId ??= $targetEvent->eventConfiguration?->id;
+        return $reason === null
+            ? ['available' => true, 'reason' => null, 'existing' => $existing]
+            : ['available' => false, 'reason' => $reason, 'existing' => null];
+    }
 
+    /**
+     * Why the gear can't be added because it's already a station's primary
+     * radio in the target event, or null if it isn't.
+     */
+    private function primaryRadioReason(int $equipmentId, ?int $targetConfigId): ?string
+    {
         $primaryAt = $targetConfigId === null ? null : Station::query()
             ->where('event_configuration_id', $targetConfigId)
             ->where('radio_equipment_id', $equipmentId)
             ->value('name');
 
-        if ($primaryAt !== null) {
-            return $unavailable("Already the primary radio at {$primaryAt} in the target event.");
+        return $primaryAt === null ? null : "Already the primary radio at {$primaryAt} in the target event.";
+    }
+
+    /**
+     * Why the gear's existing commitment to the target event rules it out, or
+     * null if the clone can reuse that commitment.
+     */
+    private function existingCommitmentReason(EquipmentEvent $existing): ?string
+    {
+        if (in_array($existing->status, ['cancelled', 'returned', ...self::MISSING_STATUSES], true)) {
+            return "Marked {$existing->status} for the target event.";
         }
 
-        $existing = EquipmentEvent::query()
+        if ($existing->station_id !== null) {
+            return 'This gear is already committed to the target event at '.($existing->station?->name ?? 'another station').'.';
+        }
+
+        return null;
+    }
+
+    /**
+     * Why the gear can't be committed because another event that overlaps the
+     * target already has it, or null if none does.
+     */
+    private function overlappingCommitmentReason(int $equipmentId, Event $targetEvent): ?string
+    {
+        if (! app(EquipmentCommitmentGuard::class)->hasOverlappingCommitment($equipmentId, $targetEvent)) {
+            return null;
+        }
+
+        $conflictingEvent = EquipmentEvent::query()
             ->where('equipment_id', $equipmentId)
-            ->where('event_id', $targetEventId)
-            ->with('station')
-            ->first();
+            ->where('event_id', '!=', $targetEvent->id)
+            ->whereNotIn('status', ['cancelled', 'returned'])
+            ->whereHas('event', fn ($query) => $query
+                ->where('start_time', '<=', $targetEvent->end_time)
+                ->where('end_time', '>=', $targetEvent->start_time))
+            ->with('event')
+            ->first()?->event;
 
-        if ($existing) {
-            if (in_array($existing->status, ['cancelled', 'returned', ...self::MISSING_STATUSES], true)) {
-                return $unavailable("Marked {$existing->status} for the target event.");
-            }
-
-            if ($existing->station_id !== null) {
-                $stationName = $existing->station?->name ?? 'another station';
-
-                return $unavailable("This gear is already committed to the target event at {$stationName}.");
-            }
-
-            return ['available' => true, 'reason' => null, 'existing' => $existing];
-        }
-
-        if (app(EquipmentCommitmentGuard::class)->hasOverlappingCommitment($equipmentId, $targetEvent)) {
-            $conflictingEvent = EquipmentEvent::query()
-                ->where('equipment_id', $equipmentId)
-                ->where('event_id', '!=', $targetEventId)
-                ->whereNotIn('status', ['cancelled', 'returned'])
-                ->whereHas('event', fn ($query) => $query
-                    ->where('start_time', '<=', $targetEvent->end_time)
-                    ->where('end_time', '>=', $targetEvent->start_time))
-                ->with('event')
-                ->first()?->event;
-
-            return $unavailable('Already committed to an overlapping event ('.($conflictingEvent->name ?? 'another event').').');
-        }
-
-        return ['available' => true, 'reason' => null, 'existing' => null];
+        return 'Already committed to an overlapping event ('.($conflictingEvent->name ?? 'another event').').';
     }
 
     /**

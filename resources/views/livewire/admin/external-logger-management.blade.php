@@ -45,7 +45,7 @@
                         </div>
                         <button
                             role="switch" aria-checked="{{ $n1mmEnabled ? 'true' : 'false' }}"
-                            wire:click="toggleN1mm"
+                            wire:click="toggleListener('n1mm')"
                             @disabled($listenersOff)
                             class="relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 {{ $listenersOff ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer' }} {{ $n1mmEnabled ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-600' }} pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                         >
@@ -81,7 +81,7 @@
                                 Listener stopped unexpectedly &middot; Restart pending
                             </span>
                             <button
-                                wire:click="restartProcess"
+                                wire:click="restartListener('n1mm')"
                                 class="ml-2 text-sm text-blue-600 dark:text-blue-400 hover:underline pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                             >
                                 Restart Listener
@@ -145,7 +145,7 @@
                                 type="number"
                                 id="n1mmPort"
                                 wire:model="n1mmPort"
-                                wire:change="updatePort"
+                                wire:change="updateListenerPort('n1mm')"
                                 min="1024"
                                 max="65535"
                                 inputmode="numeric"
@@ -183,7 +183,7 @@
                         </div>
                         <button
                             role="switch" aria-checked="{{ $wsjtxEnabled ? 'true' : 'false' }}"
-                            wire:click="toggleWsjtx"
+                            wire:click="toggleListener('wsjtx')"
                             @disabled($listenersOff)
                             class="relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 {{ $listenersOff ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer' }} {{ $wsjtxEnabled ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-600' }} pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                         >
@@ -225,7 +225,7 @@
                                 Listener stopped unexpectedly &middot; Restart pending
                             </span>
                             <button
-                                wire:click="restartWsjtxProcess"
+                                wire:click="restartListener('wsjtx')"
                                 class="ml-2 text-sm text-blue-600 dark:text-blue-400 hover:underline pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                             >
                                 Restart Listener
@@ -289,7 +289,7 @@
                                 type="number"
                                 id="wsjtxPort"
                                 wire:model="wsjtxPort"
-                                wire:change="updateWsjtxPort"
+                                wire:change="updateListenerPort('wsjtx')"
                                 min="1024"
                                 max="65535"
                                 inputmode="numeric"
@@ -328,7 +328,7 @@
                         </div>
                         <button
                             role="switch" aria-checked="{{ $udpAdifEnabled ? 'true' : 'false' }}"
-                            wire:click="toggleUdpAdif"
+                            wire:click="toggleListener('udp-adif')"
                             @disabled($listenersOff)
                             class="relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 {{ $listenersOff ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer' }} {{ $udpAdifEnabled ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-600' }} pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                         >
@@ -364,7 +364,7 @@
                                 Listener stopped unexpectedly &middot; Restart pending
                             </span>
                             <button
-                                wire:click="restartUdpAdifProcess"
+                                wire:click="restartListener('udp-adif')"
                                 class="ml-2 text-sm text-blue-600 dark:text-blue-400 hover:underline pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                             >
                                 Restart Listener
@@ -428,7 +428,7 @@
                                 type="number"
                                 id="udpAdifPort"
                                 wire:model="udpAdifPort"
-                                wire:change="updateUdpAdifPort"
+                                wire:change="updateListenerPort('udp-adif')"
                                 min="1024"
                                 max="65535"
                                 inputmode="numeric"
@@ -465,7 +465,7 @@
                         </div>
                         <button
                             role="switch" aria-checked="{{ $n3fjpEnabled ? 'true' : 'false' }}"
-                            wire:click="toggleN3fjp"
+                            wire:click="toggleListener('n3fjp')"
                             wire:loading.attr="disabled"
                             @disabled($listenersOff)
                             class="relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 {{ $listenersOff ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer' }} {{ $n3fjpEnabled ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-600' }} pointer-coarse:min-h-11 pointer-coarse:min-w-11"
@@ -505,7 +505,7 @@
                                 Listener stopped unexpectedly &middot; Restart pending
                             </span>
                             <button
-                                wire:click="restartN3fjpProcess"
+                                wire:click="restartListener('n3fjp')"
                                 wire:loading.attr="disabled"
                                 class="ml-2 text-sm text-blue-600 dark:text-blue-400 hover:underline pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                             >
@@ -576,7 +576,7 @@
                                 type="number"
                                 id="n3fjpPort"
                                 wire:model="n3fjpPort"
-                                wire:change="updateN3fjpPort"
+                                wire:change="updateListenerPort('n3fjp')"
                                 min="1"
                                 max="65535"
                                 inputmode="numeric"
