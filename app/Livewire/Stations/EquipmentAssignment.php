@@ -1153,29 +1153,21 @@ class EquipmentAssignment extends Component
      */
     public function getTypeIcon(string $type): string
     {
-        return match ($type) {
-            'radio' => 'phosphor-radio',
-            'antenna' => 'phosphor-cell-signal-high',
-            'amplifier' => 'phosphor-lightning',
-            'computer' => 'phosphor-desktop',
-            'accessory' => 'phosphor-wrench',
-            default => 'phosphor-cube',
-        };
+        return Equipment::typeIcon($type);
     }
 
     /**
-     * Get the display name for an equipment type.
+     * Get the display name for an equipment type, as a group heading.
      */
     public function getTypeName(string $type): string
     {
-        return match ($type) {
-            'radio' => 'Radios',
-            'antenna' => 'Antennas',
-            'amplifier' => 'Amplifiers',
-            'computer' => 'Computers',
-            'accessory' => 'Accessories',
-            default => 'Other Equipment',
-        };
+        if ($type === 'other') {
+            return 'Other Equipment';
+        }
+
+        $label = Equipment::TYPES[$type]['label'] ?? null;
+
+        return $label === null ? 'Other Equipment' : (string) str($label)->plural();
     }
 
     /**

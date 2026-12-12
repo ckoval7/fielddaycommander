@@ -137,9 +137,6 @@ class AppServiceProvider extends ServiceProvider
         // floating error summary (resources/js/components/form-error-summary.js).
         // Must be registered before Livewire boots its component hooks.
         Livewire::componentHook(ReportValidationFailures::class);
-
-        // Sprite icons and strip whitespace in every component render.
-        Livewire::componentHook(LeanComponentHtml::class);
     }
 
     /**
@@ -149,6 +146,9 @@ class AppServiceProvider extends ServiceProvider
     {
         // Define rate limiters
         $this->configureRateLimiters();
+
+        // Sprite icons and strip whitespace in every component render.
+        LeanComponentHtml::register();
 
         WindowsCertificateStore::apply($this->app->make(HttpFactory::class));
 

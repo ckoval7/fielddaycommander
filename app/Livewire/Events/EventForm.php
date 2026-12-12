@@ -588,19 +588,21 @@ class EventForm extends Component
 
     private function prepareClone(): void
     {
-        // Increment year in name (e.g., "Field Day 2025" -> "Field Day 2026")
+        // Not locked for clone: the copy hasn't started, whatever the original did
+        $this->isLocked = false;
+        $this->rulesVersionLocked = false;
+
+        // Increment year in name (e.g., "Field Day 2025" -> "Field Day 2026").
+        // An original on its year's default rules moves to the new year's.
         if ($this->name && preg_match('/\d{4}/', $this->name, $matches)) {
             $oldYear = (int) $matches[0];
             $newYear = $oldYear + 1;
             $this->name = str_replace((string) $oldYear, (string) $newYear, $this->name);
-            $this->year = $newYear;
+            $this->changeYear($newYear, false);
         }
 
         // Reset event ID so we create a new one
         $this->eventId = null;
-
-        // Not locked for clone
-        $this->isLocked = false;
 
         // Next year's event brings this year's other callsigns along as new entries.
         $this->siteCallsigns = array_map(fn (array $row): array => [...$row, 'event_id' => null], $this->siteCallsigns);

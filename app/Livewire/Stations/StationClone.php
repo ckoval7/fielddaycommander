@@ -42,9 +42,6 @@ class StationClone extends Component
 
     public ?string $nameSuffix = null;
 
-    // Available stations from selected event
-    public Collection $availableStations;
-
     // Conflict preview
     public ?array $conflictPreview = null;
 
@@ -53,7 +50,6 @@ class StationClone extends Component
     public function mount(): void
     {
         $this->authorize('create', Station::class);
-        $this->availableStations = collect();
 
         // Default target to context event
         $contextEvent = app(EventContextService::class)->getContextEvent();
@@ -116,45 +112,45 @@ class StationClone extends Component
     }
 
     /**
-     * Load stations from the selected source event.
+     * Stations of the selected source event, with how much other gear each
+     * would bring along. Computed rather than a public property: Livewire
+     * would re-query a public model collection by id on every request and
+     * lose the counts.
+     *
+     * @return Collection<int, Station>
+     */
+    #[Computed]
+    public function availableStations(): Collection
+    {
+        $eventConfigId = $this->sourceEventId
+            ? Event::with('eventConfiguration')->find($this->sourceEventId)?->eventConfiguration?->id
+            : null;
+
+        if (! $eventConfigId) {
+            return collect();
+        }
+
+        return Station::query()
+            ->where('event_configuration_id', $eventConfigId)
+            ->with('primaryRadio')
+            // Gear the clone would bring along, apart from the primary radio
+            ->withCount(['additionalEquipment as gear_count' => fn ($query) => $query
+                ->whereIn('equipment_event.status', ['committed', 'delivered', 'returned'])
+                ->where(fn ($radio) => $radio
+                    ->whereNull('stations.radio_equipment_id')
+                    ->orWhereColumn('equipment.id', '!=', 'stations.radio_equipment_id'))])
+            ->orderBy('name')
+            ->get();
+    }
+
+    /**
+     * Load stations from the selected source event and select them all.
      */
     public function loadStationsFromEvent(): void
     {
-        if (! $this->sourceEventId) {
-            $this->availableStations = collect();
-            $this->selectedStationIds = [];
-            $this->selectAll = false;
+        unset($this->availableStations);
 
-            return;
-        }
-
-        $event = Event::with('eventConfiguration')->find($this->sourceEventId);
-        $eventConfigId = $event?->eventConfiguration?->id;
-
-        if (! $eventConfigId) {
-            $this->availableStations = collect();
-            $this->selectedStationIds = [];
-            $this->selectAll = false;
-
-            return;
-        }
-
-        $this->availableStations = Station::query()
-            ->where('event_configuration_id', $eventConfigId)
-            ->with([
-                'primaryRadio',
-                'additionalEquipment' => function ($query) {
-                    $query->wherePivot('status', 'committed')
-                        ->orWherePivot('status', 'delivered');
-                },
-            ])
-            ->withCount('additionalEquipment')
-            ->orderBy('name')
-            ->get();
-
-        // Select all by default
-        $this->selectedStationIds = $this->availableStations->pluck('id')->toArray();
-        $this->selectAll = true;
+        $this->selectAllStations();
     }
 
     /**
@@ -163,10 +159,22 @@ class StationClone extends Component
     public function toggleSelectAll(): void
     {
         if ($this->selectAll) {
-            $this->selectedStationIds = $this->availableStations->pluck('id')->toArray();
+            $this->selectAllStations();
         } else {
-            $this->selectedStationIds = [];
+            $this->selectNoStations();
         }
+    }
+
+    public function selectAllStations(): void
+    {
+        $this->selectedStationIds = $this->availableStations->pluck('id')->toArray();
+        $this->selectAll = $this->selectedStationIds !== [];
+    }
+
+    public function selectNoStations(): void
+    {
+        $this->selectedStationIds = [];
+        $this->selectAll = false;
     }
 
     /**
@@ -174,7 +182,8 @@ class StationClone extends Component
      */
     public function updatedSelectedStationIds(): void
     {
-        $this->selectAll = count($this->selectedStationIds) === $this->availableStations->count();
+        $this->selectAll = $this->selectedStationIds !== []
+            && count($this->selectedStationIds) === $this->availableStations->count();
     }
 
     /**
@@ -213,13 +222,21 @@ class StationClone extends Component
             $validated['copyEquipmentAssignments']
         );
 
-        // If there are conflicts, show them
+        if (! empty($this->conflictPreview['errors'])) {
+            $this->addError('general', implode(' ', $this->conflictPreview['errors']));
+
+            return;
+        }
+
         if (! empty($this->conflictPreview['conflicts'])) {
             $this->showConflicts = true;
-        } else {
-            // No conflicts, proceed with cloning
-            $this->proceedWithClone();
+
+            return;
         }
+
+        // The preview found nothing in the way. Anything that changed since
+        // is skipped and reported rather than failing the whole clone.
+        $this->proceedWithClone(true);
     }
 
     /**
@@ -371,7 +388,7 @@ class StationClone extends Component
             'showConflicts',
         ]);
 
-        $this->availableStations = collect();
+        unset($this->availableStations);
         $this->copyEquipmentAssignments = true;
 
         // Reset to context event (session-overridden or active event)
@@ -418,6 +435,7 @@ class StationClone extends Component
         return view('livewire.stations.station-clone', [
             'sourceEvents' => $this->sourceEvents,
             'targetEvents' => $this->targetEvents,
+            'availableStations' => $this->availableStations,
         ])->layout('layouts.app', ['title' => 'Clone Stations']);
     }
 

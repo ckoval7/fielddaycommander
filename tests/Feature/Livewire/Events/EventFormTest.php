@@ -569,6 +569,24 @@ test('event form can clone existing event', function () {
     expect($component->get('uses_battery'))->toBeTrue();
 });
 
+test('cloning a past event unlocks the rules and moves them to the new year', function () {
+    $this->actingAs($this->user);
+
+    $originalEvent = Event::factory()->create([
+        'name' => 'Field Day 2025',
+        'year' => 2025,
+        'rules_version' => '2025',
+        'start_time' => '2025-06-28 18:00:00',
+        'end_time' => '2025-06-29 20:59:00',
+    ]);
+    EventConfiguration::factory()->create(['event_id' => $originalEvent->id]);
+
+    Livewire::test(EventForm::class, ['mode' => 'clone', 'eventId' => $originalEvent->id])
+        ->assertSet('rulesVersionLocked', false)
+        ->assertSet('year', 2026)
+        ->assertSet('rules_version', '2026');
+});
+
 test('event form displays real-time power multiplier badge', function () {
     $this->actingAs($this->user);
 

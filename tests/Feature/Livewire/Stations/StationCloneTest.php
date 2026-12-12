@@ -5,10 +5,12 @@
 
 use App\Livewire\Stations\StationClone;
 use App\Models\Equipment;
+use App\Models\EquipmentEvent;
 use App\Models\Event;
 use App\Models\EventConfiguration;
 use App\Models\Station;
 use App\Models\User;
+use Illuminate\Support\Facades\Blade;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 
@@ -546,4 +548,47 @@ test('target defaults to the context event configuration id, not the event id', 
 
     Livewire::test(StationClone::class)
         ->assertSet('targetEventId', $config->id);
+});
+
+test('select all works again after select none', function () {
+    $sourceEvent = Event::factory()->create(['start_time' => appNow()->subDays(10), 'end_time' => appNow()->subDays(9)]);
+    $sourceConfig = EventConfiguration::factory()->create(['event_id' => $sourceEvent->id]);
+    $stations = Station::factory()->count(2)->create(['event_configuration_id' => $sourceConfig->id]);
+
+    Livewire::test(StationClone::class)
+        ->set('sourceEventId', $sourceEvent->id)
+        ->call('selectNoStations')
+        ->assertSet('selectedStationIds', [])
+        ->call('selectAllStations')
+        ->assertCount('selectedStationIds', 2)
+        ->assertSet('selectAll', true);
+});
+
+test('station list counts returned gear but not the primary radio', function () {
+    $sourceEvent = Event::factory()->create(['start_time' => appNow()->subDays(10), 'end_time' => appNow()->subDays(9)]);
+    $sourceConfig = EventConfiguration::factory()->create(['event_id' => $sourceEvent->id]);
+    $station = Station::factory()->create(['event_configuration_id' => $sourceConfig->id]);
+    $antenna = Equipment::factory()->create(['type' => 'antenna']);
+    EquipmentEvent::factory()->create([
+        'equipment_id' => $antenna->id,
+        'event_id' => $sourceEvent->id,
+        'station_id' => $station->id,
+        'status' => 'returned',
+    ]);
+
+    $component = Livewire::test(StationClone::class)->set('sourceEventId', $sourceEvent->id);
+
+    expect($component->get('availableStations')->first()->gear_count)->toBe(1);
+});
+
+test('icons in the modal keep their sprite when a parent listens for its events', function () {
+    // The parent's @listener makes Livewire rewrite the component's HTML
+    // after it renders; the sprite has to survive that.
+    $html = Blade::render('<livewire:stations.station-clone @stations-cloned="$refresh" />');
+
+    preg_match_all('/<use href="#([^"]+)"/', $html, $uses);
+    preg_match_all('/<symbol id="([^"]+)"/', $html, $symbols);
+
+    expect($uses[1])->not->toBe([])
+        ->and(array_values(array_diff(array_unique($uses[1]), $symbols[1])))->toBe([]);
 });

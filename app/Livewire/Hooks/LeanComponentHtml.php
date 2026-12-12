@@ -7,7 +7,8 @@ namespace App\Livewire\Hooks;
 
 use App\Support\HtmlMinifier;
 use App\Support\IconSprite;
-use Livewire\ComponentHook;
+
+use function Livewire\after;
 
 /**
  * Trims each Livewire component's HTML, on the first page load and on every
@@ -16,19 +17,21 @@ use Livewire\ComponentHook;
  * Icons rendered by the component share one sprite placed inside its root,
  * so references survive any morph of that component; and template
  * whitespace and comments are stripped (see HtmlMinifier).
+ *
+ * This is a render listener registered after Livewire's own rather than a
+ * component hook: component hooks each get a copy of the original HTML, so
+ * one that runs later (such as the one adding `@event` listeners from a
+ * parent) would replace the HTML again and drop the sprite.
  */
-class LeanComponentHtml extends ComponentHook
+class LeanComponentHtml
 {
-    /**
-     * Livewire passes the view and its data; neither is needed here.
-     */
-    public function render(): callable
+    public static function register(): void
     {
-        $sprite = app(IconSprite::class);
-        $sprite->begin();
+        after('render', function (): callable {
+            $sprite = app(IconSprite::class);
+            $sprite->begin();
 
-        return function (string $html, callable $replaceHtml) use ($sprite): void {
-            $replaceHtml(HtmlMinifier::minify(IconSprite::appendToRoot($html, $sprite->end())));
-        };
+            return fn (string $html): string => HtmlMinifier::minify(IconSprite::appendToRoot($html, $sprite->end()));
+        });
     }
 }

@@ -1267,3 +1267,15 @@ describe('audit logging', function () {
         expect($auditLog->old_values['station'])->toBe('Phone Station 1');
     });
 });
+
+test('each equipment type gets its own group heading', function () {
+    $component = new EquipmentAssignment;
+
+    expect($component->getTypeName('power_supply'))->toBe('Power Supplies')
+        ->and($component->getTypeName('tool'))->toBe('Tools')
+        ->and($component->getTypeName('furniture'))->toBe('Furniture')
+        ->and($component->getTypeName('accessory'))->toBe('Accessories')
+        ->and($component->getTypeName('other'))->toBe('Other Equipment')
+        ->and($component->getTypeName('unknown'))->toBe('Other Equipment')
+        ->and($component->getTypeIcon('power_supply'))->toBe(Equipment::typeIcon('power_supply'));
+});
