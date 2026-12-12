@@ -6,7 +6,7 @@ name: fd-commander
 description: Field Day Commander — Amateur Radio Field Day logging and scoring
 type: application
 version: 1.0.0
-appVersion: "26.12.1"
+appVersion: "26.12.2"
 home: https://github.com/ckoval7/fielddaycommander
 sources:
   - https://github.com/ckoval7/fielddaycommander
@@ -23,7 +23,7 @@ annotations:
   # values-hosted.yaml, the values hosting sets, the setup:apply file format,
   # sign-in link signatures, or the system_config and events columns it reads.
   # Hosting never installs a contract it doesn't know.
-  fieldday.tools/hosted-contract: "1"
+  fieldday.tools/hosted-contract: "2"
   catalog.cattle.io/certified: partner
   catalog.cattle.io/display-name: Field Day Commander
   catalog.cattle.io/release-name: fd-commander
