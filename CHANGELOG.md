@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 26.12.2 - 2026-12-12
+
 ### Added
 
 - Field Day Commander now checks fieldday.tools once a day for a newer release. The check sends only your version number. If you can manage settings, you'll see a banner for newer releases with both version numbers and a **What's new** link to the release notes. Dismiss it until the next release, or for 7 days if the update includes security fixes you're missing. To stop the check, turn off **Check for new versions** in **System Preferences**, or set `UPDATE_CHECK=false` (`app.updateCheck` in Helm).
