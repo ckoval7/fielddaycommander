@@ -82,6 +82,18 @@ class StationCloneServiceTest extends TestCase
         ]);
     }
 
+    /**
+     * A station in the target event, for gear that's already assigned there.
+     */
+    private function targetStationId(): int
+    {
+        return Station::withoutEvents(fn () => Station::factory()->create([
+            'event_configuration_id' => $this->targetConfig->id,
+            'name' => 'Already There',
+            'radio_equipment_id' => null,
+        ]))->id;
+    }
+
     // Basic Cloning Tests
 
     public function test_can_clone_station_without_equipment(): void
@@ -90,6 +102,7 @@ class StationCloneServiceTest extends TestCase
             'event_configuration_id' => $this->sourceConfig->id,
             'name' => 'Station 1A',
             'is_gota' => false,
+            'radio_equipment_id' => null,
         ]);
 
         $result = $this->service->cloneStations(
@@ -117,6 +130,7 @@ class StationCloneServiceTest extends TestCase
         $station = Station::withoutEvents(fn () => Station::factory()->create([
             'event_configuration_id' => $this->sourceConfig->id,
             'name' => 'Station 2B',
+            'radio_equipment_id' => null,
         ]));
 
         $equipment = Equipment::factory()->create([
@@ -292,7 +306,7 @@ class StationCloneServiceTest extends TestCase
             ->and($newAssignment->status_changed_by_user_id)->toBe($this->user->id);
     }
 
-    public function test_equipment_already_committed_to_target_event_is_skipped(): void
+    public function test_equipment_already_at_a_station_in_the_target_event_is_skipped(): void
     {
         Notification::fake();
 
@@ -321,6 +335,7 @@ class StationCloneServiceTest extends TestCase
                 'equipment_id' => $equipment->id,
                 'event_id' => $this->targetEvent->id,
                 'status' => 'committed',
+                'station_id' => $this->targetStationId(),
             ]);
         });
 
@@ -342,6 +357,7 @@ class StationCloneServiceTest extends TestCase
     {
         $station = Station::withoutEvents(fn () => Station::factory()->create([
             'event_configuration_id' => $this->sourceConfig->id,
+            'radio_equipment_id' => null,
         ]));
 
         $equipment = Equipment::factory()->create([
@@ -449,6 +465,7 @@ class StationCloneServiceTest extends TestCase
                 'equipment_id' => $equipment->id,
                 'event_id' => $this->targetEvent->id,
                 'status' => 'committed',
+                'station_id' => $this->targetStationId(),
             ]);
         });
 
@@ -496,6 +513,7 @@ class StationCloneServiceTest extends TestCase
                 'equipment_id' => $equipment->id,
                 'event_id' => $this->targetEvent->id,
                 'status' => 'committed',
+                'station_id' => $this->targetStationId(),
             ]);
         });
 
@@ -519,6 +537,7 @@ class StationCloneServiceTest extends TestCase
             'equipment_id' => $equipment->id,
             'event_id' => $this->targetEvent->id,
             'status' => 'committed',
+            'station_id' => $this->targetStationId(),
         ]);
 
         $reflection = new \ReflectionClass($this->service);
@@ -958,6 +977,7 @@ class StationCloneServiceTest extends TestCase
                 'equipment_id' => $conflictEquipment->id,
                 'event_id' => $this->targetEvent->id,
                 'status' => 'committed',
+                'station_id' => $this->targetStationId(),
             ]);
         });
 
@@ -1004,6 +1024,7 @@ class StationCloneServiceTest extends TestCase
                 'equipment_id' => $equipment->id,
                 'event_id' => $this->targetEvent->id,
                 'status' => 'committed',
+                'station_id' => $this->targetStationId(),
             ]);
         });
 
@@ -1041,5 +1062,152 @@ class StationCloneServiceTest extends TestCase
             ->and($result['cloned_station_ids'])->toHaveCount(2)
             ->and($result['cloned_station_ids'][0])->toBeInt()
             ->and($result['cloned_station_ids'][1])->toBeInt();
+    }
+
+    // Regressions from cloning a past event in the browser
+
+    /**
+     * A source station with its primary radio committed through the
+     * observer, the way the station form creates one.
+     */
+    private function sourceStationWithRadio(string $name = 'CW 1'): Station
+    {
+        $radio = Equipment::factory()->create(['owner_user_id' => $this->user->id, 'type' => 'radio']);
+
+        return Station::factory()->create([
+            'event_configuration_id' => $this->sourceConfig->id,
+            'name' => $name,
+            'radio_equipment_id' => $radio->id,
+        ]);
+    }
+
+    private function commitToSource(Station $station, string $status): Equipment
+    {
+        $equipment = Equipment::factory()->create(['owner_user_id' => $this->user->id, 'type' => 'antenna']);
+
+        EquipmentEvent::withoutEvents(fn () => EquipmentEvent::factory()->create([
+            'equipment_id' => $equipment->id,
+            'event_id' => $this->sourceEvent->id,
+            'station_id' => $station->id,
+            'status' => $status,
+        ]));
+
+        return $equipment;
+    }
+
+    public function test_gear_returned_after_the_source_event_is_copied(): void
+    {
+        Notification::fake();
+        $station = $this->sourceStationWithRadio();
+        EquipmentEvent::where('event_id', $this->sourceEvent->id)->update(['status' => 'returned']);
+        $antenna = $this->commitToSource($station, 'returned');
+
+        $result = $this->service->cloneStations($this->sourceConfig->id, $this->targetConfig->id, [$station->id], ['copy_equipment' => true]);
+
+        $clone = Station::find($result['cloned_station_ids'][0]);
+
+        expect($result['success'])->toBeTrue()
+            ->and($result['equipment_assigned'])->toBe(2)
+            ->and($result['conflicts'])->toBe([])
+            ->and(EquipmentEvent::where('event_id', $this->targetEvent->id)->where('station_id', $clone->id)->pluck('equipment_id')->sort()->values()->all())
+            ->toBe(collect([$station->radio_equipment_id, $antenna->id])->sort()->values()->all());
+    }
+
+    public function test_primary_radio_still_committed_at_the_source_does_not_fail_the_clone(): void
+    {
+        Notification::fake();
+        $station = $this->sourceStationWithRadio();
+        $this->commitToSource($station, 'delivered');
+
+        $preview = $this->service->previewClone($this->sourceConfig->id, $this->targetConfig->id, [$station->id]);
+        $result = $this->service->cloneStations($this->sourceConfig->id, $this->targetConfig->id, [$station->id], ['copy_equipment' => true, 'skip_conflicts' => false]);
+
+        expect($preview['conflicts'])->toBe([])
+            ->and($result['success'])->toBeTrue()
+            ->and($result['errors'])->toBe([])
+            ->and($result['equipment_assigned'])->toBe(2)
+            ->and(EquipmentEvent::where('event_id', $this->targetEvent->id)->count())->toBe(2);
+    }
+
+    public function test_primary_radio_booked_at_an_overlapping_event_is_left_off_the_clone(): void
+    {
+        Notification::fake();
+        $station = $this->sourceStationWithRadio();
+        $neighbor = Event::factory()->create([
+            'event_type_id' => $this->targetEvent->event_type_id,
+            'start_time' => $this->targetEvent->start_time,
+            'end_time' => $this->targetEvent->end_time,
+        ]);
+        EquipmentEvent::withoutEvents(fn () => EquipmentEvent::factory()->create([
+            'equipment_id' => $station->radio_equipment_id,
+            'event_id' => $neighbor->id,
+            'status' => 'committed',
+        ]));
+
+        $preview = $this->service->previewClone($this->sourceConfig->id, $this->targetConfig->id, [$station->id]);
+        $result = $this->service->cloneStations($this->sourceConfig->id, $this->targetConfig->id, [$station->id], ['copy_equipment' => true]);
+
+        expect($preview['conflicts'])->toHaveCount(1)
+            ->and($preview['conflicts'][0]['equipment_id'])->toBe($station->radio_equipment_id)
+            ->and($result['conflicts'])->toBe($preview['conflicts'])
+            ->and(Station::find($result['cloned_station_ids'][0])->radio_equipment_id)->toBeNull()
+            ->and(EquipmentEvent::where('event_id', $this->targetEvent->id)->exists())->toBeFalse();
+    }
+
+    public function test_gear_committed_to_the_target_without_a_station_is_assigned_to_the_clone(): void
+    {
+        Notification::fake();
+        $station = Station::withoutEvents(fn () => Station::factory()->create([
+            'event_configuration_id' => $this->sourceConfig->id,
+            'radio_equipment_id' => null,
+        ]));
+        $antenna = $this->commitToSource($station, 'returned');
+        $waiting = EquipmentEvent::withoutEvents(fn () => EquipmentEvent::factory()->create([
+            'equipment_id' => $antenna->id,
+            'event_id' => $this->targetEvent->id,
+            'station_id' => null,
+            'status' => 'committed',
+        ]));
+
+        $result = $this->service->cloneStations($this->sourceConfig->id, $this->targetConfig->id, [$station->id], ['copy_equipment' => true]);
+
+        expect($result['equipment_assigned'])->toBe(1)
+            ->and($result['conflicts'])->toBe([])
+            ->and($waiting->fresh()->station_id)->toBe($result['cloned_station_ids'][0]);
+    }
+
+    public function test_gear_lost_at_the_source_event_is_reported_not_copied(): void
+    {
+        $station = Station::withoutEvents(fn () => Station::factory()->create([
+            'event_configuration_id' => $this->sourceConfig->id,
+            'radio_equipment_id' => null,
+        ]));
+        $this->commitToSource($station, 'lost');
+
+        $result = $this->service->cloneStations($this->sourceConfig->id, $this->targetConfig->id, [$station->id], ['copy_equipment' => true]);
+
+        expect($result['equipment_assigned'])->toBe(0)
+            ->and($result['conflicts'])->toHaveCount(1)
+            ->and($result['conflicts'][0]['reason'])->toContain('lost')
+            ->and(EquipmentEvent::where('event_id', $this->targetEvent->id)->exists())->toBeFalse();
+    }
+
+    public function test_a_name_already_used_at_the_target_is_numbered(): void
+    {
+        $station = Station::withoutEvents(fn () => Station::factory()->create([
+            'event_configuration_id' => $this->sourceConfig->id,
+            'name' => 'Phone 1',
+            'radio_equipment_id' => null,
+        ]));
+        Station::withoutEvents(fn () => Station::factory()->create([
+            'event_configuration_id' => $this->targetConfig->id,
+            'name' => 'Phone 1',
+            'radio_equipment_id' => null,
+        ]));
+
+        $result = $this->service->cloneStations($this->sourceConfig->id, $this->targetConfig->id, [$station->id]);
+
+        expect(Station::find($result['cloned_station_ids'][0])->name)->toBe('Phone 1 (2)')
+            ->and($result['warnings'])->toHaveCount(1);
     }
 }

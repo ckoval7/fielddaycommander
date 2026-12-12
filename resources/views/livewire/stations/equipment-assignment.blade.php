@@ -15,7 +15,7 @@
             <div class="flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:gap-4 text-xs sm:text-sm flex-shrink-0">
                 <span class="flex items-center gap-1.5">
                     <x-icon name="phosphor-cube" class="w-4 h-4 flex-shrink-0" />
-                    <span class="font-medium">{{ $this->assignedCount }}</span> <span class="hidden sm:inline">{{ str('item')->plural($this->assignedCount) }}</span>
+                    <span class="font-medium">{{ $this->assignedCount }}</span> <span>{{ str('item')->plural($this->assignedCount) }}</span>
                 </span>
                 @if($this->assignedTotalValue > 0)
                     <span class="flex items-center gap-1.5">
@@ -64,7 +64,7 @@
         >
         <x-card>
             <x-slot:title>
-                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div class="flex flex-col gap-1">
                     <div class="flex items-center gap-2">
                         <x-icon name="phosphor-check-circle" class="w-5 h-5 text-success flex-shrink-0" />
                         <span>Assigned to Station</span>
@@ -82,7 +82,7 @@
                         Primary Radio
                     </div>
                     <div class="bg-base-200 rounded-lg p-2 sm:p-3 border border-base-300">
-                        <div class="flex flex-col sm:flex-row sm:items-start gap-3">
+                        <div class="flex items-start gap-3">
                             <div class="p-2 rounded-lg bg-primary/10 flex-shrink-0">
                                 <x-icon name="phosphor-radio" class="w-5 h-5 text-primary" />
                             </div>
@@ -134,7 +134,7 @@
                                     }, 300);
                                 "
                             >
-                                <div class="flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-3">
+                                <div class="flex items-start gap-2 sm:gap-3">
                                     <div class="p-2 rounded-lg bg-base-200 flex-shrink-0">
                                         <x-icon :name="$this->getTypeIcon($commitment->equipment->type)" class="w-5 h-5" />
                                     </div>
@@ -206,8 +206,8 @@
             </x-slot:title>
 
             {{-- Filters --}}
-            <div class="mb-4 space-y-3">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="@container mb-4 space-y-3">
+                <div class="grid grid-cols-1 @md:grid-cols-2 gap-3">
                     <x-input
                         wire:model.live.debounce.300ms="searchQuery"
                         placeholder="Search make/model..."
@@ -244,11 +244,11 @@
 
             {{-- Tabs: Committed to Event / All Catalog --}}
             <x-tabs wire:model="availableTab">
-                <x-tab name="committed" label="Committed to Event" icon="phosphor-calendar">
-                    <div class="mt-4 space-y-2 max-h-96 overflow-y-auto pr-2">
+                <x-tab name="committed" label="Committed" icon="phosphor-calendar">
+                    <div class="mt-4 space-y-2 lg:max-h-96 lg:overflow-y-auto lg:pr-2">
                         @forelse($this->eventCommittedEquipment as $commitment)
                             <div
-                                class="bg-base-100 border border-base-300 rounded-lg p-2 sm:p-3 hover:shadow-md transition-all duration-200 cursor-grab active:cursor-grabbing focus:ring-2 focus:ring-primary focus:outline-none"
+                                class="bg-base-100 border border-base-300 rounded-lg @container p-2 sm:p-3 hover:shadow-md transition-all duration-200 cursor-grab active:cursor-grabbing focus:ring-2 focus:ring-primary focus:outline-none"
                                 wire:key="committed-{{ $commitment->id }}"
                                 draggable="true"
                                 x-data="{ isDragging: false }"
@@ -272,7 +272,7 @@
                                     }, 50);
                                 "
                             >
-                                <div class="flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-3">
+                                <div class="flex flex-wrap items-start gap-2 sm:gap-3">
                                     @if($commitment->equipment->photo_path)
                                         <img
                                             src="{{ Storage::url($commitment->equipment->photo_path) }}"
@@ -310,7 +310,7 @@
                                             label="Assign"
                                             aria-label="Assign {{ $commitment->equipment->make }} {{ $commitment->equipment->model }}"
                                             icon="phosphor-plus"
-                                            class="btn-primary btn-sm w-full sm:w-auto min-h-[2.75rem] sm:min-h-[1.75rem] flex-shrink-0"
+                                            class="btn-primary btn-sm w-full @md:w-auto min-h-[2.75rem] sm:min-h-[1.75rem] flex-shrink-0"
                                             wire:click="assignEquipment({{ $commitment->equipment->id }}, false)"
                                             wire:loading.attr="disabled"
                                             wire:target="assignEquipment"
@@ -335,10 +335,10 @@
                 </x-tab>
 
                 <x-tab name="catalog" label="Equipment Catalog" icon="phosphor-archive">
-                    <div class="mt-4 space-y-2 max-h-96 overflow-y-auto pr-2">
+                    <div class="mt-4 space-y-2 lg:max-h-96 lg:overflow-y-auto lg:pr-2">
                         @forelse($this->catalogEquipment as $equipment)
                             <div
-                                class="bg-base-100 border border-base-300 rounded-lg p-2 sm:p-3 hover:shadow-md transition-all duration-200 cursor-grab active:cursor-grabbing focus:ring-2 focus:ring-primary focus:outline-none"
+                                class="bg-base-100 border border-base-300 rounded-lg @container p-2 sm:p-3 hover:shadow-md transition-all duration-200 cursor-grab active:cursor-grabbing focus:ring-2 focus:ring-primary focus:outline-none"
                                 wire:key="catalog-{{ $equipment->id }}"
                                 draggable="true"
                                 x-data="{ isDragging: false }"
@@ -362,7 +362,7 @@
                                     }, 50);
                                 "
                             >
-                                <div class="flex flex-col lg:flex-row lg:items-start gap-2 lg:gap-3">
+                                <div class="flex flex-wrap items-start gap-2 sm:gap-3">
                                     @if($equipment->photo_path)
                                         <img
                                             src="{{ Storage::url($equipment->photo_path) }}"
@@ -375,16 +375,16 @@
                                         </div>
                                     @endif
                                     <div class="flex-1 min-w-0">
-                                        <div class="font-medium truncate text-sm lg:text-base">
+                                        <div class="font-medium truncate text-sm sm:text-base">
                                             {{ $equipment->make }} {{ $equipment->model }}
                                         </div>
-                                        <div class="flex flex-wrap items-center gap-2 mt-1 text-xs lg:text-sm">
-                                            <x-badge value="{{ ucfirst($equipment->type) }}" class="badge-xs lg:badge-sm badge-ghost" />
+                                        <div class="flex flex-wrap items-center gap-2 mt-1 text-xs sm:text-sm">
+                                            <x-badge value="{{ ucfirst($equipment->type) }}" class="badge-xs sm:badge-sm badge-ghost" />
                                             <span class="text-base-content/70">
                                                 {{ $this->getOwnerDisplay($equipment) }}
                                             </span>
                                             @if($equipment->power_output_watts)
-                                                <x-badge value="{{ $equipment->power_output_watts }}W" class="badge-xs lg:badge-sm badge-warning badge-outline" />
+                                                <x-badge value="{{ $equipment->power_output_watts }}W" class="badge-xs sm:badge-sm badge-warning badge-outline" />
                                             @endif
                                         </div>
                                         @if($equipment->bands->count() > 0)
@@ -403,7 +403,7 @@
                                             label="Commit & Assign"
                                             aria-label="Commit and assign {{ $equipment->make }} {{ $equipment->model }}"
                                             icon="phosphor-plus"
-                                            class="btn-success btn-sm w-full lg:w-auto min-h-[2.75rem] lg:min-h-[1.75rem] flex-shrink-0"
+                                            class="btn-success btn-sm w-full @md:w-auto min-h-[2.75rem] sm:min-h-[1.75rem] flex-shrink-0"
                                             wire:click="assignEquipment({{ $equipment->id }}, true)"
                                             wire:loading.attr="disabled"
                                             wire:target="assignEquipment"
@@ -636,7 +636,7 @@
             <x-icon name="phosphor-lightbulb" class="w-5 h-5 text-info flex-shrink-0 mt-0.5" />
             <div class="flex-1 min-w-0">
                 <div class="font-medium text-sm">Typical station equipment</div>
-                <ul class="mt-1 text-xs sm:text-sm text-base-content/70 columns-2 gap-x-6 list-disc list-inside">
+                <ul class="mt-1 text-xs sm:text-sm text-base-content/70 sm:columns-2 gap-x-6 list-disc list-inside">
                     <li>Power Supply</li>
                     <li>Antenna & Feedline</li>
                     <li>Mic / CW Key</li>

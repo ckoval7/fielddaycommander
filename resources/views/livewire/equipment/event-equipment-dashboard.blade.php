@@ -6,10 +6,10 @@
     <x-slot:title>Equipment - {{ $event->name }}</x-slot:title>
 
     {{-- Page Header --}}
-    <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-        <div class="flex-1">
+    <div class="flex flex-col gap-4 2xl:flex-row 2xl:items-start 2xl:justify-between">
+        <div class="flex-1 min-w-0">
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mb-2">
-                <h1 class="text-3xl font-bold">Equipment Dashboard</h1>
+                <h1 class="text-2xl sm:text-3xl font-bold">Equipment Dashboard</h1>
                 <x-badge value="{{ $event->name }}" class="badge-outline" />
             </div>
             <p class="text-base-content/60">
@@ -220,7 +220,14 @@
                 {{-- Equipment List --}}
                 <x-card title="All Equipment ({{ $this->filteredCommitments->count() }})" shadow separator>
                     @if($this->filteredCommitments->count() > 0)
-                        <div class="overflow-x-auto">
+                        <div class="md:hidden divide-y divide-base-300">
+                            @foreach($this->filteredCommitments as $commitment)
+                                <div wire:key="commitment-card-{{ $commitment->id }}">
+                                    @include('livewire.equipment.partials.commitment-card', ['commitment' => $commitment, 'showOwner' => true, 'showStation' => true])
+                                </div>
+                            @endforeach
+                        </div>
+                        <div class="hidden md:block overflow-x-auto">
                             <table class="table table-zebra">
                                 <thead>
                                     <tr>
@@ -279,46 +286,20 @@
 
                                             {{-- Status --}}
                                             <td>
-                                                @php
-                                                    $statusClasses = match($commitment->status) {
-                                                        'committed' => 'badge-info',
-                                                        'delivered' => 'badge-success',
-                                                        'returned' => 'badge-neutral',
-                                                        'cancelled' => 'badge-error',
-                                                        'lost' => 'badge-error',
-                                                        'damaged' => 'badge-error',
-                                                        default => 'badge-ghost'
-                                                    };
-                                                    $statusIcon = match($commitment->status) {
-                                                        'committed' => 'phosphor-clipboard-text',
-                                                        'delivered' => 'phosphor-truck',
-                                                        'returned' => 'phosphor-check-circle',
-                                                        'cancelled' => 'phosphor-x-circle',
-                                                        'lost' => 'phosphor-warning',
-                                                        'damaged' => 'phosphor-warning',
-                                                        default => 'phosphor-question'
-                                                    };
-                                                @endphp
-                                                <div class="flex items-center gap-2">
-                                                    <x-icon :name="$statusIcon" class="w-4 h-4" />
-                                                    <x-badge
-                                                        value="{{ ucfirst(str_replace('_', ' ', $commitment->status)) }}"
-                                                        class="{{ $statusClasses }}"
-                                                    />
-                                                </div>
+                                                @include('livewire.equipment.partials.commitment-status-badge', ['commitment' => $commitment])
                                             </td>
 
                                             {{-- Station --}}
                                             <td>
                                                 @if($commitment->station)
-                                                    <span class="badge badge-primary badge-sm">
+                                                    <span class="badge badge-primary badge-sm whitespace-nowrap">
                                                         {{ $commitment->station->name }}
                                                         @if($commitment->station->is_gota)
                                                             (GOTA)
                                                         @endif
                                                     </span>
                                                 @elseif($primaryRadioStation = $this->primaryRadioStations->get($commitment->equipment_id))
-                                                    <span class="badge badge-primary badge-outline badge-sm" title="Primary radio">
+                                                    <span class="badge badge-primary badge-outline badge-sm whitespace-nowrap" title="Primary radio">
                                                         {{ $primaryRadioStation->name }}
                                                         @if($primaryRadioStation->is_gota)
                                                             (GOTA)
@@ -373,7 +354,7 @@
                     @if($this->recentActivity->count() > 0)
                         <div class="space-y-3">
                             @foreach($this->recentActivity->take(10) as $activity)
-                                <div class="flex items-center gap-4 p-2 rounded hover:bg-base-200/50">
+                                <div class="flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-1 p-2 rounded hover:bg-base-200/50">
                                     <div class="flex-shrink-0">
                                         @php
                                             $statusIcon = match($activity->status) {
@@ -406,7 +387,7 @@
                                             @endif
                                         </div>
                                     </div>
-                                    <div class="text-sm text-base-content/60">
+                                    <div class="w-full sm:w-auto shrink-0 pl-10 sm:pl-0 text-sm text-base-content/60">
                                         {{ $activity->status_changed_at?->diffForHumans() }}
                                     </div>
                                 </div>
@@ -443,8 +424,15 @@
                                 </div>
                             </x-slot:title>
 
-                            <div class="overflow-x-auto">
-                                <table class="table table-xs">
+                            <div class="md:hidden divide-y divide-base-300">
+                                @foreach($ownerGroup['items'] as $commitment)
+                                    <div wire:key="owner-card-{{ $ownerGroup['owner_id'] ?? 'unknown' }}-{{ $commitment->id }}">
+                                        @include('livewire.equipment.partials.commitment-card', ['commitment' => $commitment, 'showStation' => true])
+                                    </div>
+                                @endforeach
+                            </div>
+                            <div class="hidden md:block overflow-x-auto">
+                                <table class="table table-sm">
                                     <thead>
                                         <tr>
                                             <th scope="col">Equipment</th>
@@ -477,31 +465,7 @@
                                                 </td>
                                                 <td class="text-sm">{{ ucfirst(str_replace('_', ' ', $commitment->equipment->type)) }}</td>
                                                 <td>
-                                                    @php
-                                                        $statusClasses = match($commitment->status) {
-                                                            'committed' => 'badge-info',
-                                                            'delivered' => 'badge-success',
-                                                            'returned' => 'badge-neutral',
-                                                            'cancelled', 'lost', 'damaged' => 'badge-error',
-                                                            default => 'badge-ghost'
-                                                        };
-                                                        $statusIcon = match($commitment->status) {
-                                                            'committed' => 'phosphor-clipboard-text',
-                                                            'delivered' => 'phosphor-truck',
-                                                            'returned' => 'phosphor-check-circle',
-                                                            'cancelled' => 'phosphor-x-circle',
-                                                            'lost' => 'phosphor-warning',
-                                                            'damaged' => 'phosphor-warning',
-                                                            default => 'phosphor-question'
-                                                        };
-                                                    @endphp
-                                                    <div class="flex items-center gap-2">
-                                                        <x-icon :name="$statusIcon" class="w-4 h-4" />
-                                                        <x-badge
-                                                            value="{{ ucfirst(str_replace('_', ' ', $commitment->status)) }}"
-                                                            class="{{ $statusClasses }} badge-sm"
-                                                        />
-                                                    </div>
+                                                    @include('livewire.equipment.partials.commitment-status-badge', ['commitment' => $commitment, 'size' => 'badge-sm'])
                                                 </td>
                                                 <td>
                                                     @if($commitment->station)
@@ -516,7 +480,7 @@
                                                     <td class="text-right">
                                                         <x-button
                                                             icon="phosphor-arrow-clockwise"
-                                                            class="btn-xs btn-ghost"
+                                                            class="btn-sm btn-ghost"
                                                             wire:click="openStatusModal({{ $commitment->id }})"
                                                             title="Change Status" aria-label="Change status for {{ $commitment->equipment->make }} {{ $commitment->equipment->model }}"
                                                         />
@@ -565,31 +529,7 @@
                                                 </div>
                                             </div>
                                             <div class="flex-shrink-0 ml-2">
-                                                @php
-                                                    $statusClasses = match($commitment->status) {
-                                                        'committed' => 'badge-info',
-                                                        'delivered' => 'badge-success',
-                                                        'returned' => 'badge-neutral',
-                                                        'cancelled', 'lost', 'damaged' => 'badge-error',
-                                                        default => 'badge-ghost'
-                                                    };
-                                                    $statusIcon = match($commitment->status) {
-                                                        'committed' => 'phosphor-clipboard-text',
-                                                        'delivered' => 'phosphor-truck',
-                                                        'returned' => 'phosphor-check-circle',
-                                                        'cancelled' => 'phosphor-x-circle',
-                                                        'lost' => 'phosphor-warning',
-                                                        'damaged' => 'phosphor-warning',
-                                                        default => 'phosphor-question'
-                                                    };
-                                                @endphp
-                                                <div class="flex items-center gap-2">
-                                                    <x-icon :name="$statusIcon" class="w-4 h-4" />
-                                                    <x-badge
-                                                        value="{{ ucfirst(str_replace('_', ' ', $commitment->status)) }}"
-                                                        class="{{ $statusClasses }} badge-sm"
-                                                    />
-                                                </div>
+                                                @include('livewire.equipment.partials.commitment-status-badge', ['commitment' => $commitment, 'size' => 'badge-sm'])
                                             </div>
                                         </div>
                                     @endforeach
@@ -630,8 +570,15 @@
                                 </div>
                             </x-slot:title>
 
-                            <div class="overflow-x-auto">
-                                <table class="table table-xs">
+                            <div class="md:hidden divide-y divide-base-300">
+                                @foreach($stationGroup['items'] as $commitment)
+                                    <div wire:key="station-card-{{ $stationGroup['station_id'] ?? 'unassigned' }}-{{ $commitment->id }}">
+                                        @include('livewire.equipment.partials.commitment-card', ['commitment' => $commitment, 'showOwner' => true])
+                                    </div>
+                                @endforeach
+                            </div>
+                            <div class="hidden md:block overflow-x-auto">
+                                <table class="table table-sm">
                                     <thead>
                                         <tr>
                                             <th scope="col">Equipment</th>
@@ -660,37 +607,13 @@
                                                 <td class="text-sm">{{ ucfirst(str_replace('_', ' ', $commitment->equipment->type)) }}</td>
                                                 <td class="text-sm">{{ $commitment->equipment->owner_name }}</td>
                                                 <td>
-                                                    @php
-                                                        $statusClasses = match($commitment->status) {
-                                                            'committed' => 'badge-info',
-                                                            'delivered' => 'badge-success',
-                                                            'returned' => 'badge-neutral',
-                                                            'cancelled', 'lost', 'damaged' => 'badge-error',
-                                                            default => 'badge-ghost'
-                                                        };
-                                                        $statusIcon = match($commitment->status) {
-                                                            'committed' => 'phosphor-clipboard-text',
-                                                            'delivered' => 'phosphor-truck',
-                                                            'returned' => 'phosphor-check-circle',
-                                                            'cancelled' => 'phosphor-x-circle',
-                                                            'lost' => 'phosphor-warning',
-                                                            'damaged' => 'phosphor-warning',
-                                                            default => 'phosphor-question'
-                                                        };
-                                                    @endphp
-                                                    <div class="flex items-center gap-2">
-                                                        <x-icon :name="$statusIcon" class="w-4 h-4" />
-                                                        <x-badge
-                                                            value="{{ ucfirst(str_replace('_', ' ', $commitment->status)) }}"
-                                                            class="{{ $statusClasses }} badge-sm"
-                                                        />
-                                                    </div>
+                                                    @include('livewire.equipment.partials.commitment-status-badge', ['commitment' => $commitment, 'size' => 'badge-sm'])
                                                 </td>
                                                 @if($this->canManage)
                                                     <td class="text-right">
                                                         <x-button
                                                             icon="phosphor-arrow-clockwise"
-                                                            class="btn-xs btn-ghost"
+                                                            class="btn-sm btn-ghost"
                                                             wire:click="openStatusModal({{ $commitment->id }})"
                                                             title="Change Status" aria-label="Change status for {{ $commitment->equipment->make }} {{ $commitment->equipment->model }}"
                                                         />
