@@ -28,14 +28,33 @@ Props from controller:
 --}}
 
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-theme="{{ session('theme', 'light') }}" data-reload-on-session-expiry>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-theme="{{ in_array($theme, ['dark', 'light'], true) ? $theme : session('theme', 'light') }}" data-reload-on-session-expiry>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <x-reverb-config-meta />
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title }} - {{ config('app.name') }}</title>
+    @if($description)
+        <meta name="description" content="{{ $description }}">
+    @endif
 
+    @if($theme !== null)
+        <meta name="theme-override" content="{{ $theme }}">
+        <script>
+            (() => {
+                const override = document.querySelector('meta[name="theme-override"]').content;
+                const system = window.matchMedia('(prefers-color-scheme: dark)');
+                const apply = () => {
+                    document.documentElement.dataset.theme = override === 'auto'
+                        ? (system.matches ? 'dark' : 'light')
+                        : override;
+                };
+                apply();
+                if (override === 'auto') system.addEventListener('change', apply);
+            })();
+        </script>
+    @endif
     <x-silence-livewire-rejections />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
@@ -154,7 +173,7 @@ Props from controller:
                     @foreach($widgets as $widget)
                         <div
                             class="tv-widget-item"
-                            style="--tv-col-span: {{ $widget['col_span'] }}; --tv-row-span: {{ $widget['row_span'] }};"
+                            style="--tv-col: {{ $widget['grid_column'] }}; --tv-row: {{ $widget['grid_row'] }}; --tv-col-span: {{ $widget['col_span'] }}; --tv-row-span: {{ $widget['row_span'] }};"
                         >
                             {{-- Render Widget Component in TV size --}}
                             @switch($widget['type'])
@@ -280,7 +299,7 @@ Props from controller:
         .tv-dashboard.kiosk-mode {
             position: fixed;
             inset: 0;
-            overflow: hidden;
+            overflow: auto;
         }
 
         .tv-dashboard-content {
@@ -292,15 +311,15 @@ Props from controller:
         .tv-widget-grid {
             display: grid;
             grid-template-columns: repeat(var(--tv-columns), minmax(0, 1fr));
-            grid-template-rows: repeat(var(--tv-rows), minmax(0, 1fr));
-            gap: 1.5rem;
+            grid-template-rows: repeat(var(--tv-rows), minmax(3rem, 1fr));
+            gap: clamp(0.375rem, 1vw, 1.5rem);
             width: 100%;
             height: 100%;
         }
 
         .tv-widget-item {
-            grid-column: span var(--tv-col-span) / span var(--tv-col-span);
-            grid-row: span var(--tv-row-span) / span var(--tv-row-span);
+            grid-column: var(--tv-col) / span var(--tv-col-span);
+            grid-row: var(--tv-row) / span var(--tv-row-span);
             display: flex;
             flex-direction: column;
             min-height: 0;

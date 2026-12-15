@@ -376,3 +376,11 @@ For technical issues:
 
 **Last Updated**: 2026-02-07
 **Version**: 1.0
+
+## Saved dashboards on a TV
+
+Choose **Open in Kiosk Mode** on the operator dashboard to open the currently displayed board in a new tab. **Manage Dashboards** also offers **Open in TV Mode** for each saved board. Press **F** to toggle fullscreen. Reload the TV tab after editing the layout.
+
+Example: `/dashboard/tv?kiosk=1&dashboard=42&theme=dark&columns=4` (replace `42` with your dashboard ID). `theme` accepts `dark`, `light`, or `auto` (system appearance); omit it to keep your existing theme. `columns` accepts integers from 1 to 12 and defaults to six for saved boards. Narrow screens stack widgets, and very tall layouts may scroll.
+
+Saved boards require the owner's signed-in session. A kiosk URL does not grant access to anyone else. `/dashboard/tv?kiosk=1` still opens the public preset without signing in.

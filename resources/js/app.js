@@ -28,12 +28,14 @@ globalThis.Chart = Chart;
 globalThis.stampQueuedSessions = stampQueuedSessions;
 
 // Set initial theme on page load (this is redundant with inline script but kept for fallback)
-let theme = localStorage.getItem('theme');
-if (!theme) {
-    theme = 'light';
-    localStorage.setItem('theme', theme);
+if (!document.querySelector('meta[name="theme-override"]')) {
+    let theme = localStorage.getItem('theme');
+    if (!theme) {
+        theme = 'light';
+        localStorage.setItem('theme', theme);
+    }
+    document.documentElement.dataset.theme = theme;
 }
-document.documentElement.dataset.theme = theme;
 
 // Register Alpine.js components before Alpine starts
 document.addEventListener('alpine:init', () => {

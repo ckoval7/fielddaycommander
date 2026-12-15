@@ -65,6 +65,14 @@ Props from controller:
                     />
                 @endif
 
+                <x-button
+                    label="Open in Kiosk Mode"
+                    class="btn-outline btn-sm min-h-[2.75rem] sm:min-h-[1.75rem]"
+                    :link="route('dashboard.tv', ['kiosk' => 1, 'dashboard' => $dashboard->id], false)"
+                    target="_blank"
+                    rel="noopener"
+                />
+
                 @unless(\App\Support\StationMode::isActive())
                 {{-- Edit Layout Button --}}
                 <x-button

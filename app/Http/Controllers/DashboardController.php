@@ -11,8 +11,11 @@ use App\Models\EquipmentEvent;
 use App\Models\Event;
 use App\Services\DashboardService;
 use App\Services\EventContextService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -142,53 +145,88 @@ class DashboardController extends Controller
         return view('public-landing');
     }
 
-    /**
-     * Display the public TV dashboard.
-     *
-     * Loads the static TV dashboard configuration from the config file and
-     * sizes a fixed grid from the visible widgets' column/row spans so the
-     * whole board fits one screen. Handles optional kiosk mode via ?kiosk=1.
-     */
-    public function tv(Request $request): View
+    /** Display a public preset or an authenticated user's own TV dashboard. */
+    public function tv(Request $request): Response|RedirectResponse
     {
-        $tvConfig = config('dashboard.default_dashboards.tv');
-        $columns = max(1, (int) ($tvConfig['columns'] ?? 5));
+        $query = $request->query();
+        $custom = array_key_exists('dashboard', $query);
+        if ($custom && ! $request->user()) {
+            return redirect()->guest(route('login'))->header('Cache-Control', 'private, no-store');
+        }
 
+        $validator = Validator::make($query, [
+            'dashboard' => ['sometimes', 'required', 'integer', 'min:1'],
+            'columns' => ['sometimes', 'required', 'integer', 'between:1,12'],
+            'theme' => ['sometimes', 'required', 'string', 'in:dark,light,auto'],
+        ]);
+        abort_if($validator->fails(), 422, $validator->errors()->first());
+        $options = $validator->validated();
+
+        if ($custom) {
+            $dashboard = Dashboard::query()->forUser($request->user())->findOrFail($options['dashboard']);
+            $tvConfig = [
+                'title' => $dashboard->title,
+                'description' => $dashboard->description,
+                'layout_type' => $dashboard->layout_type,
+                'widgets' => $dashboard->config,
+            ];
+        } else {
+            $tvConfig = config('dashboard.default_dashboards.tv');
+        }
+        $columns = (int) ($options['columns'] ?? $tvConfig['columns'] ?? 6);
         $widgets = collect($tvConfig['widgets'])
             ->filter(fn (array $widget): bool => $widget['visible'] ?? true)
-            ->sortBy('order')
-            ->map(fn (array $widget): array => [
-                ...$widget,
-                'col_span' => $this->tvSpan($widget, 'col_span', $columns),
-                'row_span' => $this->tvSpan($widget, 'row_span'),
-            ])
-            ->values();
+            ->sortBy('order')->values();
 
-        $occupiedCells = $widgets->sum(fn (array $widget): int => $widget['col_span'] * $widget['row_span']);
+        // Sparse row-major placement: never backfill ahead of an earlier widget.
+        $occupied = [];
+        $cursor = 0;
+        $rows = 1;
+        $widgets = $widgets->map(function (array $widget) use ($columns, &$occupied, &$cursor, &$rows): array {
+            $width = min($columns, max(1, (int) ($widget['col_span'] ?? 1)));
+            $height = max(1, (int) ($widget['row_span'] ?? 1));
+            while (true) {
+                $row = intdiv($cursor, $columns);
+                $col = $cursor % $columns;
+                if ($col + $width <= $columns) {
+                    for ($y = $row; $y < $row + $height; $y++) {
+                        for ($x = $col; $x < $col + $width; $x++) {
+                            if (isset($occupied[$y][$x])) {
+                                $cursor++;
 
-        return view('dashboard.tv', [
+                                continue 3;
+                            }
+                        }
+                    }
+                    break;
+                }
+                $cursor += $columns - $col;
+            }
+            for ($y = $row; $y < $row + $height; $y++) {
+                for ($x = $col; $x < $col + $width; $x++) {
+                    $occupied[$y][$x] = true;
+                }
+            }
+            $cursor += $width;
+            $rows = max($rows, $row + $height);
+
+            return [...$widget, 'col_span' => $width, 'row_span' => $height,
+                'grid_column' => $col + 1, 'grid_row' => $row + 1];
+        });
+
+        $response = response()->view('dashboard.tv', [
             'title' => $tvConfig['title'],
             'description' => $tvConfig['description'],
             'layout_type' => $tvConfig['layout_type'],
             'widgets' => $widgets,
             'columns' => $columns,
-            'rows' => max(1, (int) ceil($occupiedCells / $columns)),
+            'rows' => $rows,
+            'theme' => $options['theme'] ?? null,
             'kiosk' => $request->boolean('kiosk', false),
             'kioskShortcut' => strtolower((string) config('dashboard.kiosk.shortcut', 'f')),
             'showKioskHint' => (bool) config('dashboard.kiosk.show_exit_hint', true),
         ]);
-    }
 
-    /**
-     * Resolve a TV widget's column or row span, clamped to at least 1 (and to
-     * the grid width for columns).
-     *
-     * @param  array<string, mixed>  $widget
-     */
-    protected function tvSpan(array $widget, string $key, ?int $max = null): int
-    {
-        $span = max(1, (int) ($widget[$key] ?? 1));
-
-        return $max === null ? $span : min($span, $max);
+        return $custom ? $response->header('Cache-Control', 'private, no-store') : $response;
     }
 }
