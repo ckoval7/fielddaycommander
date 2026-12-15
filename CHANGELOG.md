@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Open a saved dashboard in TV kiosk mode from its header or Manage Dashboards. Choose a light, dark, or system theme and adjust the grid width for your display. Saved layouts remain private to their owners.
+
 ## 26.12.2 - 2026-12-12
 
 ### Added

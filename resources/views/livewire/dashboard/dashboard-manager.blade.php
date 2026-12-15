@@ -112,6 +112,14 @@
 
                                     {{-- Actions --}}
                                     <div class="flex flex-col gap-2 shrink-0">
+                                        <x-button
+                                            label="Open in TV Mode"
+                                            class="btn-sm btn-ghost"
+                                            :link="route('dashboard.tv', ['kiosk' => 1, 'dashboard' => $dashboard->id], false)"
+                                            target="_blank"
+                                            rel="noopener"
+                                        />
+
                                         @if(!$dashboard->is_default)
                                             <x-button
                                                 label="Set as Default"

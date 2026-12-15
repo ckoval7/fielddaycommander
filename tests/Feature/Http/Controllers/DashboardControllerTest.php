@@ -64,6 +64,22 @@ test('index loads user default dashboard', function () {
     $response->assertViewHas('widgets', collect($dashboard->config));
 });
 
+test('operator dashboard opens the selected board in a new kiosk tab', function () {
+    createActiveEvent();
+    $user = User::factory()->create();
+    Dashboard::factory()->for($user)->create(['is_default' => true]);
+    $selected = Dashboard::factory()->for($user)->create(['is_default' => false]);
+
+    $response = $this->actingAs($user)->get(route('dashboard', ['dashboard' => $selected->id]))->assertOk();
+    $dom = new DOMDocument;
+    @$dom->loadHTML($response->getContent());
+    $link = (new DOMXPath($dom))->query('//a[contains(normalize-space(.), "Open in Kiosk Mode")]')->item(0);
+    expect($link)->not->toBeNull();
+    expect($link->getAttribute('href'))->toBe(route('dashboard.tv', ['kiosk' => 1, 'dashboard' => $selected->id], false))
+        ->and($link->getAttribute('target'))->toBe('_blank')
+        ->and($link->getAttribute('rel'))->toContain('noopener');
+});
+
 test('index creates default dashboard for new user', function () {
     createActiveEvent();
     $user = User::factory()->create();
