@@ -13,6 +13,10 @@
 # a container.
 # FrankenPHP, WinSW and the Microsoft Visual C++ runtime are downloaded and
 # checked against the SHA-256 sums below.
+#
+# With SIGNING_TOKEN set, as in the Windows installer workflow, it signs every
+# bundled program and DLL that isn't signed yet, then the uninstaller and the
+# installer, through windows/sign-windows.sh. Signing needs makensis installed.
 set -euo pipefail
 
 # Same FrankenPHP as deploy.sh and the Dockerfile. Its Windows build bundles
@@ -42,9 +46,10 @@ repo=$(cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$repo"
 
 version=$(tr -d '[:space:]' < VERSION)
-# Windows wants four numbers: 26.11.1 becomes 26.11.1.0.
-case $version in
-    [0-9]*.[0-9]*.[0-9]*) numeric="$version.0" ;;
+# Windows wants four numbers: 26.11.1 becomes 26.11.1.0, and so does
+# 26.11.1-dev.
+case ${version%%-*} in
+    [0-9]*.[0-9]*.[0-9]*) numeric="${version%%-*}.0" ;;
     *) numeric="0.0.0.0" ;;
 esac
 
@@ -68,6 +73,15 @@ download() {
         exit 1
     fi
 }
+
+signing=
+if [[ -n ${SIGNING_TOKEN:-} ]]; then
+    if ! command -v makensis >/dev/null 2>&1; then
+        echo "Signing needs makensis installed, not the container." >&2
+        exit 1
+    fi
+    signing=1
+fi
 
 rm -rf "$stage"
 mkdir -p "$stage" "$downloads" "$repo/dist"
@@ -140,9 +154,36 @@ done
 cp -r windows/tools "$stage/tools"
 cp -r LICENSES "$stage/LICENSES"
 
+# has_signature FILE: true if the Windows program or DLL carries a signature,
+# meaning its PE certificate table isn't empty.
+has_signature() {
+    local pe magic table
+    pe=$(od -An -tu4 -j60 -N4 "$1" | tr -d ' ')
+    magic=$(od -An -tu2 -j$((pe + 24)) -N2 "$1" | tr -d ' ')
+    # The certificate table is the fifth data directory, after the optional
+    # header's fixed part: 96 bytes for 32-bit (PE32), 112 for 64-bit (PE32+).
+    if [[ $magic == 523 ]]; then table=$((pe + 24 + 112 + 32)); else table=$((pe + 24 + 96 + 32)); fi
+    [[ $(od -An -tu4 -j$((table + 4)) -N4 "$1" | tr -d ' ') != 0 ]]
+}
+
+if [[ -n $signing ]]; then
+    # FrankenPHP, PHP, WinSW and Symfony's hiddeninput.exe come unsigned.
+    # Files that are already signed, like Microsoft's runtime DLLs, keep their
+    # own signature.
+    unsigned=()
+    while IFS= read -r -d '' file; do
+        has_signature "$file" || unsigned+=("$file")
+    done < <(find "$stage" -type f \( -iname '*.exe' -o -iname '*.dll' \) -print0)
+    log "Signing ${#unsigned[@]} bundled programs and DLLs"
+    windows/sign-windows.sh "${unsigned[@]}"
+fi
+
 log "Building the installer"
 nsis_args=(-V2 -NOCD "-DVERSION=$version" "-DNUMERIC_VERSION=$numeric"
     "-DSTAGE=build/windows-installer" "-DOUT_FILE=dist/$(basename "$out")" windows/installer/server.nsi)
+if [[ -n $signing ]]; then
+    nsis_args=(-DSIGN=windows/sign-windows.sh "${nsis_args[@]}")
+fi
 if command -v makensis >/dev/null 2>&1; then
     makensis "${nsis_args[@]}"
 else

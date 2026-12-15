@@ -29,6 +29,14 @@ SetCompressor /SOLID lzma
   !error "Build with windows/build-installer.sh"
 !endif
 
+; windows/build-installer.sh passes SIGN when it can sign, as in the release
+; workflow. The uninstaller is signed before it's packed, and the installer
+; once it's written.
+!ifdef SIGN
+  !uninstfinalize '${SIGN} "%1"' = 0
+  !finalize '${SIGN} "%1"' = 0
+!endif
+
 Name "${PRODUCT}"
 OutFile "${OUT_FILE}"
 InstallDir "$PROGRAMFILES64\${PRODUCT}"

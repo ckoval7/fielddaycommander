@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Starting with the next release, when you run the Field Day Commander Windows server installer (`field-day-commander-server-setup.exe`), Windows SmartScreen and the administrator (UAC) prompt will show Corey Koval as a verified publisher instead of "Unknown publisher". The installer and uninstaller will be code-signed through Microsoft's Azure Artifact Signing. The programs the installer puts on your computer will be signed too, including FrankenPHP, PHP and its DLLs, and the WinSW service wrapper. Earlier installers stay unsigned.
+
 ## 26.12.2 - 2026-12-12
 
 ### Added
