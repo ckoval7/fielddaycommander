@@ -4,8 +4,8 @@ Operate from home, a park, or your vehicle and add your score to your club's ARR
 
 ## For Club Managers
 
-1. If you can edit events, open the club's ARRL Field Day event dashboard and tap **Members at home**. Set **Club Name** on the event form first if it's blank.
-2. On **Members operating from home**, turn on **Let members score for the club from home**. If you want to review entries first, turn on **Approve each member before their score counts**. Tap **Save**.
+1. Enter **Club Name** on the club's ARRL Field Day event form if it's blank. Use the **Members Operating From Home** card on that form, or open **Members at home** from the event dashboard once the club name is saved.
+2. In either place, turn on **Let members score for the club from home**. If you want to review entries first, turn on **Approve each member before their score counts**. Save your changes. When editing the event with home scoring on, you can follow the card's **Members at home** link to find the join link.
 3. Share the join link or QR code with your members. Use an address they can reach over the internet from outside the club's network. Relay also requires HTTPS. **Make a new link** replaces the link and QR code, and the old ones stop working.
 
 Use **Approve** on the member list to add an entry to the app's club total, **Remove from total** to take it out, or **Open** to see the entry. Managers get a notification when someone joins. You can toggle **Members Operating From Home** in your profile's notification settings.
