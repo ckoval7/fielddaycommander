@@ -51,6 +51,19 @@ test('operators cannot open the page', function () {
         ->assertForbidden();
 });
 
+test('sits under External Loggers in the sidebar instead of having its own entry', function () {
+    $response = $this->actingAs($this->manager)
+        ->get(route('admin.world-radio-league'))
+        ->assertOk();
+
+    $html = $response->getContent();
+    $sidebarLink = '/<a[^>]*class="[^"]*mary-active-menu[^"]*"[^>]*href="'.preg_quote(route('admin.external-loggers'), '/').'"/s';
+    $sidebarLinkReversed = '/<a[^>]*href="'.preg_quote(route('admin.external-loggers'), '/').'"[^>]*class="[^"]*mary-active-menu/s';
+
+    expect(preg_match($sidebarLink, $html) || preg_match($sidebarLinkReversed, $html))->toBeTrue()
+        ->and(substr_count($html, 'href="'.route('admin.world-radio-league').'"'))->toBe(0);
+});
+
 test('event managers can open the page from a phone-friendly key form', function () {
     $this->actingAs($this->manager)
         ->get(route('admin.world-radio-league'))
