@@ -92,6 +92,23 @@ class AdifExporter
      */
     public function export(EventConfiguration $config): string
     {
+        $contacts = $config->creditableContacts()
+            ->with(['band', 'mode', 'section', 'logger'])
+            ->orderBy('qso_time')
+            ->orderBy('id')
+            ->get();
+
+        return $this->exportContacts($config, $contacts);
+    }
+
+    /**
+     * Build the ADIF text for the given contacts of an event, in the order
+     * given. Load band, mode, section and logger first.
+     *
+     * @param  iterable<Contact>  $contacts
+     */
+    public function exportContacts(EventConfiguration $config, iterable $contacts): string
+    {
         $config->loadMissing('event');
 
         $header = $this->field('ADIF_VER', self::ADIF_VERSION)."\n"
@@ -99,15 +116,10 @@ class AdifExporter
             .$this->field('PROGRAMVERSION', (string) config('app.version'))."\n"
             ."<EOH>\n\n";
 
-        $contacts = $config->creditableContacts()
-            ->with(['band', 'mode', 'section', 'logger'])
-            ->orderBy('qso_time')
-            ->orderBy('id')
-            ->get();
-
-        $records = $contacts
-            ->map(fn (Contact $contact) => $this->record($config, $contact))
-            ->implode('');
+        $records = '';
+        foreach ($contacts as $contact) {
+            $records .= $this->record($config, $contact);
+        }
 
         return $header.$records;
     }

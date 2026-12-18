@@ -21,6 +21,7 @@ dataset('layout admin screens', [
     'developer' => '/admin/developer',
     'external loggers' => '/admin/external-loggers',
     'adif import' => '/admin/import/adif',
+    'world radio league' => '/admin/world-radio-league',
     'scoring' => '/scoring',
     'reports' => '/reports',
     'weather' => '/weather',

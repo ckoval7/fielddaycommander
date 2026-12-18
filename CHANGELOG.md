@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- If you can edit events, open **Logging > World Radio League** to keep a logbook in sync with the current event as you log, edit, or delete contacts. If your membership includes bulk import, you can also upload the whole log.
+
 ### Changed
 
 - Starting with the next release, when you run the Field Day Commander Windows server installer (`field-day-commander-server-setup.exe`), Windows SmartScreen and the administrator (UAC) prompt will show Corey Koval as a verified publisher instead of "Unknown publisher". The installer and uninstaller will be code-signed through Microsoft's Azure Artifact Signing. The programs the installer puts on your computer will be signed too, including FrankenPHP, PHP and its DLLs, and the WinSW service wrapper. Earlier installers stay unsigned.

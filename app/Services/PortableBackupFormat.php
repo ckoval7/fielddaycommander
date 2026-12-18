@@ -138,6 +138,9 @@ final class PortableBackupFormat
         'user_invitations',
         'users',
         'w1aw_bulletins',
+        'world_radio_league_connections',
+        'world_radio_league_contact_syncs',
+        'world_radio_league_uploads',
     ];
 
     /**

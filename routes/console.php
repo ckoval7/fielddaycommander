@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use App\Models\Event;
+use App\Models\WorldRadioLeagueConnection;
 use App\Support\UpdateCheckSchedule;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -67,6 +68,12 @@ Schedule::command('weather:fetch-forecast')->everyFifteenMinutes();
 
 // Check NWS storm alerts and broadcast changes
 Schedule::command('weather:check-alerts')->everyTwoMinutes();
+
+// Send contacts to World Radio League for events with live sync on
+Schedule::command('wrl:sync')->everyMinute()
+    ->when(fn (): bool => WorldRadioLeagueConnection::query()->where('live_sync_enabled', true)->exists())
+    ->withoutOverlapping(10)
+    ->runInBackground();
 
 // Automatic backups on SQLite installs (the Windows server turns these on):
 // hourly while an event is in progress, daily otherwise.
