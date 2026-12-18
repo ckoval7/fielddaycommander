@@ -318,8 +318,9 @@ class LogbookBrowser extends Component
     }
 
     /**
-     * Why each contact on this page needs attention (missing band or mode,
-     * or logged outside the event window), keyed by contact id.
+     * Why each contact on this page needs attention (missing band, mode,
+     * class or section, or logged outside the event window), keyed by
+     * contact id.
      *
      * @return array<int, list<string>>
      */
