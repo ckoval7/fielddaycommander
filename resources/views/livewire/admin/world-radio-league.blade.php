@@ -120,14 +120,14 @@
                 @if ($upload !== null)
                     <div class="mb-4 space-y-1" data-test="wrl-upload-status">
                         @if ($uploading)
-                            <p class="flex items-center gap-2"><span class="loading loading-spinner loading-sm"></span> Uploading the log ({{ number_format($upload->contact_count) }} QSOs). You can leave this page.</p>
+                            <p class="flex items-center gap-2"><span class="loading loading-spinner loading-sm shrink-0"></span> <span data-test="wrl-upload-stage">{{ $upload->stageDescription() }} ({{ number_format($upload->contact_count) }} {{ Str::plural('QSO', $upload->contact_count) }}). You can leave this page.</span></p>
                         @elseif ($upload->succeeded())
                             <p class="flex items-center gap-2 text-success"><x-icon name="phosphor-check-circle" class="w-5 h-5" /> Upload finished {{ $upload->finished_at?->diffForHumans() }}.</p>
                         @else
                             <p class="flex items-center gap-2 text-error"><x-icon name="phosphor-x-circle" class="w-5 h-5" /> Upload failed. {{ \App\Services\WorldRadioLeague\WorldRadioLeagueException::describe($upload->error_code, $upload->error_message) }}</p>
                         @endif
 
-                        @if ($upload->counts)
+                        @if ($upload->counts && ! $uploading)
                             <p class="text-sm text-base-content/70">
                                 {{ number_format((int) data_get($upload->counts, 'imported', 0)) }} added,
                                 {{ number_format((int) data_get($upload->counts, 'duplicates', 0)) }} already there,

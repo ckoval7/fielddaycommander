@@ -170,7 +170,7 @@ test('uploading queues one upload at a time', function () {
     Livewire::actingAs($this->manager)->test(WorldRadioLeague::class)
         ->call('uploadLog')
         ->call('uploadLog')
-        ->assertSee('Uploading');
+        ->assertSeeHtml('data-test="wrl-upload-stage"');
 
     Queue::assertPushed(UploadToWorldRadioLeague::class, 1);
     expect(WorldRadioLeagueUpload::sole()->user_id)->toBe($this->manager->id);
@@ -205,4 +205,29 @@ test('the key never reaches the browser', function () {
         ->assertOk()
         ->assertSee('1234')
         ->assertDontSee('wrl_live_topsecret');
+});
+
+test('names each World Radio League import stage differently', function () {
+    $stages = collect(['preparing', 'awaiting_upload', 'uploaded', 'queued', 'processing'])
+        ->map(fn (string $status) => (new WorldRadioLeagueUpload(['status' => $status]))->stageDescription());
+
+    expect($stages->unique())->toHaveCount(5)
+        ->and($stages)->not->toContain((new WorldRadioLeagueUpload(['status' => 'something_new']))->stageDescription());
+});
+
+test('shows which stage a running upload is at, without the empty counts', function () {
+    WorldRadioLeagueConnection::factory()->create(['event_configuration_id' => $this->config->id]);
+    $upload = WorldRadioLeagueUpload::factory()->create([
+        'event_configuration_id' => $this->config->id,
+        'import_id' => 'imp-1',
+        'status' => 'queued',
+        'contact_count' => 1,
+        'counts' => ['total' => 1, 'imported' => 0, 'duplicates' => 0, 'failed' => 0],
+        'finished_at' => null,
+    ]);
+
+    Livewire::actingAs($this->manager)->test(WorldRadioLeague::class)
+        ->assertSee($upload->stageDescription())
+        ->assertSee('(1 QSO)')
+        ->assertDontSee('already there');
 });
