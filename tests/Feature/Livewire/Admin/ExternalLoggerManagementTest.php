@@ -648,3 +648,15 @@ test('refuses a listener type it does not know', function (string $action) {
     expect(ExternalLoggerSetting::count())->toBe(0)
         ->and($this->processRunner->spawnedCommands)->toBeEmpty();
 })->with(['toggleListener', 'restartListener', 'updateListenerPort']);
+
+test('links to World Radio League only for people who can edit events', function () {
+    Livewire::test(ExternalLoggerManagement::class)
+        ->assertDontSee(route('admin.world-radio-league'));
+
+    Permission::create(['name' => 'edit-events']);
+    $this->user->givePermissionTo('edit-events');
+
+    Livewire::test(ExternalLoggerManagement::class)
+        ->assertSee(route('admin.world-radio-league'))
+        ->assertSee('World Radio League');
+});
