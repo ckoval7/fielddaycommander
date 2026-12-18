@@ -73,4 +73,20 @@ class WorldRadioLeagueUpload extends Model
     {
         return in_array($this->status, ['complete', 'complete_with_errors'], true);
     }
+
+    /**
+     * What is happening to an unfinished upload, in WRL's own stages: ours
+     * (preparing), then awaiting_upload, uploaded, queued and processing.
+     */
+    public function stageDescription(): string
+    {
+        return match ($this->status) {
+            self::STATUS_PREPARING => 'Preparing the ADIF file',
+            'awaiting_upload' => 'Sending the file to World Radio League',
+            'uploaded' => 'File sent to World Radio League',
+            'queued' => 'Your log is in World Radio League\'s import queue',
+            'processing' => 'World Radio League is importing your log',
+            default => 'Waiting for World Radio League',
+        };
+    }
 }
