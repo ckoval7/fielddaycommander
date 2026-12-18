@@ -168,8 +168,8 @@ test('uploading queues one upload at a time', function () {
     WorldRadioLeagueConnection::factory()->create(['event_configuration_id' => $this->config->id]);
 
     Livewire::actingAs($this->manager)->test(WorldRadioLeague::class)
-        ->call('upload')
-        ->call('upload')
+        ->call('uploadLog')
+        ->call('uploadLog')
         ->assertSee('Uploading');
 
     Queue::assertPushed(UploadToWorldRadioLeague::class, 1);

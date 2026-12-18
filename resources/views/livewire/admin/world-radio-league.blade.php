@@ -145,8 +145,8 @@
                     label="Upload log"
                     icon="phosphor-upload-simple"
                     class="btn-primary max-sm:w-full"
-                    wire:click="upload"
-                    spinner="upload"
+                    wire:click="uploadLog"
+                    spinner="uploadLog"
                     :disabled="$uploading || ! $connection->canBulkImport()"
                 />
             </x-card>
