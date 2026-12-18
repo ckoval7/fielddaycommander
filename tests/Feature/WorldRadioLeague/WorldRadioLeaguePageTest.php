@@ -120,6 +120,31 @@ test('creating a logbook names it for the event and call sign', function () {
     expect(WorldRadioLeagueConnection::sole()->logbook_id)->toBe('book-9');
 });
 
+test('keeps the create logbook button after the event logbook is selected', function () {
+    WorldRadioLeagueConnection::factory()->create([
+        'event_configuration_id' => $this->config->id,
+        'logbook_id' => 'book-9',
+        'logbook_name' => '2027 Field Day - W1AW',
+    ]);
+
+    Livewire::actingAs($this->manager)->test(WorldRadioLeague::class)
+        ->assertSeeHtml('wire:click="createLogbook"');
+});
+
+test('shows why World Radio League refused to create another logbook', function () {
+    WorldRadioLeagueConnection::factory()->create(['event_configuration_id' => $this->config->id, 'logbook_id' => 'book-1']);
+    Http::fake(['api.worldradioleague.com/v1/logbooks' => Http::response([
+        'error' => ['code' => 'FORBIDDEN', 'message' => 'This API key has already created a logbook.'],
+    ], 403)]);
+
+    Livewire::actingAs($this->manager)->test(WorldRadioLeague::class)
+        ->call('createLogbook')
+        ->assertHasErrors('logbookId')
+        ->assertSeeHtml('wire:click="createLogbook"');
+
+    expect(WorldRadioLeagueConnection::sole()->logbook_id)->toBe('book-1');
+});
+
 test('the logbook card says how to use a WRL contest logbook', function () {
     WorldRadioLeagueConnection::factory()->create(['event_configuration_id' => $this->config->id]);
 
