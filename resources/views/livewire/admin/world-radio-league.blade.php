@@ -103,7 +103,7 @@
                 </form>
             @endif
 
-            @if ($suggestedLogbookName !== null && $connection->logbook_name !== $suggestedLogbookName)
+            @if ($suggestedLogbookName !== null)
                 <div class="mt-6 border-t border-base-300 pt-4">
                     <p class="mb-2 text-base-content/80">You can also create <strong class="break-words">{{ $suggestedLogbookName }}</strong> with the event call sign as the default.</p>
                     <x-button label="Create logbook" icon="phosphor-plus" class="max-sm:w-full" wire:click="createLogbook" spinner="createLogbook" />
