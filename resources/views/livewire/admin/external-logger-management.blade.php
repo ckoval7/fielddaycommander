@@ -9,8 +9,14 @@
 
     <div class="py-6" wire:poll.5s="pollStatus">
         <div class="max-w-4xl mx-auto sm:px-6 lg:px-8 space-y-6">
-            <div class="flex items-center justify-end">
-                <a href="{{ route('admin.import-adif') }}" class="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors">
+            <div class="flex flex-wrap items-center justify-end gap-2">
+                @can('edit-events')
+                    <a href="{{ route('admin.world-radio-league') }}" class="inline-flex items-center gap-1.5 px-4 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100 text-sm font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors pointer-coarse:min-h-11">
+                        <x-icon name="phosphor-globe-hemisphere-west" class="w-4 h-4" />
+                        World Radio League
+                    </a>
+                @endcan
+                <a href="{{ route('admin.import-adif') }}" class="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors pointer-coarse:min-h-11">
                     <x-icon name="phosphor-upload-simple" class="w-4 h-4" />
                     Import ADIF
                 </a>

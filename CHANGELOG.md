@@ -4,7 +4,7 @@
 
 ### Added
 
-- If you can edit events, open **Logging > World Radio League** to keep a logbook in sync with the current event as you log, edit, or delete contacts. If your membership includes bulk import, you can also upload the whole log.
+- If you can edit events, open **Logging > External Loggers > World Radio League** to keep a logbook in sync with the current event as you log, edit, or delete contacts. If your membership includes bulk import, you can also upload the whole log.
 
 ### Changed
 
