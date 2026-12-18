@@ -20,9 +20,9 @@
 set -euo pipefail
 
 # Same FrankenPHP as deploy.sh and the Dockerfile. Its Windows build bundles
-# the official PHP for Windows (8.5) with the extension DLLs.
-FRANKENPHP_VERSION="1.13.6"
-FRANKENPHP_SHA256="076c319a28b37a428b9c757ffa11b98dfc6ede42ec064c61629d279a2a9e5ad9"
+# the official PHP for Windows (8.6) with the extension DLLs.
+FRANKENPHP_VERSION="1.14.2"
+FRANKENPHP_SHA256="0f2c4a3b1cbddf57a9a52b976d376c727045b6bb8cef125e01a590990a49d19e"
 # Runs PHP and FrankenPHP as Windows services. The .NET Framework build uses
 # the runtime built into Windows 10 and 11.
 WINSW_VERSION="2.12.0"
@@ -32,11 +32,11 @@ WINSW_SHA256="b5066b7bbdfba1293e5d15cda3caaea88fbeab35bd5b38c41c913d492aadfc4f"
 # three DLLs are taken out of Microsoft's installer for it and put next to
 # php.exe, which Microsoft allows. The installer itself isn't shipped:
 # Microsoft Defender deleted a setup program that carried it and ran it
-# quietly. The URL is the one https://aka.ms/vs/17/release/vc_redist.x64.exe
+# quietly. The URL is the one https://aka.ms/vs/18/release/vc_redist.x64.exe
 # redirects to; take a newer one from there, with the file's version.
-VC_REDIST_VERSION="14.44.35211"
-VC_REDIST_URL="https://download.visualstudio.microsoft.com/download/pr/e9604e21-4b79-4096-a4b3-1b63d4b55b4d/CC0FF0EB1DC3F5188AE6300FAEF32BF5BEEBA4BDD6E8E445A9184072096B713B/VC_redist.x64.exe"
-VC_REDIST_SHA256="cc0ff0eb1dc3f5188ae6300faef32bf5beeba4bdd6e8e445a9184072096b713b"
+VC_REDIST_VERSION="14.52.37025"
+VC_REDIST_URL="https://download.visualstudio.microsoft.com/download/pr/c5d455ba-0384-409f-a5c4-c8faba4b0205/7ACA0477C32519E54D888102ECF02495C8C05F83D61858A73BF75958DDC29835/VC_redist.x64.exe"
+VC_REDIST_SHA256="7aca0477c32519e54d888102ecf02495c8c05f83d61858a73bf75958ddc29835"
 
 COMPOSER_IMAGE="composer:2.10.3"
 NODE_IMAGE="node:22.23.3-alpine"
