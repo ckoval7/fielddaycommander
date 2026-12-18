@@ -20,6 +20,7 @@ use App\Livewire\Admin\AdifImport;
 use App\Livewire\Admin\AuditLogViewer;
 use App\Livewire\Admin\DeveloperTools;
 use App\Livewire\Admin\ExternalLoggerManagement;
+use App\Livewire\Admin\WorldRadioLeague;
 use App\Livewire\Aggregate\HomeEntryPage;
 use App\Livewire\Aggregate\HomeMembers;
 use App\Livewire\Aggregate\JoinClub;
@@ -350,6 +351,10 @@ Route::middleware(['auth', 'verified', 'can:import-into-context'])->prefix('admi
 
 Route::middleware(['auth', 'verified', 'can:import-contacts'])->prefix('admin')->group(function () {
     Route::get('/external-loggers', ExternalLoggerManagement::class)->name('admin.external-loggers');
+});
+
+Route::middleware(['auth', 'verified', 'can:edit-events'])->prefix('admin')->group(function () {
+    Route::get('/world-radio-league', WorldRadioLeague::class)->name('admin.world-radio-league');
 });
 
 Route::middleware(['auth', 'verified', 'can:enroll-relays'])->group(function () {

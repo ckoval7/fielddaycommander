@@ -302,6 +302,10 @@
                             <x-menu-item title="External Loggers" icon="phosphor-broadcast" link="{{ route('admin.external-loggers') }}" exact :active="request()->routeIs('admin.external-loggers') || request()->routeIs('admin.import-adif')" />
                         @endcan
 
+                        @can('edit-events')
+                            <x-menu-item title="World Radio League" icon="phosphor-globe-hemisphere-west" link="{{ route('admin.world-radio-league') }}" route="admin.world-radio-league" />
+                        @endcan
+
                         @can('enroll-relays')
                             <x-menu-item title="Relays" icon="phosphor-desktop-tower" link="{{ route('relays.index') }}" route="relays.index" />
                         @endcan

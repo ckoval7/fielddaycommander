@@ -14,7 +14,7 @@ class BandResolverService
      *
      * @var array<string, array{float, float}>
      */
-    private const BAND_RANGES_MHZ = [
+    public const BAND_RANGES_MHZ = [
         '2200m' => [0.1357, 0.1378],
         '630m' => [0.472, 0.479],
         '160m' => [1.8, 2.0],
