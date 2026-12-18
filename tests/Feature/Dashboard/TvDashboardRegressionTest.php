@@ -66,6 +66,9 @@ describe('updated-at footer component', function () {
 
 describe('chart widget', function () {
     it('computes the hourly rate from elapsed time, not hour buckets', function () {
+        // Creating 150 contacts can take seconds on a busy machine; a moving clock drifts the rate.
+        $this->freezeTime();
+
         ['config' => $config, 'session' => $session] = startedEvent(150);
 
         Contact::factory()->count(150)->for($config, 'eventConfiguration')->create([
