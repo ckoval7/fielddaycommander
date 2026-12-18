@@ -10,6 +10,10 @@
 
 - Starting with the next release, when you run the Field Day Commander Windows server installer (`field-day-commander-server-setup.exe`), Windows SmartScreen and the administrator (UAC) prompt will show Corey Koval as a verified publisher instead of "Unknown publisher". The installer and uninstaller will be code-signed through Microsoft's Azure Artifact Signing. The programs the installer puts on your computer will be signed too, including FrankenPHP, PHP and its DLLs, and the WinSW service wrapper. Earlier installers stay unsigned.
 
+### Security
+
+- The new Docker and Helm image runs FrankenPHP 1.14.2 with PHP 8.4.29 from PHP's December 17, 2026 security release. Uploads over the 35 MB request limit could make the server rerun the previous request's code. Request bodies could pile up in memory or on disk. A Go `net/http` bug let anyone on the network send requests that kept the server's CPU busy. On Linux installs set up with `deploy.sh`, `update.sh` installs FrankenPHP 1.14.2, which serves the web app with its bundled PHP 8.6.1, up from 8.5.13. `update.sh` already upgrades the system PHP 8.4 packages for the queue worker, scheduler, and listeners through apt or dnf. The new Windows server installer bundles FrankenPHP 1.14.2 with PHP 8.6.1 for Windows and a newer Microsoft Visual C++ runtime (14.52) for PHP 8.6.
+
 ## 26.12.2 - 2026-12-12
 
 ### Added

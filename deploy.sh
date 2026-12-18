@@ -6,7 +6,7 @@ set -euo pipefail
 
 # --- Constants ---
 SCRIPT_VERSION="1.0.0"
-FRANKENPHP_VERSION="1.13.6"
+FRANKENPHP_VERSION="1.14.2"
 # The glibc (-gnu) builds, which need glibc 2.28+. FrankenPHP's maintainers
 # advise against the musl static builds in production.
 # FrankenPHP rebuilds the latest release's binaries every night, so a pinned
