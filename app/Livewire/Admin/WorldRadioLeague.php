@@ -106,7 +106,7 @@ class WorldRadioLeague extends Component
         $this->switchLogbook($connection, fn () => $account->createEventLogbook($connection));
     }
 
-    public function upload(): void
+    public function uploadLog(): void
     {
         $connection = $this->requireConnection();
 
