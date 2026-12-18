@@ -200,6 +200,31 @@ test('JTDX, which sends the same messages under its own id, logs', function () {
     expect(Contact::sole()->callsign)->toBe('W1AW');
 });
 
+test('a JS8 QSO from Subspace Edition is a digital contact with the class and section from its log form', function () {
+    wsjtxSends($this->config, [
+        Wsjtx::heartbeat('Subspace Edition'),
+        Wsjtx::js8LoggedAdif(Wsjtx::fieldDayQso('W1AW', $this->qsoTime, ['band' => '40m', 'dial_hz' => 7_078_000]), '2A', 'CT'),
+    ]);
+
+    $contact = Contact::with('section')->sole();
+
+    expect($contact->mode->name)->toBe('Digital')
+        ->and($contact->submode)->toBe('JS8')
+        ->and($contact->exchange_class)->toBe('2A')
+        ->and($contact->section->code)->toBe('CT');
+});
+
+test('Subspace Edition and JS8Call on two PCs, both with the default id, log to a station each', function () {
+    WireHarness::run('external-logger:wsjtx', $this->config, 'wsjtx', 'udp', function (LoggerWire $wire) {
+        $wire->burst([Wsjtx::js8LoggedAdif(Wsjtx::fieldDayQso('W1AW', $this->qsoTime), '2A', 'CT')], '127.0.0.2');
+        $wire->burst([Wsjtx::js8LoggedAdif(Wsjtx::fieldDayQso('K1ABC', $this->qsoTime), '1D', 'EMA')], '127.0.0.3');
+        $wire->burst([Wsjtx::js8LoggedAdif(Wsjtx::fieldDayQso('N1XYZ', $this->qsoTime), '3A', 'NH', 'JS8Call')], '127.0.0.4');
+    });
+
+    expect(Contact::with('operatingSession.station')->get()->mapWithKeys(fn (Contact $c) => [$c->callsign => $c->operatingSession->station->name])->sortKeys()->all())
+        ->toBe(['K1ABC' => 'Subspace Edition @ 127.0.0.3', 'N1XYZ' => 'JS8Call @ 127.0.0.4', 'W1AW' => 'Subspace Edition @ 127.0.0.2']);
+});
+
 test('a name WSJT-X sends in Latin-1 (it encodes the ADIF with toLatin1) is stored as readable text', function () {
     wsjtxSends($this->config, Wsjtx::logged(Wsjtx::fieldDayQso('VE2ABC', $this->qsoTime, ['name' => 'José', 'comments' => 'Très bien', 'x_rcvd' => '1D QC'])));
 

@@ -136,6 +136,43 @@ final class Wsjtx
     }
 
     /**
+     * The LoggedADIF (12) datagram JS8Call and its Subspace Edition fork send
+     * for a JS8 QSO (JS8_Logbook/ADIF.cpp ADIF::QSOToADIF,
+     * JS8_UDP/WSJTXMessageClient.cpp logged_ADIF): MODE MFSK with SUBMODE
+     * JS8, ADIF 3.1.8 under WSJT-X's program id, and the exchange only in the
+     * CLASS and ARRL_SECT fields the operator adds to the log form, appended
+     * last with upper-case tags.
+     *
+     * @param  array<string, mixed>  $qso
+     */
+    public static function js8LoggedAdif(array $qso, string $class, string $section, string $id = 'Subspace Edition'): string
+    {
+        $field = fn (string $tag, string $value): string => "<{$tag}:".mb_strlen($value).'>'.$value;
+
+        $record = implode(' ', [
+            $field('call', $qso['call']),
+            $field('gridsquare', $qso['grid']),
+            '<mode:4>MFSK <submode:3>JS8',
+            $field('rst_sent', $qso['rpt_sent']),
+            $field('rst_rcvd', $qso['rpt_rcvd']),
+            '<qso_date:8>'.$qso['time_on']->format('Ymd'),
+            '<time_on:6>'.$qso['time_on']->format('His'),
+            '<qso_date_off:8>'.$qso['time_off']->format('Ymd'),
+            '<time_off:6>'.$qso['time_off']->format('His'),
+            $field('band', $qso['band']),
+            $field('freq', number_format($qso['dial_hz'] / 1e6, 6, '.', '')),
+            $field('station_callsign', $qso['my_call']),
+            $field('my_gridsquare', $qso['my_grid']),
+            $field('ARRL_SECT', $section),
+            $field('CLASS', $class),
+        ]);
+
+        $adif = "\n<adif_ver:5>3.1.8\n<programid:6>WSJT-X\n<EOH>\n".$record.' <EOR>';
+
+        return self::header(self::LOGGED_ADIF, $id, 2).self::bytes($adif);
+    }
+
+    /**
      * The QSOLogged (5) datagram WSJT-X sends just before LoggedADIF.
      *
      * @param  array<string, mixed>  $qso

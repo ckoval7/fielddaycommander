@@ -22,11 +22,14 @@ class WsjtxListenCommand extends BaseUdpListenerCommand
     protected $description = 'Listen for WSJTX UDP broadcasts and create contacts from ADIF data';
 
     /**
-     * Ids WSJT-X and JTDX use when started without --rig-name.
+     * Ids that programs speaking the WSJT-X protocol use when started without
+     * --rig-name, upper-cased: WSJT-X, JTDX, and the JS8Call family, which
+     * sends its application name (JS8Call, or Subspace Edition for the
+     * Subspace fork).
      *
      * @var list<string>
      */
-    private const DEFAULT_CLIENT_IDS = ['WSJT-X', 'JTDX'];
+    private const DEFAULT_CLIENT_IDS = ['WSJT-X', 'JTDX', 'JS8CALL', 'SUBSPACE EDITION'];
 
     private WsjtxPacketParser $wsjtxParser;
 
