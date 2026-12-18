@@ -43,7 +43,8 @@ return new class extends Migration
             $table->timestamp('finished_at')->nullable();
             $table->timestamps();
 
-            $table->index(['event_configuration_id', 'created_at']);
+            // Named by hand: the default name passes MySQL's 64-character limit.
+            $table->index(['event_configuration_id', 'created_at'], 'wrl_uploads_config_created_index');
         });
 
         Schema::create('world_radio_league_contact_syncs', function (Blueprint $table) {
@@ -58,7 +59,7 @@ return new class extends Migration
             $table->string('error_message', 500)->nullable();
             $table->timestamps();
 
-            $table->index(['event_configuration_id', 'wrl_contact_id']);
+            $table->index(['event_configuration_id', 'wrl_contact_id'], 'wrl_contact_syncs_config_wrl_id_index');
         });
     }
 
