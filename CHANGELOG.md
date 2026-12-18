@@ -13,6 +13,7 @@
 ### Fixed
 
 - If you started JS8Call or Subspace Edition (a JS8Call fork) without a rig name (the default) on two or more PCs at your site, Field Day Commander logged all their contacts from the WSJT-X listener under one station named "JS8Call" or "Subspace Edition". Each PC now gets its own station named for the program and the PC's address, such as "Subspace Edition @ 192.168.1.20", as it already does with WSJT-X and JTDX. If you start the program with a rig name, Field Day Commander still uses that name for the station.
+- Contacts logged without a class or section, including some from WSJT-X or JTDX, appeared in the logbook without a warning. The logbook now flags them with **Missing class** or **Missing section** badges.
 
 ### Security
 
