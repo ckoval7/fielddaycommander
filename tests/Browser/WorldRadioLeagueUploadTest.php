@@ -27,7 +27,7 @@ it('queues a World Radio League upload when Upload log is clicked', function () 
 
     visit('/admin/world-radio-league')
         ->click('Upload log')
-        ->assertSee('Uploading the log')
+        ->assertVisible('[data-test="wrl-upload-stage"]')
         ->assertNoJavaScriptErrors();
 
     expect(WorldRadioLeagueUpload::count())->toBe(1);
