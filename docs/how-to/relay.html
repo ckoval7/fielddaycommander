@@ -125,8 +125,8 @@
 
       <ol>
         <li>If <strong>Use this station for all contacts</strong> is on, every contact uses the picked <strong>Station</strong>. Turn this on only when every PC sending through the relay belongs to that station.</li>
-        <li>Otherwise, it keeps the name from its logger. N3FJP uses <strong>This Station's Name</strong> or the PC's computer name. N1MM Logger+ uses the logging PC's computer name. WSJT-X/JTDX uses its <code>--rig-name</code> if set. Without that, another PC gets <code>WSJT-X @ IP</code> or <code>JTDX @ IP</code>. ADIF over UDP from another PC gets <code>STATION_CALLSIGN @ IP</code>, using the callsign in that field and the PC's IP address.</li>
-        <li>Contacts without a name use the picked <strong>Station</strong>. These include ADIF log files, ADIF over UDP from the relay's own PC, and WSJT-X/JTDX from that PC without <code>--rig-name</code>.</li>
+        <li>Otherwise, it keeps the name from its logger. N3FJP uses <strong>This Station's Name</strong> or the PC's computer name. N1MM Logger+ uses the logging PC's computer name. WSJT-X, JTDX, JS8Call, and Subspace Edition use <code>--rig-name</code> if set. Without a rig name, examples from other PCs include <code>WSJT-X @ IP</code> and <code>JTDX @ IP</code>. ADIF over UDP from another PC gets <code>STATION_CALLSIGN @ IP</code>, using the callsign in that field and the PC's IP address.</li>
+        <li>Contacts without a name use the picked <strong>Station</strong>. These include ADIF log files, ADIF over UDP from the relay's own PC, and contacts from WSJT-X, JTDX, JS8Call, or Subspace Edition on that PC without <code>--rig-name</code>.</li>
         <li>With no station picked, unnamed contacts use the relay's name from the server's <strong>Relays</strong> page.</li>
       </ol>
 
@@ -166,11 +166,11 @@
 
       <p>For N1MM on other PCs, turn on <strong>Let other PCs send contacts</strong> and use the relay PC's address on port <code>12060</code>. Contacts, edits, and deletes go to Field Day Commander. Nothing goes back to N1MM.</p>
 
-      <h3>WSJT-X and JTDX</h3>
+      <h3>WSJT-X, JTDX, JS8Call, and Subspace Edition</h3>
 
       <ol>
         <li>Turn on <strong>Receive WSJT-X and JTDX contacts</strong>.</li>
-        <li>Set your logger to send contacts by UDP to <code>127.0.0.1</code>, port <code>2237</code>.</li>
+        <li>On the relay PC, set your logger to send contacts by UDP to <code>127.0.0.1</code>, port <code>2237</code>. JS8Call and Subspace Edition use this same source. In either program, go to <strong>Settings &gt; Reporting &gt; API</strong> and check <strong>Enable WSJT-X UDP Server API</strong>. Set <strong>WSJT-X Server:</strong> and <strong>WSJT-X Server Port:</strong> to the same address and port. For each contact, enter the other station's class in <strong>CLASS</strong> and section in <strong>ARRL_SECT</strong> under <strong>Log QSO &gt; Additional Fields</strong>.</li>
       </ol>
 
       <p>If another program uses that port, change <strong>Port</strong> in the relay and click <strong>Save</strong>. Set the logger to the same port. GridTracker or JTAlert may already use <code>2237</code>.</p>
@@ -182,7 +182,7 @@
         <li>Set your logger to send ADIF contacts by UDP to <code>127.0.0.1</code>, port <code>2238</code>.</li>
       </ol>
 
-      <p>For either UDP source on other PCs, turn on <strong>Let other PCs send contacts</strong> and send to the relay PC's address instead. WSJT-X/JTDX and ADIF over UDP send contacts one way, without edits or deletes.</p>
+      <p>For either UDP source on other PCs, turn on <strong>Let other PCs send contacts</strong> and send to the relay PC's address instead. WSJT-X, JTDX, JS8Call, Subspace Edition, and ADIF over UDP send contacts one way, without edits or deletes.</p>
 
       <h3>ADIF Log Files</h3>
 
@@ -225,7 +225,7 @@
       <p>Create a new code on <strong>Relays</strong>. Codes work once and expire after 15 minutes.</p>
 
       <h3>Port busy</h3>
-      <p>Another program is using the listener's port. For N1MM, close the program using UDP <code>12060</code>. For WSJT-X/JTDX or ADIF, free the port or choose a different <strong>Port</strong> in the relay and match it in your logger.</p>
+      <p>Another program is using the listener's port. For N1MM, close the program using UDP <code>12060</code>. For WSJT-X, JTDX, JS8Call, Subspace Edition, or ADIF, free the port or choose a different <strong>Port</strong> in the relay and match it in your logger.</p>
 
       <h3>Looking for N3FJP or Waiting for log</h3>
       <p>Check that N3FJP's network server is running and <strong>N3FJP address</strong> is correct. Select TCP networking in N3FJP's <strong>Settings &gt; Network</strong>. File Share mode won't work.</p>
@@ -246,7 +246,7 @@
         <tbody>
           <tr><td>N3FJP</td><td>TCP 1000</td></tr>
           <tr><td>N1MM Logger+</td><td>UDP 12060</td></tr>
-          <tr><td>WSJT-X / JTDX</td><td>UDP 2237</td></tr>
+          <tr><td>WSJT-X, JTDX, JS8Call, and Subspace Edition</td><td>UDP 2237</td></tr>
           <tr><td>ADIF over UDP</td><td>UDP 2238</td></tr>
         </tbody>
       </table>
