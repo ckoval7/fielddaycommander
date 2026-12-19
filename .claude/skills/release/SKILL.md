@@ -80,7 +80,7 @@ The local file's ignore entries hide findings from the local scan that SonarClou
 The scan covers all of `dev`, so findings can be old. Hand-check what `dev` changed since `main` (`git diff --stat origin/main..dev`) for rules the local analyzers miss:
 
 - `.github/workflows/*.yml`: permissions set per job, not at the top level (`githubactions:S8264`/`S8233`)
-- `.sh` files: `$1` and other positional parameters used directly in a function instead of assigned to a `local` first (`shelldre:S7679`, accepted for the one-line log helpers in `deploy.sh` and `update.sh`), unused `local` variables, repeated string literals, `curl -L` without `--proto '=https' --tlsv1.2`, `install -m 755`
+- `.sh` files: `$1` and other positional parameters used directly in a function instead of assigned to a `local` first (`shelldre:S7679`, accepted for the one-line log helpers in `deploy.sh` and `update.sh`), unused `local` variables, repeated string literals, `curl -L` without `--proto '=https' --tlsv1.2`, `install -m 755`, `http://` URLs other than local addresses (`shell:S5332`; use `https://` where the server offers it)
 - PHP closures and methods: unused parameters (`php:S1172`)
 - Views: `@click`, `x-on:click` or `wire:click` on `<div>`, `<tr>`, `<li>`, `<span>`, `<svg>` or `<img>`. Use a native `<button>`.
 - `role="dialog"` (`Web:S6819`): use a native `<dialog class="modal">` with `showModal()`.
