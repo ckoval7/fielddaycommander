@@ -965,7 +965,7 @@
     <h3>Creating a Station</h3>
     <p>Click <strong>Add Station</strong> to open the station form. It has three tabs: <strong>Configuration</strong>, <strong>Equipment</strong>, and <strong>Activity</strong>. The Configuration tab has four sections:</p>
 
-    <p><strong>Basic Information:</strong> Give the station a name (must be unique within the event), an optional hostname, and confirm which event it belongs to. The hostname lets Field Day Commander match contacts from external software to this station. N1MM Logger+ matches on the computer (NetBIOS) name of the PC running it, while WSJT-X, JTDX, and other ADIF senders match on the station callsign.</p>
+    <p><strong>Basic Information:</strong> Give the station a name (must be unique within the event), an optional hostname, and confirm which event it belongs to. The hostname lets Field Day Commander match contacts from external software to this station. N1MM Logger+ matches on the computer (NetBIOS) name of the PC running it, while WSJT-X, JTDX, JS8Call, and Subspace Edition use the rig ID or the program name and PC IP address. Generic ADIF senders can match on the station callsign.</p>
 
     <p><strong>Station Type:</strong> Check any special designations that apply. GOTA (Get On The Air) marks it as the special station for new operators; only one GOTA station is allowed per event. VHF/UHF Only marks it as a station that operates only on VHF/UHF bands. Satellite marks it for satellite communications.</p>
 
@@ -1147,7 +1147,7 @@
 
     <h2 id="external-loggers">External Logger Integration</h2>
     <p>For logging PCs on a different network from the server, use <a href="#relay">Field Day Commander Relay</a>.</p>
-    <p>Field Day Commander can share the event log with N3FJP contest logs over TCP, receive contacts from external software over UDP, and import ADIF files after the fact. Operators running N3FJP, N1MM Logger+, digital-mode programs like WSJT-X and fldigi, or any other program that outputs ADIF don't need to double-log their contacts. That software handles the radio side and Field Day Commander handles scoring, deduplication, and Cabrillo export. All of this is optional: stations without external software log directly in Field Day Commander.</p>
+    <p>Field Day Commander can share the event log with N3FJP contest logs over TCP, receive contacts from external software over UDP, and import ADIF files after the fact. Operators running N3FJP, N1MM Logger+, digital-mode programs like WSJT-X, JS8Call, and fldigi, or any other program that outputs ADIF don't need to double-log their contacts. That software handles the radio side and Field Day Commander handles scoring, deduplication, and Cabrillo export. All of this is optional: stations without external software log directly in Field Day Commander.</p>
 
     <p>On a hosted server, set <code>EXTERNAL_LOGGERS_ENABLED=false</code>, or <code>externalLoggers.enabled: false</code> in Helm, to turn off the server's external logger listeners. Logging programs then connect through Field Day Commander Relay. <strong>Import ADIF</strong> still works.</p>
 
@@ -1180,21 +1180,21 @@
     <p>The card shows the port the server is listening on and how many PCs are connected. Each PC downloads the whole event log when it connects. Contacts logged in either program reach every connected N3FJP log within about a second, so dupe checks include contacts from the other stations. Edits and deletes go both ways. N3FJP chat works between the PCs, and Field Day Commander's operating stations appear in N3FJP's band status grid. Clock sync requests are ignored.</p>
     <p>For the full setup, see <a href="how-to/n3fjp.html">Connect N3FJP Contest Logs</a>.</p>
 
-    <h3>WSJT-X / JTDX</h3>
-    <p>WSJT-X and JTDX can send logged QSOs as ADIF records over UDP. This is ideal for FT8, FT4, JT65, and other digital modes where WSJT-X handles the decoding and the operator logs contacts from within WSJT-X. To set it up:</p>
+    <h3>WSJT-X, JTDX, JS8Call, and Subspace Edition</h3>
+    <p>Field Day Commander listens for all four programs on UDP port 2237 by default. In JS8Call or Subspace Edition, check <strong>Enable WSJT-X UDP Server API</strong> under <strong>Settings &gt; Reporting &gt; API</strong>. Enter the other station's class and section under <strong>Log QSO &gt; Additional Fields</strong> for each contact.</p>
     <ul>
-      <li>In WSJT-X, go to <strong>File &gt; Settings &gt; Reporting &gt; UDP Server</strong>.</li>
+      <li>In WSJT-X or JTDX, go to <strong>File &gt; Settings &gt; Reporting &gt; UDP Server</strong>.</li>
       <li>Set the UDP server address to the Field Day Commander server's IP and port (default: 2237).</li>
       <li>Use the server's regular IP address, not a multicast address.</li>
-      <li>Set <strong>Settings &gt; Reporting &gt; Op Call</strong> to the operator's callsign so contacts are credited to them.</li>
-      <li>For Field Day events, turn on <strong>Settings &gt; Advanced &gt; Special operating activity &gt; ARRL Field Day</strong> so the class and section are logged.</li>
-      <li>Contacts are matched to a station by the station callsign (<strong>My Call</strong>), so give the receiving station's name or hostname that callsign on the Stations page.</li>
+      <li>In WSJT-X or JTDX, set <strong>Settings &gt; Reporting &gt; Op Call</strong> to the operator's callsign so contacts are credited to them.</li>
+      <li>For ARRL Field Day in WSJT-X or JTDX, turn on <strong>Settings &gt; Advanced &gt; Special operating activity &gt; ARRL Field Day</strong> so the class and section are logged.</li>
+      <li>Field Day Commander matches the program's client ID to a station name or hostname. If you start the program with a rig name, use that ID. Otherwise, use the program name and the sending PC's IP address, as in <code>JS8Call @ 192.168.1.20</code>. The listener uses the station callsign only if the ID is missing.</li>
       <li>Ensure the server's firewall allows inbound UDP on the configured port. For example: <code>sudo ufw allow 2237/udp</code></li>
     </ul>
 
     <div class="callout warning">
       <div class="callout-title">Winter Field Day 2027</div>
-      WFD 2027 doesn't allow WSJT modes. FT8, FT4, JT65, and the rest are still logged when they arrive from WSJT-X, but they earn no QSO points and count toward no objective. JTTY is the exception and scores as Digital. The WSJT-X card on the External Loggers page shows a "No credit" notice when the active event has this rule.
+      WFD 2027 doesn't allow WSJT modes. FT8, FT4, JT65, and the rest are still logged when they arrive from WSJT-X, but they earn no QSO points and count toward no objective. JTTY is the exception and scores as Digital. JS8 isn't a WSJT mode, so this restriction doesn't apply to it. The WSJT-X card on the External Loggers page shows a "No credit" notice when the active event has this rule.
     </div>
 
     <h3>Generic UDP ADIF (fldigi, etc.)</h3>
@@ -1207,7 +1207,7 @@
       <li>Ensure the server's firewall allows inbound UDP on the configured port. For example: <code>sudo ufw allow 2238/udp</code></li>
     </ul>
 
-    <p>For a step-by-step walkthrough, including firewall setup, operator credit, and testing, see <a href="how-to/external-loggers.html">Connect External Loggers</a>.</p>
+    <p>For a step-by-step walkthrough, including firewall setup, operator credit, and testing, see <a href="how-to/external-loggers.html#step-4-configure-the-sending-program">Connect External Loggers</a>.</p>
 
     <h3>ADIF File Import</h3>
     <p>If you have contacts in an ADIF file (from a previous logging session, a backup, or another program), you can import them through a three-step wizard. Click <strong>Import ADIF</strong> at the top of the <strong>Logging &gt; External Loggers</strong> page.</p>

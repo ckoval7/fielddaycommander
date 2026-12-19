@@ -29,7 +29,7 @@ whole event, beyond contact logging: deploy, plan, operate, and submit.
 - Operation: shared multi-station QSO log, duplicate/exchange validation,
   station-mode browsers, GOTA operator tracking, section map, live dashboards
   and a large-screen view of event progress.
-- Integrations: N1MM Logger+, WSJT-X/JTDX, and generic ADIF/fldigi over UDP;
+- Integrations: N1MM Logger+, WSJT-X, JTDX, JS8Call, Subspace Edition, and generic ADIF/fldigi over UDP;
   guided ADIF file import. Published default ports: 12060, 2237, 2238.
 - Scoring/reporting: Field Day bonuses and power multipliers; Winter Field Day
   objectives and event-specific rules; Cabrillo, ADIF, CSV, submission PDFs.

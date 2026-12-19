@@ -14,12 +14,12 @@ Field Day Commander runs on modest hardware (including a Raspberry Pi 4) and is 
 
 **For event organizers:** Plan stations, schedule operator shifts, track equipment, manage safety checklists, and generate Cabrillo exports, all from one place. The live scoring dashboard tracks all 18 bonus categories so you can see at a glance what points you're leaving on the table.
 
-**For operators:** A clean logging interface with real-time dupe detection. If the network hiccups, contacts you log in the web UI queue locally and sync when the connection comes back. Already using N1MM Logger+, WSJT-X, or fldigi? FD Commander receives contacts from those programs over UDP, so you don't have to double-log.
+**For operators:** A clean logging interface with real-time dupe detection. If the network hiccups, contacts you log in the web UI queue locally and sync when the connection comes back. Already using N1MM Logger+, WSJT-X, JS8Call, or fldigi? FD Commander receives contacts from those programs over UDP, so you don't have to double-log.
 
 ## Key Features
 
 - **Real-time contact logging:** multiple operators log QSOs simultaneously with live dupe checking across all stations and bands
-- **External logger integration:** receive contacts over UDP from N1MM Logger+, WSJT-X/JTDX, fldigi, and any logger that sends ADIF over UDP
+- **External logger integration:** receive contacts over UDP from N1MM Logger+, WSJT-X, JTDX, JS8Call, Subspace Edition, fldigi, and any logger that sends ADIF over UDP
 - **ADIF file import:** upload .adi/.adif files through a guided wizard with station mapping, validation, and review before import
 - **Live scoring:** scores update automatically with power multipliers and all 18 ARRL bonus categories tracked
 - **Section map:** interactive map of all 86 ARRL/RAC sections, colored by band, QSO count, or recency, updated in real time
