@@ -30,7 +30,7 @@
             placeholder="e.g., CONTEST-PC"
             autocomplete="off"
             maxlength="50"
-            hint="Matches external logger contacts to this station. N1MM+ matches on the PC's computer name. WSJT-X, JTDX, and ADIF loggers match on the station callsign."
+            hint="Matches external logger contacts to this station. N1MM+ matches on the PC's computer name. WSJT-X, JTDX, JS8Call, and Subspace Edition use the rig ID or the program name and PC IP address. ADIF loggers can match on the station callsign."
         />
 
         {{-- Event Selection --}}

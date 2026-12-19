@@ -225,6 +225,13 @@ test('displays WSJTX setup instructions', function () {
         ->assertSee('File > Settings > Reporting > UDP Server');
 });
 
+test('WSJT-X card names JS8Call and explains its UDP setup', function () {
+    Livewire::test(ExternalLoggerManagement::class)
+        ->assertSee('WSJT-X / JTDX / JS8Call')
+        ->assertSee('Enable WSJT-X UDP Server API')
+        ->assertSee('Additional Fields');
+});
+
 test('WSJTX setup instructions do not point to multicast outgoing interfaces', function () {
     Livewire::test(ExternalLoggerManagement::class)
         ->assertDontSee('Outgoing Interfaces')

@@ -219,10 +219,10 @@ its own network namespace. Capabilities stay dropped. N3FJP doesn't have a
 password: anyone who can reach the port can add, edit, and delete contacts.
 Keep it on your club LAN and never forward it from the internet.
 
-N1MM Logger+, WSJT-X and fldigi send contacts to the application over UDP. Those
-listeners run inside the application pod, so the ports are exposed through a
-separate `-udp` service. A `ClusterIP` will not work here because the logging software
-runs on the LAN, outside the cluster:
+N1MM Logger+, WSJT-X, JTDX, JS8Call, Subspace Edition, and fldigi send contacts
+to the application over UDP. Those listeners run inside the application pod, so
+the ports are exposed through a separate `-udp` service. A `ClusterIP` will not
+work here because the logging software runs on the LAN, outside the cluster:
 
 - **LoadBalancer** keeps the standard port numbers (12060, 2237, 2238), which is
   what the logging software expects. Prefer this.

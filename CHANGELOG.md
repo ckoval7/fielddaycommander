@@ -5,6 +5,7 @@
 ### Added
 
 - If you can edit events, open **Logging > External Loggers > World Radio League** to keep a logbook in sync with the current event as you log, edit, or delete contacts. If your membership includes bulk import, you can also upload the whole log.
+- **External Loggers** lists JS8Call and Subspace Edition under WSJT-X. The setup instructions show you where to check **Enable WSJT-X UDP Server API** and how to add **CLASS** and **ARRL_SECT** once under **Additional Fields**. Enter the other station's class and section for each contact.
 
 ### Changed
 
