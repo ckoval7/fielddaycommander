@@ -441,3 +441,18 @@ test('the countdown ignores a picked past event', function () {
         ->assertSee('Next Event')
         ->assertDontSee('Last Year Event');
 });
+
+test('component anchors the client clock to the server time to the millisecond', function () {
+    $this->travelTo(now()->startOfSecond()->addMilliseconds(250));
+
+    Event::factory()->create([
+        'event_type_id' => $this->eventType->id,
+        'start_time' => now()->subHours(2),
+        'end_time' => now()->addHours(22),
+    ]);
+
+    Livewire::test(EventCountdown::class)
+        ->assertSet('serverTimeMs', now()->getTimestampMs())
+        ->assertSee('fdcServerClock.onSecond', false)
+        ->assertDontSee('setInterval', false);
+});

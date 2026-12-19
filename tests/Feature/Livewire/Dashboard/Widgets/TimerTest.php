@@ -291,3 +291,20 @@ it('sizes the countdown to the tile width so it never overflows a narrow tile', 
         ->assertSeeHtml('16cqi')
         ->assertDontSeeHtml('sm:text-5xl');
 });
+
+it('anchors the client clock to the server time to the millisecond', function () {
+    Carbon::setTestNow('2025-06-28 18:00:00.250');
+    $eventType = EventType::where('code', 'FD')->first();
+
+    Event::factory()->create([
+        'event_type_id' => $eventType->id,
+        'start_time' => now()->subHours(1),
+        'end_time' => now()->addHours(5),
+    ]);
+
+    Livewire::test(Timer::class, [
+        'config' => ['timer_type' => 'event_countdown'],
+        'size' => 'normal',
+    ])
+        ->assertViewHas('data', fn ($data) => Carbon::parse($data['now'])->getTimestampMs() === now()->getTimestampMs());
+});

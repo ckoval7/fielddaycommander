@@ -27,7 +27,8 @@ class EventCountdown extends Component
 
     public ?int $targetTimestamp = null;
 
-    public int $serverTimestamp = 0;
+    /** Server time in milliseconds when this state was computed, to anchor the client clock. */
+    public int $serverTimeMs = 0;
 
     public string $label = '';
 
@@ -190,7 +191,7 @@ class EventCountdown extends Component
         // Get timezone abbreviation (e.g., EST, EDT, PST, PDT)
         $this->timezoneLabel = $now->timezone($timezone)->format('T');
         $this->timezone = $timezone;
-        $this->serverTimestamp = (int) $now->timestamp;
+        $this->serverTimeMs = (int) $now->getTimestampMs();
     }
 
     protected function determinePollingInterval(): void
