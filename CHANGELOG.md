@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Starting with the next release, the release notes on GitHub will link to a VirusTotal scan of the Windows server installer (`field-day-commander-server-setup.exe`) so you can check it before you run it.
+
 ## 26.12.3 - 2026-12-19
 
 ### Added
