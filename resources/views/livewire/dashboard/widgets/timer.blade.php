@@ -66,48 +66,35 @@ Props from component:
 <script>
 Alpine.data('countdown', (endTimeIso, nowIso) => ({
     endTime: null,
-    serverClientOffset: 0,
-    intervalId: null,
-    visibilityHandler: null,
+    unsubscribe: null,
+    stopped: false,
     formattedTime: '--:--:--',
     isWarning: false,
     isCritical: false,
 
     init() {
         this.endTime = new Date(endTimeIso);
-        // Anchor to server time at init to account for clock skew
-        this.serverClientOffset = new Date(nowIso).getTime() - Date.now();
-
-        this.updateCountdown();
-        this.intervalId = setInterval(() => this.updateCountdown(), 1000);
-
-        // Immediately resync when the tab becomes visible after being hidden,
-        // since browsers throttle setInterval in background tabs
-        this.visibilityHandler = () => {
-            if (!document.hidden) this.updateCountdown();
-        };
-        document.addEventListener('visibilitychange', this.visibilityHandler);
+        // The page-wide server clock, shared with the header countdown so both
+        // read and change the same second. It also catches up when a hidden tab
+        // comes back.
+        window.fdcServerClock.sync(nowIso);
+        this.unsubscribe = window.fdcServerClock.onSecond((nowMs) => this.updateCountdown(nowMs));
     },
 
     destroy() {
-        if (this.intervalId) clearInterval(this.intervalId);
-        if (this.visibilityHandler) document.removeEventListener('visibilitychange', this.visibilityHandler);
+        if (this.unsubscribe) this.unsubscribe();
     },
 
-    effectiveNow() {
-        return Date.now() + this.serverClientOffset;
-    },
-
-    updateCountdown() {
-        const diff = this.endTime.getTime() - this.effectiveNow();
+    updateCountdown(nowMs) {
+        const diff = this.endTime.getTime() - nowMs;
 
         if (diff <= 0) {
             // The target was either the event start (setup phase) or its end;
             // the server decides which phase comes next, so ask it to re-render.
             this.formattedTime = '00:00:00';
-            if (this.intervalId) {
-                clearInterval(this.intervalId);
-                this.intervalId = null;
+            if (!this.stopped) {
+                this.stopped = true;
+                if (this.unsubscribe) this.unsubscribe();
                 this.$wire.$refresh();
             }
             return;

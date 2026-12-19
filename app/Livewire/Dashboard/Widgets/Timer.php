@@ -56,7 +56,7 @@ class Timer extends Component
         if ($isSetup) {
             return [
                 'end_time' => $startTime->toIso8601String(),
-                'now' => $now->toIso8601String(),
+                'now' => $now->toRfc3339String(extended: true),
                 'is_ended' => false,
                 'label' => 'Event Starts In',
                 'last_updated_at' => appNow(),
@@ -67,7 +67,7 @@ class Timer extends Component
 
         return [
             'end_time' => $endTime->toIso8601String(),
-            'now' => $now->toIso8601String(),
+            'now' => $now->toRfc3339String(extended: true),
             'is_ended' => $isEnded,
             'label' => $isEnded ? 'Event Ended' : 'Time Remaining',
             'last_updated_at' => appNow(),
