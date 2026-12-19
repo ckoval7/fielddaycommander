@@ -17,6 +17,7 @@ import { confirmDialogPanel, registerConfirmDialog } from './components/confirm-
 import { registerAnnouncer } from './components/announcer';
 import { rovingFocus } from './components/roving-focus';
 import { spokenAbbreviations, spokenDuration } from './spoken';
+import { serverClock } from './server-clock';
 import flatpickrComponent from './flatpickr-init';
 import { Chart, registerables } from 'chart.js/auto';
 
@@ -58,6 +59,9 @@ registerAnnouncer();
 // For inline Alpine expressions that can't import it (the header countdown).
 globalThis.fdcSpokenDuration = spokenDuration;
 globalThis.fdcSpokenAbbreviations = spokenAbbreviations;
+// One shared server-anchored clock, so the header countdown and the dashboard
+// timer always read and tick the same second.
+globalThis.fdcServerClock = serverClock;
 
 // Suppress only the W3C-spec'd benign "ResizeObserver loop completed with
 // undelivered notifications" message. The browser raises this intentionally

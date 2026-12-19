@@ -9,29 +9,22 @@
         utcTime: '',
         countdown: '',
         targetTs: null,
-        serverTs: 0,
-        initRealTs: 0,
         tz: 'UTC',
         state: '',
-        _interval: null,
+        _unsubscribe: null,
 
         init() {
             this.targetTs = $wire.targetTimestamp;
-            this.serverTs = $wire.serverTimestamp;
-            this.initRealTs = Math.floor(Date.now() / 1000);
             this.tz = $wire.timezone;
             this.state = $wire.state;
 
-            this.tick();
-            this._interval = setInterval(() => this.tick(), 1000);
+            // Shared with the dashboard timer, so both read the same second.
+            window.fdcServerClock.sync($wire.serverTimeMs);
+            this._unsubscribe = window.fdcServerClock.onSecond((nowMs) => this.tick(nowMs));
         },
 
         destroy() {
-            if (this._interval) clearInterval(this._interval);
-        },
-
-        effectiveNow() {
-            return this.serverTs + (Math.floor(Date.now() / 1000) - this.initRealTs);
+            if (this._unsubscribe) this._unsubscribe();
         },
 
         // Pulled from $wire each tick rather than via $wire.$watch: this lazy
@@ -41,16 +34,15 @@
         syncFromServer() {
             if ($wire.targetTimestamp !== this.targetTs) {
                 this.targetTs = $wire.targetTimestamp;
-                this.serverTs = $wire.serverTimestamp;
-                this.initRealTs = Math.floor(Date.now() / 1000);
+                window.fdcServerClock.sync($wire.serverTimeMs);
             }
             this.state = $wire.state;
             this.tz = $wire.timezone;
         },
 
-        tick() {
+        tick(nowMs) {
             this.syncFromServer();
-            const now = new Date(this.effectiveNow() * 1000);
+            const now = new Date(nowMs);
             try {
                 this.localTime = now.toLocaleTimeString('en-US', {
                     timeZone: this.tz, hour12: false,
@@ -66,10 +58,9 @@
 
             if (!this.targetTs) return;
 
-            const effectiveNow = this.effectiveNow();
-            const diff = this.state === 'ended'
-                ? effectiveNow - this.targetTs
-                : this.targetTs - effectiveNow;
+            // Whole seconds, rounded down the same way as the dashboard timer.
+            const targetMs = this.targetTs * 1000;
+            const diff = Math.floor((this.state === 'ended' ? nowMs - targetMs : targetMs - nowMs) / 1000);
             if (diff <= 0) return;
 
             const days = Math.floor(diff / 86400);

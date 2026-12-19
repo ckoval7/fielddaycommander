@@ -6,6 +6,10 @@
 
 - Starting with the next release, the release notes on GitHub will link to a VirusTotal scan of the Windows server installer (`field-day-commander-server-setup.exe`) so you can check it before you run it.
 
+### Fixed
+
+- On the dashboard, the **Starts in** or **Ends in** countdown in the page header and the **Time Remaining** tile could be a second or two apart and tick at different times.
+
 ## 26.12.3 - 2026-12-19
 
 ### Added
