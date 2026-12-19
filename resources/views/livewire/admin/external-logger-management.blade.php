@@ -177,8 +177,8 @@
                 <div class="bg-white dark:bg-gray-800 shadow sm:rounded-lg p-3 sm:p-6">
                     <div class="flex items-center justify-between mb-4">
                         <div>
-                            <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">WSJT-X / JTDX</h2>
-                            <p class="text-sm text-gray-500 dark:text-gray-400">Receive contacts in WSJT-X binary UDP messages (Logged ADIF)</p>
+                            <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">WSJT-X / JTDX / JS8Call</h2>
+                            <p class="text-sm text-gray-500 dark:text-gray-400">Receives Logged ADIF over UDP, including from Subspace Edition</p>
                         </div>
                         <button
                             role="switch" aria-checked="{{ $wsjtxEnabled ? 'true' : 'false' }}"
@@ -186,7 +186,7 @@
                             @disabled($listenersOff)
                             class="relative inline-flex h-6 w-11 flex-shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 {{ $listenersOff ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer' }} {{ $wsjtxEnabled ? 'bg-blue-600' : 'bg-gray-200 dark:bg-gray-600' }} pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                         >
-                            <span class="sr-only">Toggle WSJT-X / JTDX listener</span>
+                            <span class="sr-only">Toggle the UDP listener for WSJT-X, JTDX, JS8Call, and Subspace Edition</span>
                             <span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out {{ $wsjtxEnabled ? 'translate-x-5' : 'translate-x-0' }}"></span>
                         </button>
                     </div>
@@ -308,13 +308,17 @@
                     <div class="border-t border-gray-200 dark:border-gray-700 pt-4 mt-4">
                         <h3 class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Setup Instructions</h3>
                         <ol class="text-sm text-gray-500 dark:text-gray-400 list-decimal list-inside space-y-1">
-                            <li>In WSJT-X, go to File &gt; Settings &gt; Reporting &gt; UDP Server</li>
-                            <li>Set the UDP server address to this server's IP and port {{ $wsjtxPort }}</li>
-                            <li>Use this server's regular IP address, not a multicast address</li>
-                            <li>Ensure your firewall allows inbound UDP on port {{ $wsjtxPort }} (e.g., <code class="text-xs text-gray-800 dark:text-gray-100 bg-gray-100 dark:bg-gray-700 px-1 py-0.5 rounded">sudo ufw allow {{ $wsjtxPort }}/udp</code>)</li>
-                            <li>Set Settings &gt; Reporting &gt; Op Call to the operator's callsign so contacts are credited to them</li>
-                            <li>Turn on Settings &gt; Advanced &gt; Special operating activity &gt; ARRL Field Day so the class and section are logged</li>
-                            <li>Contacts are matched to a station by the station callsign (My Call in WSJT-X or JTDX). Give the receiving station's name or hostname that callsign on the Stations page. If neither matches, a station is created</li>
+                            <li>
+                                Set the port to {{ $wsjtxPort }}. Use this server's regular IP address, not a multicast address.
+                                <ul class="ml-4 mt-1 text-sm text-gray-500 dark:text-gray-400 list-disc list-inside space-y-1">
+                                    <li>In WSJT-X or JTDX, go to <strong>File &gt; Settings &gt; Reporting &gt; UDP Server</strong>.</li>
+                                    <li>In JS8Call or Subspace Edition, go to <strong>Settings &gt; Reporting &gt; API</strong>. Check <strong>Enable WSJT-X UDP Server API</strong> and set <strong>WSJT-X Server</strong> and <strong>WSJT-X Server Port</strong>. Field Day Commander doesn't use JS8Call's own TCP/UDP API.</li>
+                                </ul>
+                            </li>
+                            <li>Ensure your firewall allows inbound UDP on port {{ $wsjtxPort }} (e.g., <code class="text-xs text-gray-800 dark:text-gray-100 bg-gray-100 dark:bg-gray-700 px-1 py-0.5 rounded">sudo ufw allow {{ $wsjtxPort }}/udp</code>).</li>
+                            <li>Enter your operator callsign. In WSJT-X or JTDX, use <strong>Settings &gt; Reporting &gt; Op Call</strong>. In JS8Call or Subspace Edition, use <strong>Settings &gt; Reporting &gt; Logging &gt; Operator Callsign</strong>.</li>
+                            <li>In WSJT-X or JTDX, turn on <strong>Settings &gt; Advanced &gt; Special operating activity &gt; ARRL Field Day</strong>. In JS8Call or Subspace Edition, open <strong>Log &gt; Add Log Entry</strong>. Click <strong>Add New Field</strong> and choose <strong>CLASS</strong> from the drop-down. Repeat for <strong>ARRL_SECT</strong>. If you can't see the button below <strong>Additional Fields</strong>, enlarge the window. You only add the fields once. Enter the other station's class and section for each contact.</li>
+                            <li>Match the station name or hostname to the rig ID or the default program name and PC address, such as JS8Call @ 192.168.1.20. The listener uses the station callsign only if the ID is missing.</li>
                         </ol>
                     </div>
                 </div>

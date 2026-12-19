@@ -77,7 +77,7 @@ services:
   app:
     ports:
       - "12061:12061/udp"   # N1MM Logger+, second callsign
-      - "2239:2239/udp"     # WSJT-X / JTDX, second callsign
+      - "2239:2239/udp"     # WSJT-X / JTDX / JS8Call / Subspace Edition, second callsign
       - "2240:2240/udp"     # Plain UDP ADIF, second callsign
       - "1001:1001/tcp"     # N3FJP, second callsign
 ```
