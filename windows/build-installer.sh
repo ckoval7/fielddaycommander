@@ -157,13 +157,13 @@ cp -r LICENSES "$stage/LICENSES"
 # has_signature FILE: true if the Windows program or DLL carries a signature,
 # meaning its PE certificate table isn't empty.
 has_signature() {
-    local pe magic table
-    pe=$(od -An -tu4 -j60 -N4 "$1" | tr -d ' ')
-    magic=$(od -An -tu2 -j$((pe + 24)) -N2 "$1" | tr -d ' ')
+    local file=$1 pe magic table
+    pe=$(od -An -tu4 -j60 -N4 "$file" | tr -d ' ')
+    magic=$(od -An -tu2 -j$((pe + 24)) -N2 "$file" | tr -d ' ')
     # The certificate table is the fifth data directory, after the optional
     # header's fixed part: 96 bytes for 32-bit (PE32), 112 for 64-bit (PE32+).
     if [[ $magic == 523 ]]; then table=$((pe + 24 + 112 + 32)); else table=$((pe + 24 + 96 + 32)); fi
-    [[ $(od -An -tu4 -j$((table + 4)) -N4 "$1" | tr -d ' ') != 0 ]]
+    [[ $(od -An -tu4 -j$((table + 4)) -N4 "$file" | tr -d ' ') != 0 ]]
 }
 
 if [[ -n $signing ]]; then
