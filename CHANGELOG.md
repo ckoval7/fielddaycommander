@@ -19,6 +19,8 @@
 ### Security
 
 - The new Docker and Helm image runs FrankenPHP 1.14.2 with PHP 8.4.29 from PHP's December 17, 2026 security release. Uploads over the 35 MB request limit could make the server rerun the previous request's code. Request bodies could pile up in memory or on disk. A Go `net/http` bug let anyone on the network send requests that kept the server's CPU busy. On Linux installs set up with `deploy.sh`, `update.sh` installs FrankenPHP 1.14.2, which serves the web app with its bundled PHP 8.6.1, up from 8.5.13. `update.sh` already upgrades the system PHP 8.4 packages for the queue worker, scheduler, and listeners through apt or dnf. The new Windows server installer bundles FrankenPHP 1.14.2 with PHP 8.6.1 for Windows and a newer Microsoft Visual C++ runtime (14.52) for PHP 8.6.
+- Symfony 8.2.2 fixes 36 security advisories across eight packages on all installs, including CVE-2026-149602 and CVE-2026-149622, which could cause Symfony to misread trusted `Forwarded` or `X-Forwarded-For` headers behind a reverse proxy listed in `TRUSTED_PROXIES`. A crafted multipart request could cause PHP to build the wrong list of uploaded files (CVE-2026-149603). A line containing only a dot could end an outgoing SMTP message early, including a certificate email or notification (CVE-2026-149610).
+- The Docker and Helm image now gets Debian security updates at every build. This includes shadow-utils 4.17.5, which fixes local privilege escalation through a symlink race (CVE-2026-150246) and faulty file descriptor checks in `newgidmap` and `newuidmap` (CVE-2026-135901). The image wasn't exposed in practice. Field Day Commander doesn't use these tools, and the container doesn't run AccountsService, which the first issue requires.
 
 ## 26.12.2 - 2026-12-12
 
