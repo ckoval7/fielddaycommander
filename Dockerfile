@@ -67,6 +67,15 @@ RUN install-php-extensions \
     && rm -rf /var/lib/apt/lists/* \
     && setcap -r /usr/local/bin/frankenphp
 
+# The base image is only rebuilt now and then, so install the Debian security
+# fixes published since. The image workflow passes the build date, which
+# reruns this layer on every build instead of reusing a cached one.
+ARG SECURITY_UPDATES_DATE=unset
+RUN echo "Debian security updates as of ${SECURITY_UPDATES_DATE}" \
+    && apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 # Copy application code
