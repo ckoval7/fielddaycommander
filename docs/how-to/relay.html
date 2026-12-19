@@ -170,7 +170,9 @@
 
       <ol>
         <li>Turn on <strong>Receive WSJT-X and JTDX contacts</strong>.</li>
-        <li>On the relay PC, set your logger to send contacts by UDP to <code>127.0.0.1</code>, port <code>2237</code>. JS8Call and Subspace Edition use this same source. In either program, go to <strong>Settings &gt; Reporting &gt; API</strong> and check <strong>Enable WSJT-X UDP Server API</strong>. Set <strong>WSJT-X Server:</strong> and <strong>WSJT-X Server Port:</strong> to the same address and port. For each contact, enter the other station's class in <strong>CLASS</strong> and section in <strong>ARRL_SECT</strong> under <strong>Log QSO &gt; Additional Fields</strong>.</li>
+        <li>On the relay PC, set your logger to send contacts by UDP to <code>127.0.0.1</code>, port <code>2237</code>. JS8Call and Subspace Edition use this same source. In either program, go to <strong>Settings &gt; Reporting &gt; API</strong> and check <strong>Enable WSJT-X UDP Server API</strong>. Set <strong>WSJT-X Server:</strong> and <strong>WSJT-X Server Port:</strong> to the same address and port.</li>
+        <li>In JS8Call or Subspace Edition, open <strong>Log &gt; Add Log Entry...</strong>. Click <strong>Add New Field</strong> and choose <strong>CLASS</strong> from the drop-down. Click <strong>Add New Field</strong> again and choose <strong>ARRL_SECT</strong>. If you can't see the button, enlarge the window. It's below the <strong>Additional Fields</strong> box near the bottom. The <strong>Log QSO</strong> window remembers both fields.</li>
+        <li>In either program, enter the other station's class in <strong>CLASS</strong> and section in <strong>ARRL_SECT</strong> under <strong>Log QSO &gt; Additional Fields</strong> for each contact.</li>
       </ol>
 
       <p>If another program uses that port, change <strong>Port</strong> in the relay and click <strong>Save</strong>. Set the logger to the same port. GridTracker or JTAlert may already use <code>2237</code>.</p>
