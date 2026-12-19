@@ -147,10 +147,14 @@ class WorldRadioLeagueClient
      */
     private function send(string $method, string $path, array $body = []): Response
     {
+        $options = match (true) {
+            $method === 'get' => ['query' => $body],
+            $body === [] => [],
+            default => ['json' => $body],
+        };
+
         try {
-            $response = $this->request()->send(strtoupper($method), $path, $method === 'get'
-                ? ['query' => $body]
-                : ($body === [] ? [] : ['json' => $body]));
+            $response = $this->request()->send(strtoupper($method), $path, $options);
         } catch (ConnectionException $e) {
             throw WorldRadioLeagueException::network($e->getMessage());
         }
