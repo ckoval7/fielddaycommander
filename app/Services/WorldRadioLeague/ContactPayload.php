@@ -160,6 +160,6 @@ class ContactPayload
     {
         $grid = trim((string) $grid);
 
-        return preg_match('/^[A-Ra-r]{2}(?:[0-9]{2}(?:[A-Xa-x]{2}(?:[0-9]{2})?)?)?$/', $grid) === 1 ? $grid : null;
+        return preg_match('/^[A-Ra-r]{2}(?:\d{2}(?:[A-Xa-x]{2}(?:\d{2})?)?)?$/', $grid) === 1 ? $grid : null;
     }
 }
