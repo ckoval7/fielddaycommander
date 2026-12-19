@@ -1,6 +1,6 @@
 ---
 name: release
-description: Use this skill to release Field Day Commander or to get dev ready for main. Triggers include a version bump, a release, tagging (vYY.MM.N), "ship it", "promote dev", "PR dev to main", "scan dev and open a PR into main", a request to run Sonar on dev and watch SonarCloud on the PR, or a pre-release, release candidate or "rc" image (vYY.MM.N-rc.K). It runs a local Sonar scan and Trivy until clean, updates packages, opens the "Release vYY.MM.N" PR from dev into main and fixes what SonarCloud reports on it, bumps the version, and then fast-forwards main and tags. Never bump or tag without completing the earlier steps.
+description: Use this skill to release Field Day Commander or to get dev ready for main. Triggers include a version bump, a release, tagging (vYY.MM.N), "ship it", "promote dev", "PR dev to main", "scan dev and open a PR into main", a request to run Sonar on dev and watch SonarCloud on the PR, or a pre-release, release candidate or "rc" image (vYY.MM.N-rc.K). It runs a local Sonar scan and Trivy on the lock files and the Docker image until clean, updates packages, opens the "Release vYY.MM.N" PR from dev into main and fixes what SonarCloud reports on it, bumps the version, and then fast-forwards main and tags. Never bump or tag without completing the earlier steps.
 ---
 
 # Release
@@ -8,7 +8,7 @@ description: Use this skill to release Field Day Commander or to get dev ready f
 One flow takes `dev` from "finished work" to a tagged release on `main`. Run the steps in order. Don't skip or reorder them, and don't bump the version early.
 
 1. Local Sonar scan, fixed until clean
-2. Trivy, fixed until clean
+2. Trivy on the lock files and the Docker image, fixed until clean
 3. Package updates
 4. Push `dev` and demo, open the `Release vYY.MM.N` PR
 5. SonarCloud on the PR, fixed until clean
@@ -103,6 +103,28 @@ This scans `composer.lock` and `package-lock.json`. The Mockery docs file is exc
 
 To fix a vulnerability, upgrade the affected package on a `fix/deps-<pkg>` branch: `composer update vendor/pkg --with-dependencies`, or for npm follow the lock-file rules in step 3. Re-scan until both targets show `0`. Commit as `fix(deps): upgrade <pkg> to <ver> (<CVE or GHSA id>)`, and run `$S scan` again if the upgrade changed code.
 
+### The Docker image
+
+The lock-file scan doesn't see what the image adds on top of the app: the Debian packages in the FrankenPHP base image, the FrankenPHP binary with its Caddy and Go modules, PHP itself, and the extensions and `supervisor` that the Dockerfile installs. Build the production image the way CI does and scan it too:
+
+```bash
+docker build --pull -t fdc-release-scan .
+docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+  -v fielddaycommander_sail-trivy-cache:/root/.cache/trivy \
+  aquasec/trivy:latest image --scanners vuln --quiet --ignore-unfixed fdc-release-scan
+docker image rm fdc-release-scan
+```
+
+`--pull` builds on the base image tag as the registry has it now, which is what the tag's CI build will get. The tag is pinned by name, not digest, so upstream can rebuild it between releases. `--ignore-unfixed` leaves out findings that have no fixed version anywhere, because nothing in this repository can clear them.
+
+Fix what it reports by where it comes from:
+
+- **Debian packages from the base image:** check whether `dunglas/frankenphp` has published a newer build of the same tag (the `--pull` build already uses it) or a newer FrankenPHP release (step 3). If neither has the fix yet, tell the user which packages and CVEs are open and ask whether to wait or ship. Don't add `apt-get upgrade` to the Dockerfile without asking.
+- **FrankenPHP, Caddy, Go modules or PHP:** these come with the FrankenPHP release, so upgrade it as step 3 describes.
+- **PHP extensions or `supervisor`:** these come from the Dockerfile's own install step, and a `--pull` rebuild usually picks up the fixed versions.
+
+Re-scan until the image shows `0` too, or until the user has decided on what's left. The PR's Checks section (step 4) reports the image result next to the lock-file results.
+
 ## 3. Update packages
 
 On a `chore/deps-update` branch off `dev`. Run Composer in a one-off container (host PHP is too old):
@@ -124,9 +146,15 @@ npx -y npm@10.9.4 ci --ignore-scripts --prefix ~/.cache/fdc-npmci
 npm run build
 ```
 
-- **Major version bumps** change the dependencies, so the user must approve them. List them with what would change, ask, and only bump the ones they approve.
+Neither Composer nor npm tracks FrankenPHP or the Dockerfile's build images, so check those by hand:
+
+- **FrankenPHP:** compare the pinned version with the newest release on [php/frankenphp](https://github.com/php/frankenphp/releases). It's pinned in three places, and all three move together on a `chore/deps-frankenphp` branch: the `dunglas/frankenphp:<version>-php8.4` base image in `Dockerfile`, `FRANKENPHP_VERSION` in `deploy.sh` (which `update.sh` reads), and `FRANKENPHP_VERSION` with `FRANKENPHP_SHA256` in `windows/build-installer.sh`. Take the SHA-256 from the release asset's `digest` on GitHub, as `frankenphp_asset_sha256` in `deploy.sh` does. A FrankenPHP release that carries PHP or Go security fixes gets a **Security** changelog entry.
+- **Windows installer downloads:** check the other pins in `windows/build-installer.sh` (WinSW and the Visual C++ runtime) the same way.
+- **Build images:** `composer:` and `node:` in `Dockerfile` only build `vendor/` and `public/build` and don't ship, but move them to the newest patch release of the same major version.
+
+- **Major version bumps** change the dependencies, so the user must approve them. A new PHP minor version in the base image tag (`php8.4` to `php8.5`) counts as one. List them with what would change, ask, and only bump the ones they approve.
 - **Testing:** run the targeted tests for the areas the updated packages touch. Livewire and maryUI updates need tests that exercise components. Then run the full suite in parallel before merging the updates into `dev`.
-- **Re-scan:** run Trivy again, and `$S scan` too if updates changed any code, such as published vendor assets or config.
+- **Re-scan:** run both Trivy scans again (lock files and image), and `$S scan` too if updates changed any code, such as published vendor assets or config.
 - **Commit:** `chore(deps): update composer and npm packages`. Merge into `dev` and demo.
 
 ## 4. Push and open the PR
@@ -145,7 +173,7 @@ The PR is titled `Release vYY.MM.N`, with the version from step 0. If one is alr
 gh pr create --base main --head dev --title "Release vYY.MM.N" --body-file <scratchpad>/pr.md
 ```
 
-Build the body from **Unreleased** in `CHANGELOG.md`: a short highlights list, then a Checks section with the local scan and Trivy results. End it with the PR attribution lines from the system reminder.
+Build the body from **Unreleased** in `CHANGELOG.md`: a short highlights list, then a Checks section with the local scan and both Trivy results (lock files and image). End it with the PR attribution lines from the system reminder.
 
 ## 5. SonarCloud on the PR
 
@@ -191,6 +219,7 @@ Never merge the PR with GitHub's buttons. Squash, merge commit and rebase all le
    ```
 
    The assets must be `field-day-commander-server-setup.exe` and `field-day-commander-server-setup.sha256`, with no version in either name: the website's Download page links to them under `releases/latest/download/`, which only works when the names stay the same from release to release. If the run failed, read its log (`gh run view <id> --log-failed`), fix on a branch off `dev`, and tell the user: the installer is missing from this release until a rerun (`gh run rerun <id>`) or the next tag. If it made a draft, tell the user to title and publish that draft rather than creating a new release for the tag, which would leave two.
+6. Once the `Docker image` run for the tag has passed (watch it as the Pre-release section shows), scan the published image with step 2's `trivy image` command, using `ghcr.io/ckoval7/fielddaycommander:YY.MM.N` in place of `fdc-release-scan` and without the socket mount. If it shows something step 2's scan didn't, the base image changed between the two. Tell the user what's open: the fix ships in the next release.
 
 ## 8. Open the next version, demo and clean up
 
