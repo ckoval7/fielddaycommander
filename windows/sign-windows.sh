@@ -38,6 +38,6 @@ exec java -jar "$JSIGN_JAR" \
 	--keystore "$SIGNING_ENDPOINT" \
 	--storepass env:SIGNING_TOKEN \
 	--alias "$SIGNING_ACCOUNT/$SIGNING_PROFILE" \
-	--tsaurl http://timestamp.acs.microsoft.com \
+	--tsaurl https://timestamp.acs.microsoft.com \
 	--tsmode RFC3161 \
 	"$@"
