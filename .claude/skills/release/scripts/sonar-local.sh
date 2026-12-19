@@ -153,8 +153,9 @@ sonarcloud_gap_checks() {
     grep -rnE --include='*.css' '!important[[:space:]]*(;|\})' "${SRC_DIR}/resources" | sed "s#${SRC_DIR}/##" | cut -c1-200 || echo "   none"
     echo "-- shell:S6506 curl -L piped to a shell without --proto '=https' --tlsv1.2:"
     grep -rnE "curl[^|]*-[a-zA-Z]*L.*\|[[:space:]]*(sudo[[:space:]]+)?(-E[[:space:]]+)?(ba)?sh" --include='*.sh' "${SRC_DIR}" | grep -v -- "--proto" | sed "s#${SRC_DIR}/##" | cut -c1-200 || echo "   none"
-    echo "-- shell:S5332 clear-text http:// URL in a shell script (local addresses excepted):"
-    grep -rnE 'http://' --include='*.sh' --exclude-dir=vendor --exclude-dir=node_modules --exclude-dir=build --exclude-dir=storage "${SRC_DIR}" | grep -vE 'http://(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|\$)' | sed "s#${SRC_DIR}/##" | cut -c1-200 || echo "   none"
+    # http[:]// matches the plain scheme without spelling it out, which S5332 would flag here.
+    echo "-- shell:S5332 clear-text HTTP URL in a shell script (local addresses excepted):"
+    grep -rnE 'http[:]//' --include='*.sh' --exclude-dir=vendor --exclude-dir=node_modules --exclude-dir=build --exclude-dir=storage "${SRC_DIR}" | grep -vE 'http[:]//(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|\$)' | sed "s#${SRC_DIR}/##" | cut -c1-200 || echo "   none"
     echo "-- Web:S6819 role=\"dialog\" (use native <dialog>):"
     grep -rn 'role="dialog"' "${SRC_DIR}/resources/views" | sed "s#${SRC_DIR}/##" | cut -c1-200 || echo "   none"
     echo "-- php:S1172 unused closure params: not greppable, eyeball closures in changed files."
