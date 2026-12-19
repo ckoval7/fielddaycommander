@@ -4,6 +4,7 @@
 # Builds the Windows server installer for a release tag on main and attaches
 # it to that tag's GitHub release. If the release doesn't exist yet, it makes
 # a draft with the tag's CHANGELOG.md notes, to title and publish by hand.
+# It also sends the installer to VirusTotal and links the scan in the notes.
 #
 # Actions are pinned to commit SHAs; the comment names the release.
 name: Windows installer
@@ -113,12 +114,46 @@ jobs:
       - name: Add the checksum
         run: cd release && sha256sum -- *.exe > field-day-commander-server-setup.sha256
 
+      # Sends the signed installer to VirusTotal so the release notes can link
+      # its scan. Installers often draw a few antivirus false positives, so a
+      # failed upload never stops the release; nor does a detection, since this
+      # doesn't wait for results. Needs the VT_API_KEY repository secret; the
+      # upload_url endpoint takes files over 32 MB.
+      - name: Send the installer to VirusTotal
+        id: virustotal
+        continue-on-error: true
+        env:
+          VT_API_KEY: ${{ secrets.VT_API_KEY }}
+        run: |
+          if [ -z "$VT_API_KEY" ]; then
+            echo "::notice::VT_API_KEY is not set, so the installer was not sent to VirusTotal"
+            exit 0
+          fi
+          upload_url=$(curl -fsS --proto '=https' --tlsv1.2 -H "x-apikey: $VT_API_KEY" \
+            https://www.virustotal.com/api/v3/files/upload_url | jq -er .data)
+          curl -fsS --proto '=https' --tlsv1.2 -H "x-apikey: $VT_API_KEY" \
+            -F file=@release/field-day-commander-server-setup.exe "$upload_url" > /dev/null
+          sha=$(cut -d' ' -f1 release/field-day-commander-server-setup.sha256)
+          echo "url=https://www.virustotal.com/gui/file/$sha" >> "$GITHUB_OUTPUT"
+
       - name: Attach to the release, or make a draft
         env:
           GH_TOKEN: ${{ github.token }}
+          VT_URL: ${{ steps.virustotal.outputs.url }}
         run: |
+          vt_line="The [VirusTotal scan of the signed Windows server installer]($VT_URL) (field-day-commander-server-setup.exe) may still be running when the release is published."
+
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --clobber
+            # Rerunning the job uploads again under the same hash, so the
+            # link only goes in once.
+            if [ -n "$VT_URL" ]; then
+              gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json body --jq .body > notes.md
+              if ! grep -qF "$VT_URL" notes.md; then
+                printf '\n\n%s\n' "$vt_line" >> notes.md
+                gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
+              fi
+            fi
             exit 0
           fi
 
@@ -126,6 +161,9 @@ jobs:
           awk -v heading="## $version " 'index($0, heading) == 1 { found = 1; next } found && /^## / { exit } found' CHANGELOG.md > notes.md
           if ! grep -q '[^[:space:]]' notes.md; then
             echo "Release notes to come." > notes.md
+          fi
+          if [ -n "$VT_URL" ]; then
+            printf '\n%s\n' "$vt_line" >> notes.md
           fi
           gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
             --title "Field Day Commander $version" --notes-file notes.md
