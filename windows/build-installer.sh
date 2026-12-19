@@ -11,8 +11,9 @@
 # Composer and Node run in containers pinned to the same images as the
 # Dockerfile. NSIS and cabextract run from the host if they're installed, or
 # a container.
-# FrankenPHP, WinSW and the Microsoft Visual C++ runtime are downloaded and
-# checked against the SHA-256 sums below.
+# WinSW and the Microsoft Visual C++ runtime are downloaded and checked against
+# the SHA-256 sums below, and FrankenPHP against the digest GitHub reports for
+# it, which needs jq.
 #
 # With SIGNING_TOKEN set, as in the Windows installer workflow, it signs every
 # bundled program and DLL that isn't signed yet, then the uninstaller and the
@@ -20,9 +21,11 @@
 set -euo pipefail
 
 # Same FrankenPHP as deploy.sh and the Dockerfile. Its Windows build bundles
-# the official PHP for Windows (8.6) with the extension DLLs.
+# the official PHP for Windows (8.6) with the extension DLLs. FrankenPHP
+# rebuilds the latest release's assets every night, so a pinned SHA-256 goes
+# stale within a day. As in deploy.sh, the zip is checked against the digest
+# GitHub reports for the asset at build time instead.
 FRANKENPHP_VERSION="1.14.2"
-FRANKENPHP_SHA256="0f2c4a3b1cbddf57a9a52b976d376c727045b6bb8cef125e01a590990a49d19e"
 # Runs PHP and FrankenPHP as Windows services. The .NET Framework build uses
 # the runtime built into Windows 10 and 11.
 WINSW_VERSION="2.12.0"
@@ -63,15 +66,34 @@ log() { printf '==> %s\n' "$*"; }
 # download URL FILE SHA256: fetch once, then always check the sum.
 download() {
     local url=$1 file=$2 sum=$3
+    # A cached copy that no longer matches, such as a FrankenPHP asset rebuilt
+    # since, is downloaded again once.
+    if [[ -f $file ]] && ! echo "$sum  $file" | sha256sum -c --quiet --status -; then
+        rm -f "$file"
+    fi
     if [[ ! -f $file ]]; then
         log "Downloading $(basename "$file")"
-        curl -fsSL -o "$file.part" "$url"
+        curl -fsSL --proto '=https' --tlsv1.2 -o "$file.part" "$url"
         mv "$file.part" "$file"
     fi
     if ! echo "$sum  $file" | sha256sum -c --quiet -; then
-        echo "Checksum mismatch for $file. Delete it and run again, or check the pinned sum." >&2
+        echo "Checksum mismatch for $file. Check the pinned sum." >&2
         exit 1
     fi
+}
+
+# github_asset_sha256 VERSION ASSET: the SHA-256 GitHub reports for a FrankenPHP
+# release asset. FrankenPHP publishes no checksum file.
+github_asset_sha256() {
+    local version=$1 asset=$2 digest
+    digest=$(curl -fsSL --proto '=https' --tlsv1.2 \
+        "https://api.github.com/repos/php/frankenphp/releases/tags/v$version" \
+        | jq -r --arg name "$asset" '.assets[] | select(.name == $name) | .digest // empty')
+    if [[ ! $digest =~ ^sha256:[0-9a-f]{64}$ ]]; then
+        echo "Could not read the SHA-256 of $asset $version from GitHub." >&2
+        exit 1
+    fi
+    echo "${digest#sha256:}"
 }
 
 signing=
@@ -103,8 +125,9 @@ docker run --rm -v "$stage/app":/app -w /app --user "$owner" -e npm_config_cache
     sh -c 'npm ci --ignore-scripts --no-audit --no-fund --loglevel=error && npm run build >/dev/null && rm -rf node_modules'
 
 log "Adding FrankenPHP $FRANKENPHP_VERSION"
+frankenphp_sha256=$(github_asset_sha256 "$FRANKENPHP_VERSION" frankenphp-windows-x86_64.zip)
 download "https://github.com/php/frankenphp/releases/download/v$FRANKENPHP_VERSION/frankenphp-windows-x86_64.zip" \
-    "$downloads/frankenphp-$FRANKENPHP_VERSION-windows-x86_64.zip" "$FRANKENPHP_SHA256"
+    "$downloads/frankenphp-$FRANKENPHP_VERSION-windows-x86_64.zip" "$frankenphp_sha256"
 mkdir -p "$stage/frankenphp"
 unzip -q "$downloads/frankenphp-$FRANKENPHP_VERSION-windows-x86_64.zip" -d "$stage/frankenphp"
 # Headers and libraries for building extensions aren't needed to run it.
