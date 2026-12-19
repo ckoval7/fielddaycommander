@@ -12,6 +12,7 @@ use App\Models\EventType;
 use App\Models\Mode;
 use App\Models\OperatingClass;
 use App\Models\OperatingSession;
+use App\Models\Section;
 use App\Models\Station;
 use App\Services\DuplicateCheckService;
 use Carbon\Carbon;
@@ -124,6 +125,7 @@ test('a contact after the 24 hours earns no points while one inside them does', 
 
     $dupes = app(DuplicateCheckService::class);
     $session = OperatingSession::factory()->create(['station_id' => $this->station->id]);
+    $section = Section::firstOrCreate(['code' => 'CT'], ['name' => 'Connecticut', 'region' => 'W1', 'country' => 'US', 'is_active' => true]);
 
     $inside = new Contact([
         'event_configuration_id' => $this->config->id,
@@ -133,6 +135,7 @@ test('a contact after the 24 hours earns no points while one inside them does', 
         'qso_time' => '2026-06-28 18:29:00',
         'callsign' => 'W1INS',
         'exchange_class' => '1A',
+        'section_id' => $section->id,
     ]);
     $after = new Contact([
         'event_configuration_id' => $this->config->id,
@@ -142,6 +145,7 @@ test('a contact after the 24 hours earns no points while one inside them does', 
         'qso_time' => '2026-06-28 18:31:00',
         'callsign' => 'W1AFT',
         'exchange_class' => '1A',
+        'section_id' => $section->id,
     ]);
 
     $dupes->save($inside);

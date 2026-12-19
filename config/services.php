@@ -68,4 +68,13 @@ return [
         'url' => env('UPDATE_CHECK_URL') ?: 'https://fieldday.tools/api/v1/releases/latest',
     ],
 
+    /*
+     * World Radio League's logbook API. Only called when an event manager
+     * connects an event to a WRL account, to upload its contacts.
+     */
+    'world_radio_league' => [
+        'url' => 'https://api.worldradioleague.com',
+        'program_id' => 'FieldDayCommander',
+    ],
+
 ];

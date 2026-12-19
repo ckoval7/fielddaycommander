@@ -86,7 +86,7 @@ test('max power sends its value when you leave the field so the power warning up
 test('hostname hint explains how each external logger matches a station', function () {
     Livewire::test(StationForm::class)
         ->assertSee('N1MM+ matches on the PC\'s computer name')
-        ->assertSee('WSJT-X, JTDX, and ADIF loggers match on the station callsign');
+        ->assertSee('WSJT-X, JTDX, JS8Call, and Subspace Edition use the rig ID or the program name and PC IP address. ADIF loggers can match on the station callsign');
 });
 
 test('says to add a radio when every radio is already in use', function () {

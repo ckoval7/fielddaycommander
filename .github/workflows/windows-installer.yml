@@ -10,8 +10,10 @@ name: Windows installer
 
 on:
   push:
-    # Pre-release tags (vYY.MM.N-rc.K) only publish a Docker image.
-    tags: ['v*', '!v*-*']
+    # Pre-release tags (vYY.MM.N-rc.K) only publish a Docker image. A test
+    # tag (vYY.MM.N-signtest.K, on any branch) builds and signs the installer
+    # without the release checks, and only uploads it as a workflow artifact.
+    tags: ['v*', '!v*-*', 'v*-signtest.*']
 
 # Each job grants only what it needs.
 permissions: {}
@@ -20,11 +22,22 @@ concurrency:
   group: windows-installer-${{ github.ref }}
 
 jobs:
+  # Signed with Azure Artifact Signing. GitHub logs in to Azure with OIDC, so no
+  # secret is stored. The signing environment allows only main and release tags,
+  # and holds the Azure IDs and the account and certificate profile names.
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    environment: signing
     permissions:
       contents: read
+      id-token: write
+    env:
+      JSIGN_VERSION: '7.6'
+      JSIGN_SHA256: 6cf58aa080e7ff82656f320cff8d4a3bff30408df8766806dcba3740dd839fa5
+      SIGNING_ENDPOINT: ${{ vars.SIGNING_ENDPOINT }}
+      SIGNING_ACCOUNT: ${{ vars.SIGNING_ACCOUNT }}
+      SIGNING_PROFILE: ${{ vars.SIGNING_PROFILE }}
     steps:
       # A tag on any other branch never publishes, so push main first.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -33,6 +46,7 @@ jobs:
           persist-credentials: false
 
       - name: Check the tag is on main and matches VERSION
+        if: ${{ !contains(github.ref_name, '-signtest.') }}
         run: |
           if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
             echo "::error::$GITHUB_REF_NAME is not on main"
@@ -44,13 +58,29 @@ jobs:
             exit 1
           fi
 
-      - name: Install NSIS and cabextract
+      - name: Install jsign, NSIS and cabextract
         run: |
+          curl -fsSL --proto '=https' --tlsv1.2 -o "$RUNNER_TEMP/jsign.jar" "https://github.com/ebourg/jsign/releases/download/$JSIGN_VERSION/jsign-$JSIGN_VERSION.jar"
+          echo "$JSIGN_SHA256  $RUNNER_TEMP/jsign.jar" | sha256sum -c -
+          echo "JSIGN_JAR=$RUNNER_TEMP/jsign.jar" >> "$GITHUB_ENV"
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends nsis cabextract
 
-      - name: Build the installer
-        run: windows/build-installer.sh
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      # The token lives only in this step. The build signs the bundled programs
+      # and DLLs before packing them, and makensis signs the uninstaller and the
+      # installer. A failed signature fails the build.
+      - name: Build and sign the installer
+        run: |
+          SIGNING_TOKEN=$(az account get-access-token --resource https://codesigning.azure.net --query accessToken --output tsv)
+          echo "::add-mask::$SIGNING_TOKEN"
+          export SIGNING_TOKEN
+          windows/build-installer.sh
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -59,6 +89,7 @@ jobs:
           if-no-files-found: error
 
   attach:
+    if: ${{ !contains(github.ref_name, '-signtest.') }}
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 10

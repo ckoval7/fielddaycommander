@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+### Added
+
+- If you can edit events, open **Logging > External Loggers > World Radio League** to keep a logbook in sync with the current event as you log, edit, or delete contacts. If your membership includes bulk import, you can also upload the whole log.
+- **External Loggers** lists JS8Call and Subspace Edition under WSJT-X. The setup instructions show you where to check **Enable WSJT-X UDP Server API** and how to add **CLASS** and **ARRL_SECT** once under **Additional Fields**. Enter the other station's class and section for each contact.
+
+### Changed
+
+- Starting with the next release, when you run the Field Day Commander Windows server installer (`field-day-commander-server-setup.exe`), Windows SmartScreen and the administrator (UAC) prompt will show Corey Koval as a verified publisher instead of "Unknown publisher". The installer and uninstaller will be code-signed through Microsoft's Azure Artifact Signing. The programs the installer puts on your computer will be signed too, including FrankenPHP, PHP and its DLLs, and the WinSW service wrapper. Earlier installers stay unsigned.
+
+### Fixed
+
+- If you started JS8Call or Subspace Edition (a JS8Call fork) without a rig name (the default) on two or more PCs at your site, Field Day Commander logged all their contacts from the WSJT-X listener under one station named "JS8Call" or "Subspace Edition". Each PC now gets its own station named for the program and the PC's address, such as "Subspace Edition @ 192.168.1.20", as it already does with WSJT-X and JTDX. If you start the program with a rig name, Field Day Commander still uses that name for the station.
+- Contacts logged without a class or section, including some from WSJT-X or JTDX, appeared in the logbook without a warning. The logbook now flags them with **Missing class** or **Missing section** badges.
+
+### Security
+
+- The new Docker and Helm image runs FrankenPHP 1.14.2 with PHP 8.4.29 from PHP's December 17, 2026 security release. Uploads over the 35 MB request limit could make the server rerun the previous request's code. Request bodies could pile up in memory or on disk. A Go `net/http` bug let anyone on the network send requests that kept the server's CPU busy. On Linux installs set up with `deploy.sh`, `update.sh` installs FrankenPHP 1.14.2, which serves the web app with its bundled PHP 8.6.1, up from 8.5.13. `update.sh` already upgrades the system PHP 8.4 packages for the queue worker, scheduler, and listeners through apt or dnf. The new Windows server installer bundles FrankenPHP 1.14.2 with PHP 8.6.1 for Windows and a newer Microsoft Visual C++ runtime (14.52) for PHP 8.6.
+- Symfony 8.2.2 fixes 36 security advisories across eight packages on all installs, including CVE-2026-149602 and CVE-2026-149622, which could cause Symfony to misread trusted `Forwarded` or `X-Forwarded-For` headers behind a reverse proxy listed in `TRUSTED_PROXIES`. A crafted multipart request could cause PHP to build the wrong list of uploaded files (CVE-2026-149603). A line containing only a dot could end an outgoing SMTP message early, including a certificate email or notification (CVE-2026-149610).
+- The Docker and Helm image now gets Debian security updates at every build. This includes shadow-utils 4.17.5, which fixes local privilege escalation through a symlink race (CVE-2026-150246) and faulty file descriptor checks in `newgidmap` and `newuidmap` (CVE-2026-135901). The image wasn't exposed in practice. Field Day Commander doesn't use these tools, and the container doesn't run AccountsService, which the first issue requires.
+
 ## 26.12.2 - 2026-12-12
 
 ### Added

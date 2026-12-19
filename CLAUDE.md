@@ -25,6 +25,7 @@ These constraints shape most design decisions:
 - **Roles.** System Admin, Event Manager, Station Captain and Operator, with editable permissions (spatie/laravel-permission). Gate features on permissions and policies, not role names.
 - **Developer mode.** Clock override, role and callsign overrides for testing (`App\Support\DeveloperMode`). It's off in production unless explicitly allowed, and must stay that way.
 - **Demo mode.** The public demo provisions a throwaway database per visitor. Its code lives only on `feature/demo-mode` (see Branches).
+- **Station Log.** Field Day Commander Station Log is a separate hosted product for small stations: one shared deployment, one database per log, call sign and password accounts (`app/Logbook`). Its code lives only on `feature/station-log` (see Branches).
 
 ## Deployment paths
 
@@ -33,8 +34,9 @@ Self-hosters install with `deploy.sh` (bare Ubuntu/Debian), Docker (`Dockerfile`
 ## Branches, worktrees and tooling
 
 - **Flow:** feature branch → `dev` → `main`. `main` and `dev` are protected: never commit directly to either.
-- **Non-demo work:** in this checkout, on a feature branch off `dev`.
+- **Everything else:** in this checkout, on a feature branch off `dev`.
 - **Demo work:** in the `../fielddaycommander-demo` worktree, directly on `feature/demo-mode`, which follows `dev`. Demo-only code never goes to `dev` or `main`.
+- **Station Log work:** in the `../fielddaycommander-station-log` worktree, directly on `feature/station-log`, which follows `dev`. Station Log code never goes to `dev` or `main`. Generic pieces it needs (the multi-database core, seams in the main app) go to `dev` on their own branch first.
 - **Never push or offer to.** The user pushes.
 - **PHP tooling runs in a container** (host PHP is too old), and Sail runs only from the demo worktree.
 

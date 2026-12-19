@@ -299,7 +299,7 @@
                         <x-menu-item title="View Log" icon="phosphor-list-bullets" link="{{ route('logbook.index') }}" />
 
                         @can('import-contacts')
-                            <x-menu-item title="External Loggers" icon="phosphor-broadcast" link="{{ route('admin.external-loggers') }}" exact :active="request()->routeIs('admin.external-loggers') || request()->routeIs('admin.import-adif')" />
+                            <x-menu-item title="External Loggers" icon="phosphor-broadcast" link="{{ route('admin.external-loggers') }}" exact :active="request()->routeIs('admin.external-loggers', 'admin.import-adif', 'admin.world-radio-league')" />
                         @endcan
 
                         @can('enroll-relays')

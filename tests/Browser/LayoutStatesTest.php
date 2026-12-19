@@ -5,6 +5,8 @@
 
 use App\Models\Setting;
 use App\Models\StationDevice;
+use App\Models\WorldRadioLeagueConnection;
+use App\Models\WorldRadioLeagueUpload;
 use App\Services\UpdateCheckService;
 use App\Support\StationMode;
 use Illuminate\Cookie\CookieValuePrefix;
@@ -127,5 +129,31 @@ it('lays out the update banner on the dashboard', function (int $width, int $hei
     $page = Browser::visitAt('/', $width, $height, $touch);
 
     $page->assertSee('26.12.2');
+    LayoutAudit::assertClean($page);
+})->with('viewports');
+
+it('lays out the World Radio League screen when connected, uploaded and syncing', function (int $width, int $height, bool $touch) {
+    $scene = FieldDayScene::create();
+    $this->actingAs($scene->admin);
+
+    WorldRadioLeagueConnection::factory()->syncing()->create([
+        'event_configuration_id' => $scene->config->id,
+        'logbook_name' => '2027 ARRL Field Day - W1AW',
+        'last_synced_at' => now()->subMinute(),
+        'last_error_code' => 'NETWORK',
+    ]);
+    WorldRadioLeagueUpload::factory()->create([
+        'event_configuration_id' => $scene->config->id,
+        'import_id' => 'imp-1',
+        'status' => 'complete',
+        'contact_count' => 412,
+        'skipped_count' => 3,
+        'counts' => ['total' => 412, 'imported' => 400, 'duplicates' => 12, 'failed' => 0],
+        'finished_at' => now()->subMinutes(5),
+    ]);
+
+    $page = Browser::visitAt('/admin/world-radio-league', $width, $height, $touch);
+
+    $page->assertSee('2027 ARRL Field Day - W1AW');
     LayoutAudit::assertClean($page);
 })->with('viewports');

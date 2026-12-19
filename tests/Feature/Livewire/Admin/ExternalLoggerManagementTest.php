@@ -225,6 +225,13 @@ test('displays WSJTX setup instructions', function () {
         ->assertSee('File > Settings > Reporting > UDP Server');
 });
 
+test('WSJT-X card names JS8Call and explains its UDP setup', function () {
+    Livewire::test(ExternalLoggerManagement::class)
+        ->assertSee('WSJT-X / JTDX / JS8Call')
+        ->assertSee('Enable WSJT-X UDP Server API')
+        ->assertSee('Additional Fields');
+});
+
 test('WSJTX setup instructions do not point to multicast outgoing interfaces', function () {
     Livewire::test(ExternalLoggerManagement::class)
         ->assertDontSee('Outgoing Interfaces')
@@ -531,3 +538,15 @@ test('refuses a listener type it does not know', function (string $action) {
     expect(ExternalLoggerSetting::count())->toBe(0)
         ->and($this->processRunner->spawnedCommands)->toBeEmpty();
 })->with(['toggleListener', 'restartListener', 'updateListenerPort']);
+
+test('links to World Radio League only for people who can edit events', function () {
+    Livewire::test(ExternalLoggerManagement::class)
+        ->assertDontSee(route('admin.world-radio-league'));
+
+    Permission::create(['name' => 'edit-events']);
+    $this->user->givePermissionTo('edit-events');
+
+    Livewire::test(ExternalLoggerManagement::class)
+        ->assertSee(route('admin.world-radio-league'))
+        ->assertSee('World Radio League');
+});

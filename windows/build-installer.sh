@@ -13,12 +13,16 @@
 # a container.
 # FrankenPHP, WinSW and the Microsoft Visual C++ runtime are downloaded and
 # checked against the SHA-256 sums below.
+#
+# With SIGNING_TOKEN set, as in the Windows installer workflow, it signs every
+# bundled program and DLL that isn't signed yet, then the uninstaller and the
+# installer, through windows/sign-windows.sh. Signing needs makensis installed.
 set -euo pipefail
 
 # Same FrankenPHP as deploy.sh and the Dockerfile. Its Windows build bundles
-# the official PHP for Windows (8.5) with the extension DLLs.
-FRANKENPHP_VERSION="1.13.6"
-FRANKENPHP_SHA256="076c319a28b37a428b9c757ffa11b98dfc6ede42ec064c61629d279a2a9e5ad9"
+# the official PHP for Windows (8.6) with the extension DLLs.
+FRANKENPHP_VERSION="1.14.2"
+FRANKENPHP_SHA256="0f2c4a3b1cbddf57a9a52b976d376c727045b6bb8cef125e01a590990a49d19e"
 # Runs PHP and FrankenPHP as Windows services. The .NET Framework build uses
 # the runtime built into Windows 10 and 11.
 WINSW_VERSION="2.12.0"
@@ -28,11 +32,11 @@ WINSW_SHA256="b5066b7bbdfba1293e5d15cda3caaea88fbeab35bd5b38c41c913d492aadfc4f"
 # three DLLs are taken out of Microsoft's installer for it and put next to
 # php.exe, which Microsoft allows. The installer itself isn't shipped:
 # Microsoft Defender deleted a setup program that carried it and ran it
-# quietly. The URL is the one https://aka.ms/vs/17/release/vc_redist.x64.exe
+# quietly. The URL is the one https://aka.ms/vs/18/release/vc_redist.x64.exe
 # redirects to; take a newer one from there, with the file's version.
-VC_REDIST_VERSION="14.44.35211"
-VC_REDIST_URL="https://download.visualstudio.microsoft.com/download/pr/e9604e21-4b79-4096-a4b3-1b63d4b55b4d/CC0FF0EB1DC3F5188AE6300FAEF32BF5BEEBA4BDD6E8E445A9184072096B713B/VC_redist.x64.exe"
-VC_REDIST_SHA256="cc0ff0eb1dc3f5188ae6300faef32bf5beeba4bdd6e8e445a9184072096b713b"
+VC_REDIST_VERSION="14.52.37025"
+VC_REDIST_URL="https://download.visualstudio.microsoft.com/download/pr/c5d455ba-0384-409f-a5c4-c8faba4b0205/7ACA0477C32519E54D888102ECF02495C8C05F83D61858A73BF75958DDC29835/VC_redist.x64.exe"
+VC_REDIST_SHA256="7aca0477c32519e54d888102ecf02495c8c05f83d61858a73bf75958ddc29835"
 
 COMPOSER_IMAGE="composer:2.10.3"
 NODE_IMAGE="node:22.23.3-alpine"
@@ -42,9 +46,10 @@ repo=$(cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$repo"
 
 version=$(tr -d '[:space:]' < VERSION)
-# Windows wants four numbers: 26.11.1 becomes 26.11.1.0.
-case $version in
-    [0-9]*.[0-9]*.[0-9]*) numeric="$version.0" ;;
+# Windows wants four numbers: 26.11.1 becomes 26.11.1.0, and so does
+# 26.11.1-dev.
+case ${version%%-*} in
+    [0-9]*.[0-9]*.[0-9]*) numeric="${version%%-*}.0" ;;
     *) numeric="0.0.0.0" ;;
 esac
 
@@ -68,6 +73,15 @@ download() {
         exit 1
     fi
 }
+
+signing=
+if [[ -n ${SIGNING_TOKEN:-} ]]; then
+    if ! command -v makensis >/dev/null 2>&1; then
+        echo "Signing needs makensis installed, not the container." >&2
+        exit 1
+    fi
+    signing=1
+fi
 
 rm -rf "$stage"
 mkdir -p "$stage" "$downloads" "$repo/dist"
@@ -140,9 +154,36 @@ done
 cp -r windows/tools "$stage/tools"
 cp -r LICENSES "$stage/LICENSES"
 
+# has_signature FILE: true if the Windows program or DLL carries a signature,
+# meaning its PE certificate table isn't empty.
+has_signature() {
+    local file=$1 pe magic table
+    pe=$(od -An -tu4 -j60 -N4 "$file" | tr -d ' ')
+    magic=$(od -An -tu2 -j$((pe + 24)) -N2 "$file" | tr -d ' ')
+    # The certificate table is the fifth data directory, after the optional
+    # header's fixed part: 96 bytes for 32-bit (PE32), 112 for 64-bit (PE32+).
+    if [[ $magic == 523 ]]; then table=$((pe + 24 + 112 + 32)); else table=$((pe + 24 + 96 + 32)); fi
+    [[ $(od -An -tu4 -j$((table + 4)) -N4 "$file" | tr -d ' ') != 0 ]]
+}
+
+if [[ -n $signing ]]; then
+    # FrankenPHP, PHP, WinSW and Symfony's hiddeninput.exe come unsigned.
+    # Files that are already signed, like Microsoft's runtime DLLs, keep their
+    # own signature.
+    unsigned=()
+    while IFS= read -r -d '' file; do
+        has_signature "$file" || unsigned+=("$file")
+    done < <(find "$stage" -type f \( -iname '*.exe' -o -iname '*.dll' \) -print0)
+    log "Signing ${#unsigned[@]} bundled programs and DLLs"
+    windows/sign-windows.sh "${unsigned[@]}"
+fi
+
 log "Building the installer"
 nsis_args=(-V2 -NOCD "-DVERSION=$version" "-DNUMERIC_VERSION=$numeric"
     "-DSTAGE=build/windows-installer" "-DOUT_FILE=dist/$(basename "$out")" windows/installer/server.nsi)
+if [[ -n $signing ]]; then
+    nsis_args=(-DSIGN=windows/sign-windows.sh "${nsis_args[@]}")
+fi
 if command -v makensis >/dev/null 2>&1; then
     makensis "${nsis_args[@]}"
 else

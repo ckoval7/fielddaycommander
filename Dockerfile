@@ -41,7 +41,7 @@ RUN npm run build
 # Stage 3: Production runtime
 # ---------------------------------------------------------------------------
 # Pinned so a FrankenPHP release can't change the runtime under a rebuild.
-FROM dunglas/frankenphp:1.13.6-php8.4 AS production
+FROM dunglas/frankenphp:1.14.2-php8.4 AS production
 
 LABEL maintainer="Field Day Commander"
 LABEL description="Field Day Commander - Amateur Radio Field Day Logging"
@@ -66,6 +66,15 @@ RUN install-php-extensions \
     && apt-get install -y --no-install-recommends supervisor \
     && rm -rf /var/lib/apt/lists/* \
     && setcap -r /usr/local/bin/frankenphp
+
+# The base image is only rebuilt now and then, so install the Debian security
+# fixes published since. The image workflow passes the build date, which
+# reruns this layer on every build instead of reusing a cached one.
+ARG SECURITY_UPDATES_DATE=unset
+RUN echo "Debian security updates as of ${SECURITY_UPDATES_DATE}" \
+    && apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 

@@ -89,6 +89,31 @@ test('attentionReasons lists each problem', function () {
         ->and(($this->makeContact)()->attentionReasons())->toBe([]);
 });
 
+test('needsAttention scope returns contacts missing a class or section', function () {
+    $missingClass = ($this->makeContact)(['callsign' => 'K8VEB', 'exchange_class' => null]);
+    $missingSection = ($this->makeContact)(['callsign' => 'K1SEC', 'section_id' => null]);
+    ($this->makeContact)(['callsign' => 'K1OK']);
+
+    $ids = Contact::query()->needsAttention($this->event)->pluck('id')->sort()->values()->all();
+
+    expect($ids)->toBe(collect([$missingClass, $missingSection])->pluck('id')->sort()->values()->all())
+        ->and(($this->makeContact)(['exchange_class' => null, 'section_id' => null])->attentionReasons())
+        ->toBe(['Missing class', 'Missing section']);
+});
+
+test('logbook flags a contact that came in without a class or section', function () {
+    ($this->makeContact)(['callsign' => 'K8VEB', 'exchange_class' => null, 'section_id' => null]);
+    ($this->makeContact)(['callsign' => 'K1OK']);
+
+    Livewire::test(LogbookBrowser::class)
+        ->set('eventConfigurationId', $this->config->id)
+        ->set('needsAttention', 'only')
+        ->assertSee('K8VEB')
+        ->assertSee('Missing class')
+        ->assertSee('Missing section')
+        ->assertDontSee('K1OK');
+});
+
 test('logbook needs attention filter shows only flagged contacts with their reasons', function () {
     ($this->makeContact)(['callsign' => 'K1BND', 'band_id' => null, 'points' => 0]);
     ($this->makeContact)(['callsign' => 'K1EAR', 'qso_time' => now()->subDays(2), 'points' => 0]);

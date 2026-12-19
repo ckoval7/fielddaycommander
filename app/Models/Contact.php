@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
@@ -166,6 +167,14 @@ class Contact extends Model
         return $this->belongsTo(User::class, 'gota_coach_user_id');
     }
 
+    /**
+     * Where this contact stands with World Radio League live sync.
+     */
+    public function worldRadioLeagueSync(): HasOne
+    {
+        return $this->hasOne(WorldRadioLeagueContactSync::class);
+    }
+
     // Scopes
     public function scopeForEvent($query, $eventConfigId)
     {
@@ -197,6 +206,10 @@ class Contact extends Model
      * band or mode (typically from an external logger), or logged outside
      * their event's start/end window. Cabrillo export skips both kinds.
      *
+     * Contacts missing the received class or section are included too. They
+     * still score and export, but the exchange is incomplete, so someone
+     * should fill it in before the log is submitted.
+     *
      * With an event whose rulebook withholds credit from some contacts (WFD
      * 2027 WSJT-mode and satellite contacts), those contacts are included too:
      * they score 0 and stay out of the submitted log. The logbook flags them
@@ -221,6 +234,8 @@ class Contact extends Model
         return $query->withoutTrashed()->where(fn (Builder $problem) => $problem
             ->whereNull('band_id')
             ->orWhereNull('mode_id')
+            ->orWhereNull('exchange_class')
+            ->orWhereNull('section_id')
             ->when(
                 $creditRules instanceof DeterminesContactCredit,
                 fn (Builder $noCredit) => $noCredit->orWhereNot(fn (Builder $creditable) => $creditRules->constrainToCreditable($creditable)),
@@ -265,6 +280,14 @@ class Contact extends Model
 
         if ($this->mode_id === null) {
             $reasons[] = 'Missing mode';
+        }
+
+        if ($this->exchange_class === null) {
+            $reasons[] = 'Missing class';
+        }
+
+        if ($this->section_id === null) {
+            $reasons[] = 'Missing section';
         }
 
         $event ??= $this->eventConfiguration?->event;

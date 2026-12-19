@@ -148,7 +148,7 @@
                     <span class="font-semibold">
                         {{ $this->contactsNeedingAttentionCount }} {{ str('contact')->plural($this->contactsNeedingAttentionCount) }} {{ $this->contactsNeedingAttentionCount === 1 ? 'needs' : 'need' }} attention.
                     </span>
-                    These contacts are missing a band or mode, fall outside the event window, or earn no credit under the event rules. They score 0 and are left out of the Cabrillo log.
+                    These contacts are missing a band, mode, class, or section, fall outside the event window, or earn no credit under the event rules. Fill in any missing class or section before you submit the log.
                 </div>
                 <x-slot:actions class="flex-wrap max-sm:w-full">
                     <a href="{{ route('logbook.index', ['needsAttention' => 'only', 'event' => $event?->id]) }}" class="btn btn-sm">Review in logbook</a>
