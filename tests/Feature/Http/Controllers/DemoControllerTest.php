@@ -51,6 +51,34 @@ test('landing page offers both events, defaulting to Field Day', function () {
     $response->assertSee('name="event_type" value="FD"', false);
 });
 
+test('landing page remembers the site that sent the visitor', function (string $referrer, string $stored) {
+    $this->get(route('demo.landing'), ['referer' => $referrer])
+        ->assertOk()
+        ->assertSessionHas(DemoSession::REFERRER_KEY, $stored);
+})->with([
+    'site' => ['https://www.reddit.com/', 'https://www.reddit.com/'],
+    'page with a query string' => ['https://Example.org/Post?email=me@example.org#top', 'https://example.org/Post'],
+    'Android app' => ['android-app://com.reddit.frontpage', 'android-app://com.reddit.frontpage'],
+]);
+
+test('landing page records no source for direct, internal or malformed referrers', function (?string $referrer) {
+    $this->get(route('demo.landing'), $referrer === null ? [] : ['referer' => $referrer])
+        ->assertOk()
+        ->assertSessionMissing(DemoSession::REFERRER_KEY);
+})->with([
+    'direct visit' => [null],
+    'the demo itself' => [fn () => route('demo.landing')],
+    'not a URL' => ['nonsense'],
+    'script' => ['javascript:alert(1)'],
+]);
+
+test('returning to the landing page from the demo keeps the original source', function () {
+    $this->get(route('demo.landing'), ['referer' => 'https://www.reddit.com/']);
+
+    $this->get(route('demo.landing'), ['referer' => route('demo.landing')])
+        ->assertSessionHas(DemoSession::REFERRER_KEY, 'https://www.reddit.com/');
+});
+
 test('landing page returns 404 when demo mode is disabled', function () {
     Config::set('demo.enabled', false);
 

@@ -14,6 +14,12 @@ use Illuminate\Support\Str;
 
 class DemoSession extends Model
 {
+    /**
+     * Session key holding the site that sent the visitor, from the time they
+     * reach the landing page until they start a sandbox.
+     */
+    public const string REFERRER_KEY = 'demo_referrer';
+
     protected $fillable = [
         'session_uuid',
         'role',
@@ -139,6 +145,24 @@ class DemoSession extends Model
         $active = $this->asDateTime($value);
 
         return $active->greaterThan($this->provisioned_at) ? $active : $this->provisioned_at;
+    }
+
+    /**
+     * The page on another site that sent the visitor here, without its query
+     * string. Null for direct visits and for the demo's own pages.
+     */
+    public static function externalReferrer(Request $request): ?string
+    {
+        $parts = parse_url((string) $request->headers->get('referer'));
+
+        if (! is_array($parts)
+            || ! in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https', 'android-app'], true)
+            || blank($parts['host'] ?? null)
+            || strcasecmp($parts['host'], $request->getHost()) === 0) {
+            return null;
+        }
+
+        return Str::limit(strtolower($parts['scheme'].'://'.$parts['host']).($parts['path'] ?? ''), 500, '');
     }
 
     /**

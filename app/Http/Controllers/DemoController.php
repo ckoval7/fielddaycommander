@@ -70,6 +70,13 @@ class DemoController extends Controller
     {
         abort_unless(config('demo.enabled'), 404);
 
+        // By the time the form is submitted the referrer is this page itself.
+        $referrer = DemoSession::externalReferrer($request);
+
+        if ($referrer !== null) {
+            $request->session()->put(DemoSession::REFERRER_KEY, $referrer);
+        }
+
         $response = response()->view('demo.landing', ['ended' => $this->endedSandbox($request)]);
 
         // Shown once: a reload or a later visit gets the plain landing page.
@@ -199,7 +206,7 @@ class DemoController extends Controller
             'visitor_hash' => DemoSession::visitorHash($request->ip()),
             'user_agent' => $request->userAgent() ?? '',
             'device_type' => DemoSession::parseDeviceType($request->userAgent() ?? ''),
-            'referrer' => $request->headers->get('referer'),
+            'referrer' => $request->session()->get(DemoSession::REFERRER_KEY),
             'ip_country' => DemoSession::countryFromRequest($request),
             'provisioned_at' => now(),
             'last_seen_at' => now(),
