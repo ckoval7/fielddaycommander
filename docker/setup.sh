@@ -138,6 +138,7 @@ set_env "REVERB_APP_ID" "$(random_string 8)"
 # set_env "WSJTX_PORT" "2237"       # WSJT-X / JTDX (default: 2237)
 # set_env "UDP_ADIF_PORT" "2238"    # Plain UDP ADIF (default: 2238)
 # set_env "N3FJP_PORT" "1000"       # N3FJP network server, TCP (default: 1000)
+# set_env "FDSERVER_PORT" "20001"   # fldigi Field Day server, TCP (default: 20001)
 
 # Docker-specific defaults
 if $CREATED; then

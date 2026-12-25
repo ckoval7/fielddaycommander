@@ -11,8 +11,8 @@ return [
     |--------------------------------------------------------------------------
     |
     | Whether this server may run the N1MM Logger+,
-    | WSJT-X/JTDX/JS8Call/Subspace Edition, UDP ADIF, and N3FJP listeners
-    | itself. Turn it off on hosted installs, where those ports can't be
+    | WSJT-X/JTDX/JS8Call/Subspace Edition, UDP ADIF, N3FJP, and fldigi
+    | Field Day listeners itself. Turn it off on hosted installs, where those ports can't be
     | told apart by club: logging programs then reach the server only
     | through Field Day Commander Relay. ADIF file import is not affected.
     |

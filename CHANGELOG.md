@@ -5,10 +5,16 @@
 ### Added
 
 - Starting with the next release, the release notes on GitHub will link to a VirusTotal scan of the Windows server installer (`field-day-commander-server-setup.exe`) so you can check it before you run it.
+- fldigi can log straight into your event from its **Logbook > Field Day Logging** window, which used to need W1HKJ's separate fdserver program. fldigi checks dupes against the whole event's log and shows the score, contact counts, and operators on each band. Turn it on under **Logging > External Loggers** in the **fldigi Field Day Server** card. If you also send contacts from fldigi to the **UDP ADIF** listener, the two copies are combined into one contact. Docker and Helm installs now publish TCP port 20001 for it. To use another port, set `FDSERVER_PORT` in Docker or `externalLoggers.fdserver.port` in Helm.
+
+### Changed
+
+- The cards on **Logging > External Loggers** start closed, so the page is much shorter. Tap a logger's name to see its port, last contact, and setup instructions. The on/off switch and status stay visible when a card is closed, and your browser remembers which cards you left open. **N3FJP** is first in the list.
 
 ### Fixed
 
 - On the dashboard, the **Starts in** or **Ends in** countdown in the page header and the **Time Remaining** tile could be a second or two apart and tick at different times.
+- On phones and tablets, the on/off switches on **External Loggers** were stretched into circles, so it was hard to tell whether a logger was on.
 
 ## 26.12.3 - 2026-12-19
 

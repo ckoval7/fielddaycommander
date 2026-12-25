@@ -184,12 +184,19 @@ externalLoggers:
   n3fjp:
     enabled: true
     port: 1000
+  # fldigi Field Day server (TCP). Published as a hostPort like N3FJP, so
+  # fldigi connects to the node's address on its default port, 20001.
+  fdserver:
+    enabled: true
+    port: 20001
   # Extra ports for a second callsign's loggers (linked events at one site).
   # Each callsign's listeners use their own ports, set per event in the admin
   # UI. List the second callsign's UDP ports (N1MM, WSJT-X, UDP ADIF) and
-  # N3FJP TCP ports here to publish them. Both lists are empty by default.
+  # N3FJP and fldigi Field Day server TCP ports here to publish them. The
+  # lists are empty by default.
   extraUdpPorts: []      # for example [12061, 2239, 2240]
   extraN3fjpPorts: []    # for example [1001]
+  extraFdserverPorts: [] # for example [20002]
   service:
     # Separate service so UDP can use a different type than the web service.
     type: NodePort

@@ -80,6 +80,7 @@ services:
       - "2239:2239/udp"     # WSJT-X / JTDX / JS8Call / Subspace Edition, second callsign
       - "2240:2240/udp"     # Plain UDP ADIF, second callsign
       - "1001:1001/tcp"     # N3FJP, second callsign
+      - "20002:20002/tcp"   # fldigi Field Day server, second callsign
 ```
 
 Use the same port numbers you enter in the second event's settings, then run
@@ -104,6 +105,7 @@ These variables in `.env` are used by `docker-compose.yml`:
 | `UPDATE_CHECK` | `true` | Checks [fieldday.tools](https://fieldday.tools) daily for the latest release. The app version is sent in the `User-Agent` header. If the check runs offline, any previous result stays in effect and no error appears in the app. To stop daily checks, turn off **Check for new versions** under **System Preferences** > **Updates**, then click **Save Preferences**. Set `UPDATE_CHECK=false` to disable checks and hide the switch. |
 | `SIGN_IN_LINK_MAX_MINUTES` | `10` | Maximum lifetime of a one-time sign-in link, in minutes. |
 | `N3FJP_PORT` | `1000` | N3FJP TCP port published on the host and container. Set it in `.env` to match **TCP Port** on **External Loggers**, in the **N3FJP** card. |
+| `FDSERVER_PORT` | `20001` | fldigi Field Day server TCP port published on the host and container. Set it in `.env` to match **TCP Port** on **External Loggers**, in the **fldigi Field Day Server** card. |
 | `EXTERNAL_LOGGERS_ENABLED` | `true` | Set to `false` in `.env` to turn off the server's listeners. Logging programs then connect only through Field Day Commander Relay, and you can still import ADIF files. |
 | `DB_DATABASE` | `fd_commander` | MySQL database name |
 | `DB_USERNAME` | `fd_commander` | MySQL user |

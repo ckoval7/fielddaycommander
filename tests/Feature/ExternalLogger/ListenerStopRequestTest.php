@@ -58,4 +58,5 @@ test('a listener asked to stop exits and clears its heartbeat and pid', function
     'N1MM' => ['n1mm', 'udp'],
     'WSJT-X' => ['wsjtx', 'udp'],
     'N3FJP' => ['n3fjp', 'tcp'],
+    'fldigi Field Day server' => ['fdserver', 'tcp'],
 ]);

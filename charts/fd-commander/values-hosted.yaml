@@ -79,8 +79,8 @@ externalRedis:
   cacheDatabase: 0
   prefix: ""
 
-# Direct listener ports can't be told apart by club, and N3FJP's hostPort
-# blocks a second club's pod on the same node. Hosted clubs connect their
+# Direct listener ports can't be told apart by club, and the TCP hostPorts
+# block a second club's pod on the same node. Hosted clubs connect their
 # loggers through Field Day Commander Relay instead.
 externalLoggers:
   enabled: false

@@ -13,6 +13,7 @@ use App\Models\ExternalLoggerSetting;
 use App\Services\AdifContactMapper;
 use App\Services\AdifParserService;
 use App\Services\ExternalContactHandler;
+use App\Services\Fdserver\FldigiContactMerger;
 use App\Services\WsjtxPacketParser;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -50,10 +51,12 @@ beforeEach(function () {
         Closure::bind(function () use ($handler) {
             $this->adifParser = new AdifParserService;
             $this->mapper = new AdifContactMapper;
-            $this->handler = $handler;
 
             if ($this instanceof WsjtxListenCommand) {
+                $this->handler = $handler;
                 $this->wsjtxParser = new WsjtxPacketParser;
+            } else {
+                $this->merger = app(FldigiContactMerger::class, ['handler' => $handler]);
             }
         }, $command, $commandClass)();
 

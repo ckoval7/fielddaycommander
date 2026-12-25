@@ -11,8 +11,8 @@ use App\Models\EventConfiguration;
 use App\Models\Station;
 use App\Services\AdifContactMapper;
 use App\Services\AdifParserService;
-use App\Services\ExternalContactHandler;
 use App\Services\ExternalLoggerManager;
+use App\Services\Fdserver\FldigiContactMerger;
 use Illuminate\Support\Facades\Log;
 
 class UdpAdifListenCommand extends BaseUdpListenerCommand
@@ -28,7 +28,7 @@ class UdpAdifListenCommand extends BaseUdpListenerCommand
 
     private AdifContactMapper $mapper;
 
-    private ExternalContactHandler $handler;
+    private FldigiContactMerger $merger;
 
     public function getType(): string
     {
@@ -43,12 +43,12 @@ class UdpAdifListenCommand extends BaseUdpListenerCommand
     public function handle(
         AdifParserService $adifParser,
         AdifContactMapper $mapper,
-        ExternalContactHandler $handler,
+        FldigiContactMerger $merger,
         ExternalLoggerManager $manager,
     ): int {
         $this->adifParser = $adifParser;
         $this->mapper = $mapper;
-        $this->handler = $handler;
+        $this->merger = $merger;
 
         return $this->runListener($manager);
     }
@@ -77,7 +77,7 @@ class UdpAdifListenCommand extends BaseUdpListenerCommand
             }
 
             try {
-                $this->handler->handleContact($dto, $config);
+                $this->merger->handleUdpContact($dto, $config);
                 $this->writeLastLogEntry($lastLogKey, $dto, true);
             } catch (OutOfPeriodContactException) {
                 $this->rejectOutOfPeriod($lastLogKey, $dto);

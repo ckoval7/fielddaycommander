@@ -127,7 +127,7 @@ questions:
 # ---------------------------------------------------------------------------
 - variable: externalLoggers.enabled
   label: Enable External Logger Listeners
-  description: "Allow the server to run listeners and expose their UDP and N3FJP TCP ports. Turn this off to connect logging programs only through Field Day Commander Relay. You can still import ADIF files."
+  description: "Allow the server to run listeners and expose their UDP, N3FJP, and fldigi Field Day server ports. Turn this off to connect logging programs only through Field Day Commander Relay. You can still import ADIF files."
   type: boolean
   default: true
   group: "External Loggers"

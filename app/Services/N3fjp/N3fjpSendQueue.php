@@ -5,6 +5,8 @@
 
 namespace App\Services\N3fjp;
 
+use App\Contracts\TcpSendQueue;
+
 /**
  * What is waiting to be written to one N3FJP client.
  *
@@ -17,7 +19,7 @@ namespace App\Services\N3fjp;
  * is still found out once other traffic piles up, while a late joiner to a
  * big log isn't mistaken for one.
  */
-final class N3fjpSendQueue
+final class N3fjpSendQueue implements TcpSendQueue
 {
     /** Encoded bytes kept ready to write; topped up as the client reads. */
     public const READY_BYTES = 262_144;

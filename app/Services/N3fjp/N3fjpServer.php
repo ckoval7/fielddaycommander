@@ -5,6 +5,7 @@
 
 namespace App\Services\N3fjp;
 
+use App\Contracts\TcpLoggerServer;
 use App\DTOs\ExternalContactDto;
 use App\Exceptions\InvalidExternalContactException;
 use App\Exceptions\OutOfPeriodContactException;
@@ -27,7 +28,7 @@ use Illuminate\Support\Str;
  * Clock sync requests are dropped: relaying one would set the Windows clock
  * of every connected PC on the say of any one of them.
  */
-class N3fjpServer
+class N3fjpServer implements TcpLoggerServer
 {
     private N3fjpBandStatus $bandStatus;
 
@@ -123,8 +124,16 @@ class N3fjpServer
         }
 
         if ($changes->checkAfter) {
-            $this->broadcastCheck();
+            $this->sendCheck(null);
         }
+    }
+
+    /**
+     * N3FJP clients notice the closed connection themselves.
+     */
+    public function shutDown(): void
+    {
+        // Nothing to send.
     }
 
     /**
@@ -224,7 +233,7 @@ class N3fjpServer
         $this->broadcast(N3fjpMessage::transaction('DELETE', (string) $key));
 
         if ($wasLast) {
-            $this->broadcastCheck();
+            $this->sendCheck(null);
         }
     }
 
@@ -253,14 +262,12 @@ class N3fjpServer
         $this->outbox[] = [$clientId, $messages];
     }
 
-    private function sendCheck(int $clientId): void
+    /**
+     * Send one client, or every client when $clientId is null, the contact count to check.
+     */
+    private function sendCheck(?int $clientId): void
     {
         $this->queue($clientId, N3fjpMessage::check(...$this->sync->countAndLastKey()));
-    }
-
-    private function broadcastCheck(): void
-    {
-        $this->broadcast(N3fjpMessage::check(...$this->sync->countAndLastKey()));
     }
 
     /**
