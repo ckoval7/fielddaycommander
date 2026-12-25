@@ -96,10 +96,12 @@ test('no listener can be turned on, restarted or moved from the page', function 
     'toggle WSJT-X' => ['toggleListener', 'wsjtx'],
     'toggle UDP ADIF' => ['toggleListener', 'udp-adif'],
     'toggle N3FJP' => ['toggleListener', 'n3fjp'],
+    'toggle fldigi Field Day server' => ['toggleListener', 'fdserver'],
     'restart N1MM' => ['restartListener', 'n1mm'],
     'restart WSJT-X' => ['restartListener', 'wsjtx'],
     'restart UDP ADIF' => ['restartListener', 'udp-adif'],
     'restart N3FJP' => ['restartListener', 'n3fjp'],
+    'restart fldigi Field Day server' => ['restartListener', 'fdserver'],
 ]);
 
 test('a listener left enabled from before is shown off and never restarted', function () {
@@ -147,7 +149,7 @@ test('listener commands refuse to start', function (string $command) {
     $this->artisan($command, ['--event' => $this->config->id])
         ->expectsOutputToContain('turned off on this server')
         ->assertExitCode(1);
-})->with(['external-logger:n1mm', 'external-logger:wsjtx', 'external-logger:udp-adif', 'external-logger:n3fjp']);
+})->with(['external-logger:n1mm', 'external-logger:wsjtx', 'external-logger:udp-adif', 'external-logger:n3fjp', 'external-logger:fdserver']);
 
 test('the Helm chart passes externalLoggers.enabled to the app', function () {
     $configmap = file_get_contents(base_path('charts/fd-commander/templates/configmap.yaml'));

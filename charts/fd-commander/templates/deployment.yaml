@@ -92,6 +92,13 @@ spec:
               hostPort: {{ .Values.externalLoggers.n3fjp.port }}
               protocol: TCP
             {{- end }}
+            {{- if .Values.externalLoggers.fdserver.enabled }}
+            # A hostPort for the same reasons as N3FJP's.
+            - name: fdserver
+              containerPort: {{ .Values.externalLoggers.fdserver.port }}
+              hostPort: {{ .Values.externalLoggers.fdserver.port }}
+              protocol: TCP
+            {{- end }}
             {{- range $port := (.Values.externalLoggers.extraUdpPorts | default list) }}
             - name: udp-{{ $port }}
               containerPort: {{ $port }}
@@ -99,6 +106,12 @@ spec:
             {{- end }}
             {{- range $port := (.Values.externalLoggers.extraN3fjpPorts | default list) }}
             - name: n3fjp-{{ $port }}
+              containerPort: {{ $port }}
+              hostPort: {{ $port }}
+              protocol: TCP
+            {{- end }}
+            {{- range $port := (.Values.externalLoggers.extraFdserverPorts | default list) }}
+            - name: fdserver-{{ $port }}
               containerPort: {{ $port }}
               hostPort: {{ $port }}
               protocol: TCP

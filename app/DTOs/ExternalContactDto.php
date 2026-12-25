@@ -12,6 +12,7 @@ readonly class ExternalContactDto
     /**
      * @param  array<string, mixed>  $advancedFields  Frequency, reports, grid, name and notes, keyed as stored on the contact
      * @param  array<string, string>|null  $adifFields  Every other ADIF tag of the record, to write back out on export
+     * @param  bool  $modeIsGroup  The mode name is only a group (CW, digital, phone), not a mode to keep on the contact
      */
     public function __construct(
         public string $callsign,
@@ -37,5 +38,6 @@ readonly class ExternalContactDto
         public array $advancedFields = [],
         public ?array $adifFields = null,
         public bool $mayCreateStation = true,
+        public bool $modeIsGroup = false,
     ) {}
 }

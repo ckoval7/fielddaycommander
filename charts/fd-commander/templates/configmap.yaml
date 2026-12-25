@@ -154,6 +154,9 @@ data:
   {{- if .Values.externalLoggers.n3fjp.enabled }}
   N3FJP_PORT: {{ .Values.externalLoggers.n3fjp.port | quote }}
   {{- end }}
+  {{- if .Values.externalLoggers.fdserver.enabled }}
+  FDSERVER_PORT: {{ .Values.externalLoggers.fdserver.port | quote }}
+  {{- end }}
   {{- end }}
 
   FILESYSTEM_DISK: "local"

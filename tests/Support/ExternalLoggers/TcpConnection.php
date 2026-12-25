@@ -115,6 +115,25 @@ final class TcpConnection
     }
 
     /**
+     * Read until the bytes received so far contain $needle, for protocols
+     * that are plain text.
+     *
+     * @param  int  $from  Offset in received() to look from, to wait for a new answer
+     */
+    public function readUntilText(string $needle, int $from = 0, float $timeoutSeconds = 15.0): void
+    {
+        $deadline = microtime(true) + $timeoutSeconds;
+
+        while (! str_contains(substr($this->received(), $from), $needle)) {
+            if (microtime(true) >= $deadline || $this->closedByServer()) {
+                throw new RuntimeException("The server never sent \"{$needle}\". Got: {$this->received()}");
+            }
+
+            $this->pump(0.05);
+        }
+    }
+
+    /**
      * Stop reading for a while, like a client stuck behind a modal dialog.
      */
     public function stall(int $milliseconds): void

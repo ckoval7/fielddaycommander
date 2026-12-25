@@ -157,3 +157,32 @@ it('lays out the World Radio League screen when connected, uploaded and syncing'
     $page->assertSee('2027 ARRL Field Day - W1AW');
     LayoutAudit::assertClean($page);
 })->with('viewports');
+
+it('opens and closes the external logger cards, and keeps them that way', function (int $width, int $height, bool $touch) {
+    $scene = FieldDayScene::create();
+    $this->actingAs($scene->admin);
+
+    $page = Browser::visitAt('/admin/external-loggers', $width, $height, $touch);
+    $page->assertMissing('#external-logger-n3fjp-details');
+
+    foreach (['n3fjp', 'n1mm', 'wsjtx', 'fdserver', 'udp-adif'] as $listener) {
+        $page->click("[aria-controls=\"external-logger-{$listener}-details\"]")
+            ->assertVisible("#external-logger-{$listener}-details");
+    }
+    $page->wait(1);
+    LayoutAudit::assertClean($page);
+
+    $page->click('[aria-controls="external-logger-n1mm-details"]')
+        ->wait(1)
+        ->assertMissing('#external-logger-n1mm-details');
+
+    // A status poll re-renders the page every 5 seconds and must leave the cards alone.
+    $page->wait(6)
+        ->assertMissing('#external-logger-n1mm-details')
+        ->assertVisible('#external-logger-n3fjp-details')
+        ->assertAttribute('[aria-controls="external-logger-n3fjp-details"]', 'aria-expanded', 'true');
+
+    $page->refresh()
+        ->assertVisible('#external-logger-n3fjp-details')
+        ->assertMissing('#external-logger-n1mm-details');
+})->with('viewports');

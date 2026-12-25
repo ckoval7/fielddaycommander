@@ -54,6 +54,19 @@ class ExternalLoggerManagement extends Component
     /** @var array{reason: string, attempts: int, failed_at: int}|null Why the N3FJP server last failed to start */
     public ?array $n3fjpStartupFailure = null;
 
+    public bool $fdserverEnabled = false;
+
+    public int $fdserverPort = 20001;
+
+    public string $fdserverProcessStatus = 'stopped';
+
+    public ?array $fdserverHeartbeat = null;
+
+    public ?array $fdserverLastLog = null;
+
+    /** @var array{reason: string, attempts: int, failed_at: int}|null Why the fldigi Field Day server last failed to start */
+    public ?array $fdserverStartupFailure = null;
+
     public ?array $lastLog = null;
 
     public ?array $wsjtxLastLog = null;
@@ -70,6 +83,7 @@ class ExternalLoggerManagement extends Component
         'wsjtx' => 'wsjtx',
         'udp-adif' => 'udpAdif',
         'n3fjp' => 'n3fjp',
+        'fdserver' => 'fdserver',
     ];
 
     private const LISTENERS_OFF_MESSAGE = 'Listeners are off on this server. Connect your logging programs through Field Day Commander Relay.';
@@ -128,7 +142,7 @@ class ExternalLoggerManagement extends Component
 
             AuditLog::log('external_logger.disabled', auditable: $setting, newValues: ['listener_type' => $type]);
         } else {
-            if ($type === 'n3fjp') {
+            if (in_array($type, ['n3fjp', 'fdserver'], true)) {
                 $this->validatePort($type);
             }
 
@@ -199,6 +213,11 @@ class ExternalLoggerManagement extends Component
 
         if ($this->n3fjpProcessStatus === 'crashed') {
             $manager->attemptRestart($this->eventConfigId, 'n3fjp');
+            $this->refreshStatus();
+        }
+
+        if ($this->fdserverProcessStatus === 'crashed') {
+            $manager->attemptRestart($this->eventConfigId, 'fdserver');
             $this->refreshStatus();
         }
     }
@@ -320,6 +339,10 @@ class ExternalLoggerManagement extends Component
             $this->n3fjpHeartbeat = null;
             $this->n3fjpLastLog = null;
             $this->n3fjpStartupFailure = null;
+            $this->fdserverProcessStatus = 'stopped';
+            $this->fdserverHeartbeat = null;
+            $this->fdserverLastLog = null;
+            $this->fdserverStartupFailure = null;
 
             return;
         }
@@ -340,6 +363,12 @@ class ExternalLoggerManagement extends Component
         $this->n3fjpStartupFailure = $this->n3fjpEnabled && $this->n3fjpProcessStatus !== 'running'
             ? $manager->getStartupFailure($this->eventConfigId, 'n3fjp')
             : null;
+        $this->fdserverProcessStatus = $manager->getProcessStatus($this->eventConfigId, 'fdserver');
+        $this->fdserverHeartbeat = $manager->getHeartbeat($this->eventConfigId, 'fdserver');
+        $this->fdserverLastLog = Cache::get("external-logger:fdserver:{$this->eventConfigId}:last-log");
+        $this->fdserverStartupFailure = $this->fdserverEnabled && $this->fdserverProcessStatus !== 'running'
+            ? $manager->getStartupFailure($this->eventConfigId, 'fdserver')
+            : null;
     }
 
     /**
@@ -354,6 +383,7 @@ class ExternalLoggerManagement extends Component
             'wsjtxPort' => 'WSJT-X port',
             'udpAdifPort' => 'UDP ADIF port',
             'n3fjpPort' => 'N3FJP port',
+            'fdserverPort' => 'fldigi Field Day server port',
         ];
     }
 }

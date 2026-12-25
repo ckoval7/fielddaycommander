@@ -46,6 +46,9 @@ it can take a few minutes before the app answers. Watch it with:
 {{- if .Values.externalLoggers.n3fjp.enabled }}
      N3FJP          {{ .Values.externalLoggers.n3fjp.port }}/tcp (node IP, hostPort, not a node port)
 {{- end }}
+{{- if .Values.externalLoggers.fdserver.enabled }}
+     fldigi FD      {{ .Values.externalLoggers.fdserver.port }}/tcp (node IP, hostPort, not a node port)
+{{- end }}
 {{- if eq .Values.externalLoggers.service.type "NodePort" }}
 
    Note: with NodePort the UDP logging software must send to the node port, which

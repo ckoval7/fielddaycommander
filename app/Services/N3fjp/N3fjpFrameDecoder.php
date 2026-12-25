@@ -5,6 +5,8 @@
 
 namespace App\Services\N3fjp;
 
+use App\Contracts\TcpMessageDecoder;
+
 /**
  * Splits one N3FJP network connection's byte stream into messages.
  *
@@ -13,7 +15,7 @@ namespace App\Services\N3fjp;
  * terminator arrives at a character boundary, so a read that splits a
  * character or the terminator never garbles a message.
  */
-class N3fjpFrameDecoder
+class N3fjpFrameDecoder implements TcpMessageDecoder
 {
     /**
      * The message terminator as characters.

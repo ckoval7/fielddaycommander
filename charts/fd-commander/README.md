@@ -69,9 +69,11 @@ at an existing server through `externalDatabase` or `externalRedis`.
 | `signInLinks.keySecret` | Secret with a `SIGN_IN_LINK_KEY` for links signed by an outside service. | `""` |
 | `callsignLookup.hamdbUrl` | Base URL for call sign lookups (`HAMDB_URL`). Leave empty to use the Field Day Commander mirror (callsign.fieldday.tools). | `""` |
 | `reverb.enabled` | Run the Reverb WebSocket server for live updates. | `true` |
-| `externalLoggers.enabled` | Controls whether the chart exposes the UDP and N3FJP TCP ports and the app allows listeners to run. Set to `false` to connect logging programs only through Field Day Commander Relay. You can still import ADIF files. | `true` |
+| `externalLoggers.enabled` | Controls whether the chart exposes the UDP, N3FJP, and fldigi Field Day server ports and the app allows listeners to run. Set to `false` to connect logging programs only through Field Day Commander Relay. You can still import ADIF files. | `true` |
 | `externalLoggers.n3fjp.enabled` | Publish the N3FJP TCP port as a hostPort. | `true` |
 | `externalLoggers.n3fjp.port` | N3FJP TCP port. Must match the port in the admin UI. | `1000` |
+| `externalLoggers.fdserver.enabled` | Publish the fldigi Field Day server TCP port as a hostPort. | `true` |
+| `externalLoggers.fdserver.port` | fldigi Field Day server TCP port. Must match the port in the admin UI. | `20001` |
 
 ### Persistence
 
@@ -219,6 +221,11 @@ its own network namespace. Capabilities stay dropped. N3FJP doesn't have a
 password: anyone who can reach the port can add, edit, and delete contacts.
 Keep it on your club LAN and never forward it from the internet.
 
+fldigi's Field Day Logging window connects the same way, to the node's IP on
+`externalLoggers.fdserver.port` (default `20001`), also a hostPort. Match it to
+**TCP Port** in the **fldigi Field Day Server** card. It doesn't have a password
+either: anyone who can reach the port can add contacts.
+
 N1MM Logger+, WSJT-X, JTDX, JS8Call, Subspace Edition, and fldigi send contacts
 to the application over UDP. Those listeners run inside the application pod, so
 the ports are exposed through a separate `-udp` service. A `ClusterIP` will not
@@ -245,16 +252,18 @@ then shows.
 When two events share one site (a second callsign, such as a WFDA entry),
 each callsign's loggers need their own ports, set in that event's **External
 Loggers** settings. Publish the second callsign's ports with
-`externalLoggers.extraUdpPorts` (N1MM, WSJT-X and UDP ADIF listeners) and
-`externalLoggers.extraN3fjpPorts` (N3FJP, published as hostPorts):
+`externalLoggers.extraUdpPorts` (N1MM, WSJT-X and UDP ADIF listeners),
+`externalLoggers.extraN3fjpPorts` (N3FJP, published as hostPorts) and
+`externalLoggers.extraFdserverPorts` (fldigi Field Day server, also hostPorts):
 
 ```yaml
 externalLoggers:
   extraUdpPorts: [12061, 2239, 2240]
   extraN3fjpPorts: [1001]
+  extraFdserverPorts: [20002]
 ```
 
-Both lists are empty by default, so single-callsign installs don't change.
+The lists are empty by default, so single-callsign installs don't change.
 
 ### Real-time updates
 

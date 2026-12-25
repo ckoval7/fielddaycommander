@@ -226,6 +226,26 @@ class ExternalContactHandler
     }
 
     /**
+     * Give a contact the operator, class and section it lacks from another
+     * copy of it, leaving everything it already has.
+     */
+    public function fillMissingDetails(Contact $contact, ExternalContactDto $dto, EventConfiguration $config): Contact
+    {
+        return $this->retryingOnLockContention(function () use ($contact, $dto, $config) {
+            $contact->logger_user_id ??= $this->resolveOperator($dto->operatorCallsign);
+            $contact->section_id ??= $this->resolveSection($dto->sectionCode, $config);
+            $contact->exchange_class ??= $this->storableExchangeClass($dto->exchangeClass);
+
+            if ($contact->isDirty()) {
+                $contact->save();
+                ExternalContactUpdated::dispatch($contact, $config->id, $dto->source, $config->event_id);
+            }
+
+            return $contact;
+        });
+    }
+
+    /**
      * Run $operation, retrying it once from the start when it lost a lock
      * wait or a deadlock (e.g. while an ADIF import batch held the event
      * lock). UDP has no resend, so giving up would drop the contact.
@@ -317,7 +337,7 @@ class ExternalContactHandler
             'logger_user_id' => $operatorUserId,
             'band_id' => $bandId,
             'mode_id' => $modeId,
-            'submode' => $this->storableSubmode($modeName, $dto),
+            'submode' => $dto->modeIsGroup ? null : $this->storableSubmode($modeName, $dto),
             'qso_time' => $dto->timestamp,
             'callsign' => $dto->callsign,
             'section_id' => $sectionId,

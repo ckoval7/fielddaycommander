@@ -550,3 +550,121 @@ test('links to World Radio League only for people who can edit events', function
         ->assertSee(route('admin.world-radio-league'))
         ->assertSee('World Radio League');
 });
+
+test('toggling the fldigi Field Day server enables it on port 20001 and starts it', function () {
+    Livewire::test(ExternalLoggerManagement::class)
+        ->call('toggleListener', 'fdserver')
+        ->assertHasNoErrors();
+
+    expect(ExternalLoggerSetting::where('listener_type', 'fdserver')->sole())
+        ->is_enabled->toBeTrue()
+        ->port->toBe(20001)
+        ->and($this->processRunner->spawnedCommands)->toHaveCount(1)
+        ->and($this->processRunner->spawnedCommands[0])->toContain('external-logger:fdserver ');
+});
+
+test('toggling the fldigi Field Day server again disables and stops it', function () {
+    $this->processRunner->commandLines[31337] = 'php artisan external-logger:fdserver';
+    ExternalLoggerSetting::create([
+        'event_configuration_id' => $this->config->id,
+        'listener_type' => 'fdserver',
+        'is_enabled' => true,
+        'port' => 20001,
+        'pid' => 31337,
+    ]);
+
+    Livewire::test(ExternalLoggerManagement::class)
+        ->assertSet('fdserverEnabled', true)
+        ->call('toggleListener', 'fdserver');
+
+    expect(ExternalLoggerSetting::where('listener_type', 'fdserver')->sole())
+        ->is_enabled->toBeFalse()
+        ->pid->toBeNull()
+        ->and($this->processRunner->terminatedPids)->toBe([31337]);
+});
+
+test('the fldigi Field Day server port must be 1024 or higher', function () {
+    Livewire::test(ExternalLoggerManagement::class)
+        ->set('fdserverPort', 1000)
+        ->call('toggleListener', 'fdserver')
+        ->assertHasErrors(['fdserverPort']);
+
+    expect(ExternalLoggerSetting::where('listener_type', 'fdserver')->exists())->toBeFalse();
+});
+
+test('a crashed fldigi Field Day server is restarted, and the page says why it could not start', function () {
+    ExternalLoggerSetting::create([
+        'event_configuration_id' => $this->config->id,
+        'listener_type' => 'fdserver',
+        'is_enabled' => true,
+        'port' => 20001,
+    ]);
+
+    Livewire::test(ExternalLoggerManagement::class)->call('pollStatus');
+    expect($this->processRunner->spawnedCommands[0])->toContain('external-logger:fdserver ');
+
+    Cache::put("external-logger:fdserver:{$this->config->id}:startup-failure", [
+        'reason' => 'Failed to open TCP port 20001: Address already in use.',
+        'attempts' => 1,
+        'failed_at' => now()->getTimestamp(),
+    ], now()->addDay());
+
+    Livewire::test(ExternalLoggerManagement::class)->assertSee('Failed to open TCP port 20001: Address already in use.');
+});
+
+test('lists N3FJP first, then the other loggers', function () {
+    Livewire::test(ExternalLoggerManagement::class)
+        ->assertSeeHtmlInOrder([
+            'external-logger-n3fjp-details',
+            'external-logger-n1mm-details',
+            'external-logger-wsjtx-details',
+            'external-logger-fdserver-details',
+            'external-logger-udp-adif-details',
+        ]);
+});
+
+test('each card collapses, starts closed, and remembers its own state', function (string $listener) {
+    Livewire::test(ExternalLoggerManagement::class)
+        ->assertSeeHtml("\$persist(false).as('external-logger-{$listener}-open')")
+        ->assertSeeHtml('aria-controls="external-logger-'.$listener.'-details"')
+        ->assertSeeHtml('id="external-logger-'.$listener.'-details" x-show="open" x-collapse x-cloak');
+})->with(['n3fjp', 'n1mm', 'wsjtx', 'fdserver', 'udp-adif']);
+
+test('a closed card still shows its switch, status, and why the server could not start', function () {
+    ExternalLoggerSetting::create([
+        'event_configuration_id' => $this->config->id,
+        'listener_type' => 'n3fjp',
+        'port' => 1000,
+        'is_enabled' => true,
+    ]);
+    Cache::put("external-logger:n3fjp:{$this->config->id}:startup-failure", [
+        'reason' => 'Failed to open TCP port 1000: Permission denied.',
+        'attempts' => 1,
+        'failed_at' => now()->timestamp,
+    ], 3600);
+
+    Livewire::test(ExternalLoggerManagement::class)
+        ->assertSeeHtmlInOrder([
+            "toggleListener('n3fjp')",
+            'Failed to open TCP port 1000: Permission denied.',
+            'id="external-logger-n3fjp-details"',
+            'Setup Instructions',
+        ]);
+});
+
+test('a closed card says why a bad port keeps its listener off', function () {
+    Livewire::test(ExternalLoggerManagement::class)
+        ->set('n3fjpPort', 70000)
+        ->call('toggleListener', 'n3fjp')
+        ->assertHasErrors('n3fjpPort')
+        ->assertSeeHtmlInOrder([
+            '<p x-show="! open" class="text-sm text-red-600">',
+            'id="external-logger-n3fjp-details"',
+        ]);
+});
+
+test('the switch gets a taller touch target without stretching its track', function () {
+    Livewire::test(ExternalLoggerManagement::class)
+        ->assertSeeHtml('items-center focus:outline-none pointer-coarse:min-h-11')
+        ->assertSeeHtml('<span class="pointer-events-none inline-flex h-6 w-11 rounded-full');
+});
