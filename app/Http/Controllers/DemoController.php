@@ -207,7 +207,6 @@ class DemoController extends Controller
             'user_agent' => $request->userAgent() ?? '',
             'device_type' => DemoSession::parseDeviceType($request->userAgent() ?? ''),
             'referrer' => $request->session()->get(DemoSession::REFERRER_KEY),
-            'ip_country' => DemoSession::countryFromRequest($request),
             'provisioned_at' => now(),
             'last_seen_at' => now(),
             'expires_at' => now()->addHours(config('demo.ttl_hours', 24)),
