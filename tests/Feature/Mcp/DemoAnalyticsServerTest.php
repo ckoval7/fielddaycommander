@@ -207,4 +207,37 @@ describe('tools', function () {
             ->assertStructuredContentPath('events.0.friendly_name', 'Logbook')
             ->assertStructuredContentPath('events.0.visitor_id', $first->visitor_id);
     });
+
+    it('leaves the owner\'s own sessions out of event counts and lists', function () {
+        $hash = hash('sha256', 'owner');
+        $named = makeDemoSession(['visitor_hash' => $hash]);
+        $anonymous = makeDemoSession(['visitor_hash' => $hash]);
+        $excludedById = makeDemoSession();
+        $visitor = makeDemoSession();
+        DemoParticipant::record($named, ['role' => 'operator', 'call_sign' => 'W1AW'], false);
+
+        Config::set('demo.analytics_excluded_call_signs', ['w1aw']);
+        Config::set('demo.analytics_excluded_visitors', [$excludedById->visitor_id]);
+
+        foreach ([$named, $anonymous, $excludedById, $visitor] as $session) {
+            DemoEvent::create(['demo_session_id' => $session->id, 'type' => 'action', 'name' => 'contact.logged']);
+        }
+
+        foreach (['7d', 'all'] as $range) {
+            DemoAnalyticsServer::tool(QueryEvents::class, ['group_by' => 'name', 'range' => $range])
+                ->assertOk()
+                ->assertStructuredContentPath('groups.0.count', 1)
+                ->assertStructuredContentPath('groups.0.unique_sessions', 1);
+
+            DemoAnalyticsServer::tool(QueryEvents::class, ['range' => $range])
+                ->assertOk()
+                ->assertStructuredContentPath('total', 1)
+                ->assertStructuredContentPath('events.0.session_id', $visitor->id);
+        }
+
+        DemoAnalyticsServer::tool(QueryEvents::class, ['session_id' => $named->id])
+            ->assertOk()
+            ->assertStructuredContentPath('total', 1)
+            ->assertStructuredContentPath('events.0.session_id', $named->id);
+    });
 });

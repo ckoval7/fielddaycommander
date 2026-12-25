@@ -150,7 +150,6 @@ class DemoAnalyticsService
             'duration_minutes' => round(self::durationMinutes($session), 1),
             'device_type' => $session->device_type,
             'referrer' => $session->referrer,
-            'ip_country' => $session->ip_country,
             'provisioned_at' => $session->provisioned_at->toIso8601String(),
             'last_seen_at' => $session->last_seen_at->toIso8601String(),
             'last_active_at' => $session->lastActiveAt()->toIso8601String(),

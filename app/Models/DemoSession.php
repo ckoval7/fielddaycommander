@@ -31,7 +31,6 @@ class DemoSession extends Model
         'user_agent',
         'device_type',
         'referrer',
-        'ip_country',
         'provisioned_at',
         'last_seen_at',
         'total_page_views',
@@ -163,19 +162,6 @@ class DemoSession extends Model
         }
 
         return Str::limit(strtolower($parts['scheme'].'://'.$parts['host']).($parts['path'] ?? ''), 500, '');
-    }
-
-    /**
-     * The visitor's country from Cloudflare's CF-IPCountry header, when the
-     * demo sits behind Cloudflare. Unknown and Tor visitors get null.
-     */
-    public static function countryFromRequest(Request $request): ?string
-    {
-        $country = strtoupper((string) $request->header('CF-IPCountry'));
-
-        return preg_match('/^[A-Z]{2}$/', $country) === 1 && ! in_array($country, ['XX', 'T1'], true)
-            ? $country
-            : null;
     }
 
     /**

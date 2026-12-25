@@ -16,7 +16,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
-#[Description('List demo sessions, newest first, with optional filters. Each row has session_id (for get-session-timeline), visitor_id, role, event type, device, referrer, country, page views, actions, participant count, whether it was reset, duration and timestamps.')]
+#[Description('List demo sessions, newest first, with optional filters. Each row has session_id (for get-session-timeline), visitor_id, role, event type, device, referrer, page views, actions, participant count, whether it was reset, duration and timestamps.')]
 #[IsReadOnly]
 class ListSessions extends Tool
 {

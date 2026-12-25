@@ -17,7 +17,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
-#[Description('Count or list raw demo analytics events. Filter by type (page_view, action, client), name, route name or session, then either group them (by name, route_name, type or day) for counts and distinct sessions, or leave group_by empty to list events newest first. Livewire update requests and Echo channel sign-ins are left out.')]
+#[Description('Count or list raw demo analytics events. Filter by type (page_view, action, client), name, route name or session, then either group them (by name, route_name, type or day) for counts and distinct sessions, or leave group_by empty to list events newest first. Livewire update requests and Echo channel sign-ins are left out, and so are the site owner\'s own sessions unless session_id asks for one.')]
 #[IsReadOnly]
 class QueryEvents extends Tool
 {
@@ -102,6 +102,8 @@ class QueryEvents extends Tool
 
     /**
      * Events from sessions provisioned in the range, narrowed by the filters.
+     * The owner's own sessions are left out, as in the report, unless one is
+     * asked for by id, which get-session-timeline allows too.
      *
      * @param  array<string, mixed>  $filters
      * @return Builder<DemoEvent>
@@ -111,6 +113,7 @@ class QueryEvents extends Tool
         $startDate = $this->analytics->startDateForRange($range);
 
         return DemoEvent::query()
+            ->unless($filters['session_id'] ?? null, fn (Builder $q) => $q->whereHas('demoSession', fn (Builder $s) => $s->excludingOwnTraffic()))
             ->when($startDate, fn (Builder $q) => $q->whereHas('demoSession', fn (Builder $s) => $s->where('provisioned_at', '>=', $startDate)))
             ->where(fn (Builder $q) => $q->whereNull('route_name')->orWhere(fn (Builder $named) => $named
                 ->whereNotIn('route_name', DemoAnalyticsService::PLUMBING_ROUTES)

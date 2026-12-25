@@ -167,21 +167,3 @@ describe('own traffic', function () {
         expect(app(DemoAnalyticsService::class)->sessionsInRange('7d')->pluck('id')->all())->toBe([$visitor->id]);
     });
 });
-
-describe('country', function () {
-    it('reads the country Cloudflare sends', function (?string $header, ?string $expected) {
-        $request = Request::create('/demo/provision', 'POST');
-
-        if ($header !== null) {
-            $request->headers->set('CF-IPCountry', $header);
-        }
-
-        expect(DemoSession::countryFromRequest($request))->toBe($expected);
-    })->with([
-        'country' => ['us', 'US'],
-        'unknown' => ['XX', null],
-        'tor' => ['T1', null],
-        'garbage' => ['nope', null],
-        'missing' => [null, null],
-    ]);
-});
