@@ -121,15 +121,19 @@ class FdserverServer implements TcpLoggerServer
         $score = $this->scoreboard->scoreLine();
         $worked = $this->scoreboard->workedLine($this->logons);
 
-        if ($score !== $this->sentScore) {
-            $this->sendToLoggedOn($score);
-            $this->sentScore = $score;
+        $changed = array_filter([
+            $score !== $this->sentScore ? $score : null,
+            $worked !== $this->sentWorked ? $worked : null,
+        ]);
+
+        foreach (array_keys($this->logons) as $clientId) {
+            foreach ($changed as $line) {
+                $this->reply($clientId, $line);
+            }
         }
 
-        if ($worked !== $this->sentWorked) {
-            $this->sendToLoggedOn($worked);
-            $this->sentWorked = $worked;
-        }
+        $this->sentScore = $score;
+        $this->sentWorked = $worked;
     }
 
     public function shutDown(): void
@@ -179,20 +183,17 @@ class FdserverServer implements TcpLoggerServer
     {
         $config = EventConfiguration::query()->with(['section', 'operatingClass'])->findOrFail($this->config->id);
 
-        return implode(' ', array_map($this->word(...), [
+        return implode(' ', array_map(static function (mixed $value): string {
+            $word = (string) preg_replace('/\s+/', '', (string) $value);
+
+            return $word !== '' ? $word : '-';
+        }, [
             'LOGON_OK',
             $config->callsign,
             $config->transmitter_count.$config->operatingClass?->code,
             $config->calculatePowerMultiplier(),
             $config->section?->code,
         ]));
-    }
-
-    private function word(?string $value): string
-    {
-        $value = (string) preg_replace('/\s+/', '', (string) $value);
-
-        return $value !== '' ? $value : '-';
     }
 
     private function answerLogOff(int $clientId): void
@@ -368,12 +369,5 @@ class FdserverServer implements TcpLoggerServer
     private function reply(int $clientId, string $line): void
     {
         $this->outbox[] = [$clientId, $line];
-    }
-
-    private function sendToLoggedOn(string $line): void
-    {
-        foreach (array_keys($this->logons) as $clientId) {
-            $this->reply($clientId, $line);
-        }
     }
 }

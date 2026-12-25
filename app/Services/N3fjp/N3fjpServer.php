@@ -124,7 +124,7 @@ class N3fjpServer implements TcpLoggerServer
         }
 
         if ($changes->checkAfter) {
-            $this->broadcastCheck();
+            $this->sendCheck(null);
         }
     }
 
@@ -233,7 +233,7 @@ class N3fjpServer implements TcpLoggerServer
         $this->broadcast(N3fjpMessage::transaction('DELETE', (string) $key));
 
         if ($wasLast) {
-            $this->broadcastCheck();
+            $this->sendCheck(null);
         }
     }
 
@@ -262,14 +262,12 @@ class N3fjpServer implements TcpLoggerServer
         $this->outbox[] = [$clientId, $messages];
     }
 
-    private function sendCheck(int $clientId): void
+    /**
+     * Send one client, or every client when $clientId is null, the contact count to check.
+     */
+    private function sendCheck(?int $clientId): void
     {
         $this->queue($clientId, N3fjpMessage::check(...$this->sync->countAndLastKey()));
-    }
-
-    private function broadcastCheck(): void
-    {
-        $this->broadcast(N3fjpMessage::check(...$this->sync->countAndLastKey()));
     }
 
     /**
